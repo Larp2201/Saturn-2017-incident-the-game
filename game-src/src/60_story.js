@@ -32,12 +32,14 @@ const Story = {
     const t = this.current(); return t ? this.posOf(t.spot) : this.posOf('bunk');
   },
   clockText() {
-    if (this.clockLabel) return this.clockLabel;
+    const hullTxt = this.ch === 2 && !Stealth.active ? `   HULL ${C2.hull}%` + (C2.hasBlaster ? `   AMMO ${C2.ammo}` : '') : '';
+    if (this.clockLabel) return this.clockLabel + hullTxt;
     const m = Math.floor(this.clock), hh = Math.floor(m / 60), mm = m % 60;
-    return `DAY ${this.day}  ${String(hh).padStart(2, '0')}:${String(Math.floor(mm / 10) * 10).padStart(2, '0')}`;
+    return `DAY ${this.day}  ${String(hh).padStart(2, '0')}:${String(Math.floor(mm / 10) * 10).padStart(2, '0')}` + hullTxt;
   },
   update(dt, free) {
     if (this.banner) { this.banner.t -= dt; if (this.banner.t <= 0) this.banner = null; }
+    if (Stealth.active && (free || Stealth.hiding)) Stealth.update(dt);
     if (!this.clockOn || !free) return;
     this.clock += 840 / (SET().dayLen * 60) * dt;
     const frac = (this.clock - 480) / 840;
@@ -45,12 +47,12 @@ const Story = {
     if (this.clock >= 1320 && !this.dayDone) { this.clock = 1320; this.clockOn = false; Script.run(gPassOut); }
   },
   enterRoom(r) { const f = this.roomTrig[r]; if (f) { delete this.roomTrig[r]; Script.run(f); } },
-  interact(n) { if (n.kind === 'npc' || n.kind === 'body') Script.run(gTalk, n.id); else Script.run(gSpot, n.id); },
+  interact(n) { if (this.ch === 2) { Script.run(gC2Interact, n); return; } if (n.kind === 'npc' || n.kind === 'body') Script.run(gTalk, n.id); else Script.run(gSpot, n.id); },
   taskDone(t) {
     t.done = true; UI.toast('Task complete: ' + t.text);
     if (this.mode === 'day' && this.tasks.every(q => q.done)) setTimeout(() => UI.toast('All tasks done! Head to your bunk.', '#ffd54f'), 900);
   },
-  checkpoint(stage, extra = {}) { Save.d.cp = Object.assign({ stage }, extra); Save.write(); }
+  checkpoint(stage, extra = {}) { if (this.ch === 2) { Save.d.cp2 = Object.assign({ stage, state: C2.snapshot() }, extra); Save.d.lastCh = 2; } else { Save.d.cp = Object.assign({ stage }, extra); Save.d.lastCh = 1; } Save.write(); }
 };
 
 // ---------------- crew dialogue (per day) ----------------
@@ -153,7 +155,8 @@ const TRAVEL = { 1: '1.4 billion km to Saturn', 2: '1.2 billion km to go', 3: '1
 
 function resetWorld(day, px = 16, py = 3, who = 'callum') {
   const S = Story; S.day = day; S.clock = 480; S.dayDone = false; S.tasks = []; S.events = []; S.roomTrig = {}; S.talkIdx = {}; S.obj = null; S.target = null; S.flags = {}; S.clockLabel = null; S.mode = null;
-  Ship.pod1 = true; Ship.pod2 = true; Ship.damaged = false; Ship.dark = false; Ship.red = false; Ship.blocked.clear(); Ship.dirty = true;
+  useMap('masa1');
+  Ship.pod1 = true; Ship.pod2 = true; Ship.damaged = false; Ship.dark = false; Ship.red = false; Ship.frost = false; Ship.blocked.clear(); Ship.dirty = true;
   Combat.stop(); Parts.list = []; World.reset();
   World.player = makeActor('player', who, px, py, 'down');
   S.status = { boyd: 'alive', chris: 'alive', anthony: 'alive', ahmed: day >= 6 ? 'unknown' : 'alive', callum: 'alive' };

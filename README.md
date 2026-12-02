@@ -2,6 +2,12 @@
 
 A 16-bit style pixel game for phones. You play as astronaut Callum B. Cheese on a 7-day MASA mission to Saturn with Boyd O. Algo, Christopher T., Anthony Was and Ahmed A. Alamin. Something is tapping on the hull. Something is whispering "o algo"...
 
+## Three ways to play
+
+- **2017: The Saturn Incident** - the original story.
+- **2019: The Retrieval Mission** - the sequel. Callum goes back to Saturn on the MASA Two with Thommas M. and Marcus K. to get the 2017 ship's flight recorder. Crew status and anger meters (yes, you can punch Thommas), your own blaster with limited ammo, ship problems that wreck the hull if you ignore them, flying sections, planet stops (Mars, Rock 19, Io), Key attacks, sneaking through the frozen 2017 ship, and Meshach. Four endings, including a secret one.
+- **Endless Drift** - fly alone for as long as you can. Your best runs are saved.
+
 ## Getting the APK and IPA
 
 Every time something is pushed to `main`, GitHub Actions builds both apps (about 5–10 minutes):

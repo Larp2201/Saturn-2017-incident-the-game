@@ -2,6 +2,10 @@
 const CREDITS = ['THE 2017 SATURN INCIDENT', '', 'STARRING', 'Callum B. Cheese', 'Ahmed A. Alamin', 'Boyd O. Algo', 'Christopher T.', 'Anthony Was', '', 'AND INTRODUCING', 'The Keys', '',
   'STORY', 'The 2017 Saturn Incident crew', '', 'GAME BUILT WITH', 'Claude', '', 'No keys were harmed in the making of this game.', '...Okay, LOTS of keys were harmed.', '', 'THANKS FOR PLAYING!'];
 const ENDINGS = [['good', 'GOOD ENDING', 'Home with the crew', '#69f0ae'], ['alt', 'ALTERNATE ENDING', 'One came home', '#80deea'], ['bad', 'BAD ENDING', 'The keys win', '#ff5252']];
+const ENDINGS2 = [['good', 'GOOD ENDING', 'Put it back', '#69f0ae'], ['alt', 'ALTERNATE ENDING', 'Still out there', '#80deea'], ['bad', 'BAD ENDING', 'Mission success?', '#ff5252'], ['secret', 'SECRET ENDING', 'Fresh air', '#ce93d8']];
+const CREDITS2 = ['THE 2019 SATURN RETRIEVAL MISSION', '', 'STARRING', 'Callum B. Cheese', 'Thommas M.', 'Marcus K.', '', 'AND', 'Meshach', '(in a suitcase)', '', 'SPECIAL APPEARANCE', 'The Keys', '',
+  'STORY', 'The Saturn Incident crew', '', 'GAME BUILT WITH', 'Claude', '', 'No suitcases were harmed in the making of this game.', '', 'THANKS FOR PLAYING!'];
+const endFound = () => ENDINGS.filter(e => Save.d.endings[e[0]]).length + ENDINGS2.filter(e => (Save.d.endings2 || {})[e[0]]).length;
 function* gStart() { yield fadeOut(0.5); yield* gIntro(); }
 function* gContinue(cp) {
   yield fadeOut(0.5);
@@ -13,21 +17,28 @@ function* gContinue(cp) {
 }
 const Game = {
   mode: 'title', paused: false, pending: null, menu: null, pmenu: null, smenu: null, showSettings: false, settingsFrom: null, confirm: null, credits: { y: 0 }, t: 0,
-  clearPlay() { Script.clear(); Combat.stop(); UI.dlg = null; UI.board = null; Mini.active = false; Story.hud = false; Story.clockOn = false; Story.banner = null; this.paused = false; Input.pad = false; Parts.list = []; },
+  clearPlay() { Script.clear(); Combat.stop(); Stealth.stop(); Story.zeroG = false; UI.dlg = null; UI.board = null; Mini.active = false; Story.hud = false; Story.clockOn = false; Story.banner = null; this.paused = false; Input.pad = false; Parts.list = []; },
   toTitle(now) { const f = () => { this.clearPlay(); this.mode = 'title'; this.buildTitle(); Music.play('title'); FX.fadeTo(0, 0.8); Scene.set('black'); }; if (now) f(); else this.pending = f; },
   restart(fn, ...a) { this.pending = () => { this.clearPlay(); this.mode = 'play'; Script.run(fn, ...a); }; },
-  openCredits(fromEnd) { this.pending = () => { this.clearPlay(); this.mode = 'credits'; this.credits = { y: H + 6 }; Music.play(fromEnd ? 'victory' : 'title'); FX.fadeTo(0, 0.6); }; },
+  openCredits(fromEnd, ch = 1) { this.pending = () => { this.clearPlay(); this.mode = 'credits'; this.credits = { y: H + 6, lines: ch === 2 ? CREDITS2 : CREDITS }; Music.play(fromEnd ? 'victory' : 'title'); FX.fadeTo(0, 0.6); }; },
   buildTitle() {
-    const has = !!Save.d.cp;
+    const has = !!(Save.d.cp || Save.d.cp2);
     this.menu = makeMenu([
-      { label: 'New Game', fn: () => this.newGame() }, { label: 'Continue', dis: !has, fn: () => this.cont() },
+      { label: 'New Game', fn: () => this.openChapters() }, { label: 'Continue', dis: !has, fn: () => this.cont() },
       { label: 'Settings', fn: () => this.openSettings('title') }, { label: 'Endings', fn: () => { this.mode = 'endings'; } },
       { label: 'Credits', fn: () => this.openCredits(false) }]);
     this.menu.sel = has ? 1 : 0;
   },
-  newGame() { if (Save.d.cp) this.confirm = { text: 'Start a new game? Your saved progress will be replaced.', yes: () => this.startNew(), sel: 0 }; else this.startNew(); },
-  startNew() { this.clearPlay(); this.mode = 'play'; Save.d.cp = null; Save.write(); Script.run(gStart); },
-  cont() { const cp = Save.d.cp; this.clearPlay(); this.mode = 'play'; Script.run(gContinue, cp); },
+  openChapters() {
+    this.mode = 'chapters';
+    this.cmenu = makeMenu([
+      { label: '2017: The Saturn Incident', fn: () => this.newGame(1) }, { label: '2019: The Retrieval Mission', fn: () => this.newGame(2) },
+      { label: 'Endless Drift (solo)', fn: () => { this.clearPlay(); this.mode = 'play'; Script.run(gDrift); } }, { label: 'Back', fn: () => { this.mode = 'title'; } }]);
+  },
+  newGame(ch = 1) { const cp = ch === 2 ? Save.d.cp2 : Save.d.cp; if (cp) this.confirm = { text: `Start ${ch === 2 ? '2019' : '2017'} from the beginning? Your saved progress in it will be replaced.`, yes: () => this.startNew(ch), sel: 0 }; else this.startNew(ch); },
+  startNew(ch = 1) { this.clearPlay(); this.mode = 'play'; if (ch === 2) { Save.d.cp2 = null; Save.d.lastCh = 2; Save.write(); Story.ch = 2; Script.run(gC2Start); } else { Save.d.cp = null; Save.d.lastCh = 1; Save.write(); Story.ch = 1; Script.run(gStart); } },
+  cont() { const two = Save.d.cp2 && (Save.d.lastCh === 2 || !Save.d.cp); if (two) { this.cont2(true); return; } const cp = Save.d.cp; this.clearPlay(); this.mode = 'play'; Story.ch = 1; Script.run(gContinue, cp); },
+  cont2(now) { const f = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 2; Script.run(gC2Continue, Save.d.cp2); }; if (now) f(); else this.pending = f; },
   openSettings(from) {
     this.settingsFrom = from; this.showSettings = true;
     const items = [
@@ -45,7 +56,8 @@ const Game = {
   closeSettings() { this.showSettings = false; if (this.settingsFrom === 'title') this.buildTitle(); },
   pause() {
     if (this.mode !== 'play' || this.paused) return; this.paused = true; sfx('select'); Input.pad = false; Input.vt = {};
-    this.pmenu = makeMenu([{ label: 'Resume', fn: () => { this.paused = false; } }, { label: 'Settings', fn: () => this.openSettings('pause') },
+    const crew = Story.ch === 2 && Scene.bg === 'ship' && !Stealth.active && !Combat.active ? [{ label: 'Crew status', fn: () => { this.paused = false; Script.run(function* () { yield board(null, null, 'CREW STATUS'); }); } }] : [];
+    this.pmenu = makeMenu([{ label: 'Resume', fn: () => { this.paused = false; } }, ...crew, { label: 'Settings', fn: () => this.openSettings('pause') },
       { label: 'Quit to title', fn: () => { this.confirm = { text: 'Quit to the title screen? Continue will start you from your last checkpoint.', sel: 0, yes: () => this.toTitle(true) }; } }]);
   },
   updConfirm() {
@@ -62,8 +74,9 @@ const Game = {
     if (this.confirm) { this.updConfirm(); return; }
     if (this.showSettings) { if (Input.pressed('b')) { this.closeSettings(); sfx('back'); } else menuUpdate(this.smenu); return; }
     if (this.mode === 'title') { Input.pad = false; menuUpdate(this.menu); return; }
+    if (this.mode === 'chapters') { Input.pad = false; if (Input.pressed('b')) { this.mode = 'title'; sfx('back'); return; } menuUpdate(this.cmenu); return; }
     if (this.mode === 'endings') { if (Input.pressed('a') || Input.pressed('b') || Input.eatTap()) { this.mode = 'title'; sfx('back'); } return; }
-    if (this.mode === 'credits') { this.credits.y -= dt * 16; if (Input.pressed('a') || Input.pressed('b') || Input.eatTap() || this.credits.y < -CREDITS.length * 13 - 10) this.toTitle(true); return; }
+    if (this.mode === 'credits') { const L = this.credits.lines || CREDITS; this.credits.y -= dt * 16; if (Input.pressed('a') || Input.pressed('b') || Input.eatTap() || this.credits.y < -L.length * 13 - 10) this.toTitle(true); return; }
     if (this.mode === 'play') this.updPlay(dt);
   },
   updPlay(dt) {
@@ -98,7 +111,8 @@ const Game = {
       setFont(8); const w = ctx.measureText(tick).width; const x = 70 - ((t * 32) % w);
       txt(tick, x, 166, '#fff', 8); txt(tick, x + w, 166, '#fff', 8); ctx.restore();
     }
-    if (bg === 'launch') { txt('MASA-1', 160, 10, '#fff', 8, 'center'); if (p.big) txt(p.big, 160, 60, '#ffd54f', p.big.length > 2 ? 24 : 32, 'center'); }
+    if (bg === 'hq' && p.box) txt('MISSION SUCCESS', 270, 94, '#69f0ae', 6, 'center');
+    if (bg === 'launch') { txt(p.label || 'MASA-1', 160, 10, '#fff', 8, 'center'); if (p.big) txt(p.big, 160, 60, '#ffd54f', p.big.length > 2 ? 24 : 32, 'center'); }
     if (bg === 'funeral' && p.graves) p.graves.forEach((nm, i) => txt(nm, 28 + i * 58 + 15, 112, '#fff', 5.5, 'center'));
     if (bg === 'black' && p.endTitle) {
       txt(p.endTitle, 160, 62, p.endCol || '#fff', 20, 'center'); txt(p.endSub || '', 160, 92, '#ddd', 8.5, 'center');
@@ -129,7 +143,7 @@ const Game = {
     const sx = FX.shake ? rnd(-FX.shake, FX.shake) : 0, sy = FX.shake ? rnd(-FX.shake, FX.shake) : 0;
     ctx.drawImage(BUF, sx, sy, W, H);
     if (this.mode === 'play') {
-      if (Scene.bg === 'ship') { Combat.drawHUD(); drawHUD(); } else this.drawSceneText();
+      if (Scene.bg === 'ship') { Combat.drawHUD(); Stealth.drawHUD(); drawHUD(); } else this.drawSceneText();
       if (Story.banner) { const B = Story.banner; ctx.globalAlpha = clamp(B.t * 2, 0, 1); box(40, 58, 240, 48, 'rgba(8,10,28,0.9)', '#ffd54f'); txt(B.text, 160, 64, '#ffd54f', 16, 'center'); txt(B.sub, 160, 88, '#fff', 8.5, 'center'); ctx.globalAlpha = 1; }
       if (FX.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${FX.fade})`; ctx.fillRect(0, 0, W, H); }
       if (FX.flash > 0) { ctx.globalAlpha = Math.min(1, FX.flash); ctx.fillStyle = FX.flashC; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
@@ -138,17 +152,24 @@ const Game = {
       if (this.paused) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(0, 0, W, H); box(90, 46, 140, 72); txt('PAUSED', 160, 51, '#ffd54f', 10, 'center'); menuDraw(this.pmenu, 96, 66, 128, 16, 8.5); }
     } else if (this.mode === 'title') {
       txt('THE 2017', 18, 12, '#ff8a80', 10); txt('SATURN', 16, 24, '#ffd54f', 28, 'left', '#7a3b00'); txt('INCIDENT', 16, 52, '#ffd54f', 28, 'left', '#7a3b00');
-      txt('a MASA mission gone very, very wrong', 18, 84, '#9fa8da', 7);
+      txt('+ THE 2019 RETRIEVAL MISSION', 18, 82, '#80deea', 7.5);
       box(14, 96, 112, 80, 'rgba(8,10,28,0.75)', '#4a5aa8'); menuDraw(this.menu, 16, 99, 108, 15, 8.5);
-      const found = ENDINGS.filter(e => Save.d.endings[e[0]]).length; txt(`Endings found: ${found}/3`, W - 6, H - 11, '#9fa8da', 7, 'right');
+      txt(`Endings found: ${endFound()}/7`, W - 6, H - 11, '#9fa8da', 7, 'right');
       if (!Snd.ac) txt('Tap anywhere for sound', W - 6, H - 22, '#ffd54f', 7, 'right');
+    } else if (this.mode === 'chapters') {
+      txt('NEW GAME', 160, 14, '#ffd54f', 16, 'center'); txt('Pick a mission', 160, 36, '#9fa8da', 8, 'center');
+      box(50, 56, 220, 72, 'rgba(8,10,28,0.85)', '#4a5aa8'); menuDraw(this.cmenu, 54, 60, 212, 16, 8.5);
+      txt('2017 is the original story. 2019 is the sequel.', 160, 140, '#9fa8da', 7, 'center');
     } else if (this.mode === 'endings') {
-      box(24, 14, 272, 152); txt('ENDINGS', 160, 20, '#ffd54f', 11, 'center');
-      ENDINGS.forEach((e, i) => { const y = 42 + i * 30, got = Save.d.endings[e[0]]; txt(got ? e[1] : '??????', 40, y, got ? e[3] : '#555', 10); txt(got ? e[2] : 'Not found yet', 40, y + 13, got ? '#ddd' : '#555', 7.5); });
-      txt(`Chess games won against Boyd: ${Save.d.chessWins || 0}`, 160, 136, '#64b5f6', 7.5, 'center'); txt('tap / B to go back', 160, 152, '#777', 7, 'center');
+      box(12, 6, 296, 168); txt('ENDINGS', 160, 10, '#ffd54f', 10, 'center');
+      txt('2017', 22, 24, '#ff8a80', 8); txt('2019', 166, 24, '#80deea', 8);
+      ENDINGS.forEach((e, i) => { const y = 36 + i * 24, got = Save.d.endings[e[0]]; txt(got ? e[1] : '??????', 22, y, got ? e[3] : '#555', 8); txt(got ? e[2] : 'Not found yet', 22, y + 10, got ? '#ddd' : '#555', 6.5); });
+      ENDINGS2.forEach((e, i) => { const y = 36 + i * 24, got = (Save.d.endings2 || {})[e[0]]; txt(got ? e[1] : '??????', 166, y, got ? e[3] : '#555', 8); txt(got ? e[2] : 'Not found yet', 166, y + 10, got ? '#ddd' : '#555', 6.5); });
+      txt(`Chess wins vs Boyd: ${Save.d.chessWins || 0}`, 22, 136, '#64b5f6', 7); txt(`Endless Drift best: ${(Save.d.drift || [])[0] || 0} days`, 166, 136, '#ffd54f', 7);
+      txt('tap / B to go back', 160, 156, '#777', 7, 'center');
     } else if (this.mode === 'credits') {
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
-      CREDITS.forEach((l, i) => { const y = this.credits.y + i * 13; if (y > -12 && y < H) txt(l, 160, y, /^[A-Z !.]+$/.test(l) && l.length > 3 ? '#ffd54f' : '#fff', /^[A-Z !.]+$/.test(l) && l.length > 3 ? 9 : 8, 'center'); });
+      (this.credits.lines || CREDITS).forEach((l, i) => { const y = this.credits.y + i * 13; if (y > -12 && y < H) txt(l, 160, y, /^[A-Z !.]+$/.test(l) && l.length > 3 ? '#ffd54f' : '#fff', /^[A-Z !.]+$/.test(l) && l.length > 3 ? 9 : 8, 'center'); });
     }
     if (this.mode !== 'play' && FX.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${FX.fade})`; ctx.fillRect(0, 0, W, H); }
     if (this.showSettings) this.drawSettings();

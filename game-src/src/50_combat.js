@@ -48,11 +48,12 @@ const Combat = {
     for (const e of this.en) if (e.hp <= 0) {
       Parts.add(e.x, e.y - 7, 14, ['#e0b030', '#ffd54f', '#ffffff'], 70, 0.6); sfx('kill'); this.kills++;
       if (this.hp < this.maxHp && Math.random() < (c.heartChance || 0.12)) this.picks.push({ x: e.x, y: e.y, t: 10 });
+      else if (c.weapon === 'blaster' && !c.freeAmmo && Math.random() < (c.ammoChance || 0.4)) this.picks.push({ x: e.x, y: e.y, t: 10, ammo: true });
     }
     this.en = this.en.filter(e => e.hp > 0);
-    for (const k of this.picks) { k.t -= dt; if (dist(k.x, k.y, p.x, p.y) < 12) { k.t = 0; this.hp = Math.min(this.maxHp, this.hp + 1); sfx('pickup'); UI.toast('+1 heart', '#ff8a80'); } }
+    for (const k of this.picks) { k.t -= dt; if (dist(k.x, k.y, p.x, p.y) < 12) { k.t = 0; sfx('pickup'); if (k.ammo) { C2.ammo += 4; UI.toast('+4 ammo', '#ffd54f'); } else { this.hp = Math.min(this.maxHp, this.hp + 1); UI.toast('+1 heart', '#ff8a80'); } } }
     this.picks = this.picks.filter(k => k.t > 0);
-    if (this.boss) this.updBoss(dt);
+    if (this.boss) { if (c.bossType === 'meshach') this.updMeshach(dt); else this.updBoss(dt); }
     for (const q of this.ep) { q.x += q.vx * dt; q.y += q.vy * dt; q.a += dt * 10; q.life -= dt; if (solidAt(q.x, q.y + 6)) q.life = 0; if (q.life > 0 && dist(q.x, q.y, p.x, p.y - 7) < 7) { q.life = 0; this.hurt(q.vx, q.vy, Math.hypot(q.vx, q.vy)); } }
     this.ep = this.ep.filter(q => q.life > 0);
     if (this.hp <= 0) { this.over = true; this.result = 'dead'; p.blink = false; }
@@ -111,8 +112,9 @@ const Combat = {
       g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(Math.round(e.x - cx - 5), Math.round(e.y - cy - 1), 10, 2);
       blit(g, e.flash > 0 ? SPR.keyHit : SPR.key, e.x - cx - 8, e.y - cy - 17 - bob);
     } });
-    for (const k of this.picks) list.push({ y: k.y, d: () => { if (k.t < 3 && Math.floor(k.t * 8) % 2) return; blit(g, SPR.heart, k.x - cx - 3, k.y - cy - 9 + Math.sin(World.t * 5)); } });
-    if (this.boss && this.boss.hp > 0) { const B = this.boss; list.push({ y: B.y, d: () => {
+    for (const k of this.picks) list.push({ y: k.y, d: () => { if (k.t < 3 && Math.floor(k.t * 8) % 2) return; blit(g, k.ammo ? SPR.ammo : SPR.heart, k.x - cx - 3, k.y - cy - 9 + Math.sin(World.t * 5)); } });
+    if (this.boss && this.boss.hp > 0 && this.cfg.bossType === 'meshach') { list.push({ y: this.boss.y, d: () => this.drawMeshach(g, cx, cy) }); }
+    else if (this.boss && this.boss.hp > 0) { const B = this.boss; list.push({ y: B.y, d: () => {
       const x = B.x - cx, y = B.y - cy; g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(Math.round(x - 10), Math.round(y - 2), 20, 3);
       if (B.state === 'tele' && Math.floor(B.st * 14) % 2) { g.fillStyle = 'rgba(255,0,0,0.5)'; g.beginPath(); g.arc(Math.round(x), Math.round(y - 14), 20, 0, TAU); g.fill(); }
       const P = World.player, side = Math.abs(P.x - B.x) > Math.abs(P.y - B.y), dd = side ? 'side' : (P.y < B.y ? 'up' : 'down');
@@ -123,13 +125,16 @@ const Combat = {
   drawTop(g, cx, cy) {
     if (!this.active) return;
     for (const q of this.pel) R(g, q.x - cx, q.y - cy, 2, 2, '#fff59d');
-    for (const q of this.ep) { g.save(); g.translate(Math.round(q.x - cx), Math.round(q.y - cy)); g.rotate(q.a); g.drawImage(SPR.proj, -3, -2); g.restore(); }
+    for (const q of this.ep) { if (q.bolt) { g.drawImage(SPR.bolt, Math.round(q.x - cx - 2), Math.round(q.y - cy - 2)); continue; } g.save(); g.translate(Math.round(q.x - cx), Math.round(q.y - cy)); g.rotate(q.a); g.drawImage(SPR.proj, -3, -2); g.restore(); }
+    if (this.gunDrop) { const d = this.gunDrop; blit(g, SPR.blaster, d.x - cx - 5, d.y - cy - 8 + Math.sin(World.t * 4) * 2); if (Math.floor(World.t * 4) % 2) txt('GRAB IT!', d.x - cx, d.y - cy - 20, '#ffd54f', 6, 'center'); }
   },
   drawHUD() {
     if (!this.active) return;
     if (!this.cfg.noDamage) for (let i = 0; i < this.maxHp; i++) ctx.drawImage(i < this.hp ? SPR.heart : SPR.heartE, 5 + i * 10, 30, 8.5, 7.3);
     if (this.cfg.dur) { const k = clamp(this.t / this.cfg.dur, 0, 1); box(W / 2 - 62, 3, 124, 14); R(ctx, W / 2 - 59, 10, 118 * k, 5, '#ff9800'); txt(this.cfg.durLabel || 'HOLD THEM OFF', W / 2, 3.5, '#fff', 6, 'center'); }
-    if (this.boss) { const B = this.boss; box(W / 2 - 82, 3, 164, 15); R(ctx, W / 2 - 79, 11, 158 * clamp(B.hp / B.max, 0, 1), 5, '#ffd54f'); txt('KEYS AHMED', W / 2, 3.5, '#ff5252', 6.5, 'center'); }
+    if (this.boss) { const B = this.boss; box(W / 2 - 82, 3, 164, 15); R(ctx, W / 2 - 79, 11, 158 * clamp(B.hp / B.max, 0, 1), 5, '#ffd54f'); txt(this.cfg.bossName || 'KEYS AHMED', W / 2, 3.5, '#ff5252', 6.5, 'center'); }
+    if (this.cfg.weapon === 'blaster' && !this.cfg.freeAmmo) txt('AMMO ' + C2.ammo, 5, 40, C2.ammo > 5 ? '#ffd54f' : '#ff5252', 7);
+    if (this.boss && this.cfg.bossType === 'meshach' && this.boss.phase === 'hack') { box(W / 2 - 82, 40, 164, 13); R(ctx, W / 2 - 79, 47, 158 * clamp(this.boss.hack / this.cfg.hackTime, 0, 1), 4, '#80deea'); txt('MARCUS IS HACKING THE GRAVITY - DODGE!', W / 2, 40.5, '#80deea', 5.5, 'center'); }
     for (const f of this.floaters) { ctx.globalAlpha = clamp(f.t * 2, 0, 1); txt(f.text, f.x - World.cam.x, f.y - World.cam.y, '#ffd54f', 7, 'center'); ctx.globalAlpha = 1; }
   }
 };

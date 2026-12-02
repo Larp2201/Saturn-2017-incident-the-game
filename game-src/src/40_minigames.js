@@ -2,7 +2,7 @@
 const EXIT_R = { x: W - 30, y: 4, w: 26, h: 16 };
 const Mini = {
   active: false, type: null, o: null, result: null,
-  start(type, opt = {}) { this.active = true; this.type = type; this.result = null; this.o = Object.assign({}, opt); MG[type].init(this.o); Input.taps.length = 0; },
+  start(type, opt = {}) { this.active = true; this.type = type; this.result = null; this.o = Object.assign({}, opt); this.lastO = this.o; MG[type].init(this.o); Input.taps.length = 0; },
   finish(res) { this.result = res; this.active = false; Input.taps.length = 0; },
   update(dt) {
     if (!this.active) return; const o = this.o;
@@ -21,7 +21,7 @@ const Mini = {
     ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, 0, W, H);
     MG[this.type].draw(o);
     box(EXIT_R.x, EXIT_R.y, EXIT_R.w, EXIT_R.h, 'rgba(60,10,10,0.9)', '#ff5252'); txt('X', EXIT_R.x + 13, EXIT_R.y + 4, '#fff', 8, 'center');
-    if (o.doneT != null && this.type !== 'chess') { box(90, 76, 140, 26, 'rgba(10,40,10,0.95)', '#69f0ae'); txt('TASK COMPLETE!', 160, 84, '#69f0ae', 10, 'center'); }
+    if (o.doneT != null && this.type !== 'chess' && !o.noComplete && o.res !== 'lose' && o.res !== 'over') { box(90, 76, 140, 26, 'rgba(10,40,10,0.95)', '#69f0ae'); txt('TASK COMPLETE!', 160, 84, '#69f0ae', 10, 'center'); }
   }
 };
 function panel(title, sub) { box(30, 6, 260, 168); txt(title, 160, 12, '#ffd54f', 9, 'center'); if (sub) txt(sub, 160, 158, '#9fa8da', 7, 'center'); }

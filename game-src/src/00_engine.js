@@ -110,7 +110,7 @@ addEventListener('blur', () => { Input.kb = {}; Input.vt = {}; Input.joy = null;
 // ---------- save ----------
 const Save = {
   key: 'saturn2017_save_v1', d: null,
-  def() { return { settings: { music: 6, sfx: 8, text: 1, voices: true, shake: true, dayLen: 5 }, cp: null, endings: {}, chessWins: 0 }; },
+  def() { return { settings: { music: 6, sfx: 8, text: 1, voices: true, shake: true, dayLen: 5 }, cp: null, endings: {}, chessWins: 0, cp2: null, endings2: {}, drift: [], lastCh: 1 }; },
   load() {
     let s = null; try { s = JSON.parse(localStorage.getItem(this.key) || 'null'); } catch (e) {}
     this.d = Object.assign(this.def(), s || {});
