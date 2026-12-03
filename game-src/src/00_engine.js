@@ -43,14 +43,14 @@ function inRect(p, r) { return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p
 
 // ---------- input ----------
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-  Space: 'a', Enter: 'a', KeyZ: 'a', KeyJ: 'a', KeyE: 'a', KeyX: 'b', Escape: 'b', KeyK: 'b', Backspace: 'b', KeyQ: 'b', KeyP: 'pause' };
+  Space: 'a', Enter: 'a', KeyZ: 'a', KeyJ: 'a', KeyE: 'a', KeyX: 'b', Escape: 'b', KeyK: 'b', Backspace: 'b', KeyQ: 'b', KeyP: 'pause', KeyC: 'gun', KeyG: 'gun', KeyR: 'gun', Tab: 'gun' };
 const Input = {
   kb: {}, hit: {}, vt: {}, btn: {}, last: {}, taps: [], ups: [], ptr: { x: 0, y: 0, down: false }, ptrs: new Map(), joy: null,
   touch: false, pad: false,
-  A: { x: 289, y: 140, r: 18 }, B: { x: 252, y: 160, r: 12 }, P: { x: 294, y: 1, w: 25, h: 17 },
+  A: { x: 289, y: 140, r: 18 }, B: { x: 252, y: 160, r: 12 }, P: { x: 294, y: 1, w: 25, h: 17 }, G: { x: 300, y: 104, r: 12 }, gunOn: false,
   update() {
     this.last = Object.assign({}, this.btn);
-    for (const k of ['left', 'right', 'up', 'down', 'a', 'b', 'pause']) this.btn[k] = !!(this.kb[k] || this.vt[k] || this.hit[k]);
+    for (const k of ['left', 'right', 'up', 'down', 'a', 'b', 'pause', 'gun']) this.btn[k] = !!(this.kb[k] || this.vt[k] || this.hit[k]);
     this.hit = {};
     if (!this.pad) { this.joy = null; }
   },
@@ -77,6 +77,7 @@ cv.addEventListener('pointerdown', e => {
   if (Input.pad && Input.touch) {
     if (inCirc(p, Input.A)) { role = 'a'; Input.vt.a = true; }
     else if (inCirc(p, Input.B)) { role = 'b'; Input.vt.b = true; }
+    else if (Input.gunOn && inCirc(p, Input.G)) { role = 'gun'; Input.vt.gun = true; }
     else if (p.x < W * 0.55 && !inRect(p, Input.P) && !Input.joy) { role = 'joy'; Input.joy = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y }; }
   }
   Input.ptrs.set(e.pointerId, role);
@@ -97,6 +98,7 @@ function ptrEnd(e) {
   Input.ptrs.delete(e.pointerId);
   if (role === 'a') Input.vt.a = false;
   if (role === 'b') Input.vt.b = false;
+  if (role === 'gun') Input.vt.gun = false;
   if (Input.joy && Input.joy.id === e.pointerId) Input.joy = null;
   Input.ups.push({ x: p.x, y: p.y, role });
   if (Input.ptrs.size === 0) Input.ptr.down = false;

@@ -3,14 +3,14 @@ const FLY_THEMES = {
   junk: { bg: '#05060f', speed: 80, rate: 0.75, kinds: ['junk', 'junk', 'rock'], keys: 0, pickups: 0.3 },
   belt: { bg: '#07060c', speed: 95, rate: 0.55, kinds: ['rock', 'rock', 'rock', 'junk'], keys: 0, pickups: 0.25 },
   rings: { bg: '#05060f', speed: 100, rate: 0.5, kinds: ['ice', 'ice', 'rock'], keys: 0.35, pickups: 0.15, saturn: true },
-  swarm: { bg: '#0a0408', speed: 110, rate: 0.42, kinds: ['ice'], keys: 0.7, pickups: 0.1, saturn: true },
+  swarm: { bg: '#0a0408', speed: 100, rate: 0.55, kinds: ['ice'], keys: 0.5, pickups: 0.1, saturn: true, maxHits: 6 },
   endless: { bg: '#05060f', speed: 75, rate: 0.9, kinds: ['rock', 'junk', 'ice'], keys: 0.2, pickups: 0.35 }
 };
 const FLY_SHIP = { x: 34, w: 38, h: 15 };
 MG.fly = {
   init(o) {
     o.th = FLY_THEMES[o.theme] || FLY_THEMES.junk; o.y = 90; o.vy = 0; o.t = 0; o.ob = []; o.shots = []; o.spawnT = 1; o.hits = 0; o.inv = 0; o.cd = 0; o.kills = 0;
-    o.dur = o.dur || 30; o.maxHits = o.maxHits || 4; o.pulse = 0;
+    o.dur = o.dur || 30; o.maxHits = o.maxHits || o.th.maxHits || 4; o.pulse = 0;
     if (o.endless) { o.hull = 100; o.fuel = 100; o.days = 1; o.dayT = 0; o.score = 0; o.dur = 0; }
     o.canShoot = o.th.keys > 0 || o.endless;
   },
@@ -109,6 +109,8 @@ MG.shop = {
       { label: 'Ammo pack (+15)    10cr', fn: buy(10, () => { C2.ammo += 15; }, 'ammo pack') },
       { label: 'Snacks (calm crew)  5cr', fn: buy(5, () => { C2.snacks++; }, 'snacks') },
       { label: 'Repair kit (+10 hull) 12cr', fn: buy(12, () => { C2.hull = Math.min(100, C2.hull + 10); }, 'repair kit') },
+      { label: 'Minigun            20cr', fn: () => { if (Arms.owned.includes('minigun')) { o.msg = 'You already have one.'; sfx('error'); return; } buy(20, () => Arms.give('minigun'), 'a MINIGUN')(); } },
+      { label: 'Rockets (x3)        8cr', fn: buy(8, () => Arms.give('rocket', 3), '3 rockets') },
       { label: '???  (all your credits)', fn: () => {
         if (C2.brassKey) { o.msg = 'SOLD OUT.'; sfx('error'); return; }
         if (C2.credits < 1) { o.msg = 'Not enough credits.'; sfx('error'); return; }
@@ -123,8 +125,8 @@ MG.shop = {
     box(30, 6, 260, 168, 'rgba(30,6,8,0.96)', '#ff5252');
     txt('ROCK 19 VENDING', 160, 12, '#ffd54f', 10, 'center');
     txt(`Credits: ${C2.credits}   Ammo: ${C2.ammo}   Snacks: ${C2.snacks}   Hull: ${C2.hull}%`, 160, 28, '#80deea', 7, 'center');
-    menuDraw(o.menu, 40, 44, 240, 16, 8);
-    wrapText(o.msg, 236, 7.5).slice(0, 2).forEach((l, i) => txt(l, 160, 134 + i * 10, '#fff', 7.5, 'center'));
+    menuDraw(o.menu, 40, 38, 240, 13, 7.5);
+    wrapText(o.msg, 236, 7.5).slice(0, 2).forEach((l, i) => txt(l, 160, 138 + i * 9, '#fff', 7, 'center'));
     txt(Input.touch ? 'Tap an item to buy' : 'A to buy, B to leave', 160, 158, '#9fa8da', 7, 'center');
   }
 };

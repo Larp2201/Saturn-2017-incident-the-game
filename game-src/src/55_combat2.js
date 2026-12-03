@@ -3,23 +3,6 @@
   const _start = Combat.start, _stop = Combat.stop, _fire = Combat.fire;
   Combat.start = function (cfg) { this.gunDrop = null; _start.call(this, cfg); if (this.boss && cfg.bossType === 'meshach') Object.assign(this.boss, { phase: 'hack', hack: 0, vx: 0, vy: 0, knockT: 3 }); };
   Combat.stop = function () { _stop.call(this); this.gunDrop = null; Story.zeroG = false; };
-  Combat.fire = function () {
-    if (this.cfg.weapon !== 'blaster') return _fire.call(this);
-    const p = World.player;
-    if (!this.cfg.freeAmmo && C2.ammo <= 0) {
-      this.cd = 0.4; Snd.tone(200, 0.05, 'square', 0.08);
-      if (!this._noAmmo || this.t - this._noAmmo > 2.5) { this._noAmmo = this.t; UI.toast('Out of ammo! Keys sometimes drop some.', '#ff8a80'); }
-      return;
-    }
-    if (!this.cfg.freeAmmo) C2.ammo--;
-    this.cd = 0.22; const t = this.target(); let a;
-    if (t) { a = Math.atan2(t.y - (p.y - 8), t.x - p.x); p.dir = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? (Math.cos(a) < 0 ? 'left' : 'right') : (Math.sin(a) < 0 ? 'up' : 'down'); }
-    else a = { left: Math.PI, right: 0, up: -Math.PI / 2, down: Math.PI / 2 }[p.dir] || 0;
-    const aa = a + rnd(-0.05, 0.05);
-    this.pel.push({ x: p.x + Math.cos(a) * 8, y: p.y - 8 + Math.sin(a) * 8, vx: Math.cos(aa) * 290, vy: Math.sin(aa) * 290, life: 0.55 });
-    Parts.add(p.x + Math.cos(a) * 11, p.y - 8 + Math.sin(a) * 11, 4, ['#b3e5fc', '#4fc3f7'], 40, 0.12);
-    Snd.tone(1200, 0.08, 'square', 0.1, 300); FX.doShake(0.8);
-  };
 }
 
 // ---- Meshach ----
@@ -52,7 +35,7 @@ Combat.updMeshach = function (dt) {
     }
   }
   if (this.gunDrop && dist(p.x, p.y, this.gunDrop.x, this.gunDrop.y) < 13) {
-    this.gunDrop = null; c.armed = true; c.weapon = 'blaster'; c.freeAmmo = true; p.gun = true; p.gunImg = SPR.blaster; B.phase = 'shoot'; B.st = 1;
+    this.gunDrop = null; c.armed = true; c.weapon = 'blaster'; c.freeAmmo = true; p.gun = true; Arms.set(['blaster'], 'blaster'); B.phase = 'shoot'; B.st = 1;
     C2.status.callum = 'alive'; sfx('pickup'); UI.toast(Input.touch ? 'Got a blaster! Hold FIRE!' : 'Got a blaster! Hold A to shoot!', '#ffd54f');
   }
   if (d < 15) this.hurt(dx, dy, d);
@@ -85,7 +68,7 @@ const Stealth = {
     this.keys = defs.map(d => ({ x: d.path[0].x, y: d.path[0].y, path: d.path, i: 1 % d.path.length, spd: d.spd || 20, sleep: !!d.sleep, wait: 0, anim: rnd(0, 3), spot: 0 }));
   },
   stop() { this.active = false; this.keys = []; this.alert = 0; this.chase = false; },
-  wake() { this.chase = true; for (const k of this.keys) { k.sleep = false; k.spd = rnd(38, 46); } },
+  wake() { this.chase = true; for (const k of this.keys) { k.sleep = false; k.spd = rnd(30, 36); } },
   update(dt) {
     if (!this.active) return; const p = World.player; this.t += dt; let seen = false;
     for (const k of this.keys) {
@@ -104,10 +87,10 @@ const Stealth = {
       const d = dist(k.x, k.y, p.x, p.y);
       if (this.chase) { if (d < 10) this.caught = true; continue; }
       if (p.hidden) continue;
-      const R0 = k.sleep ? 15 : 42;
-      if (d < R0) { seen = true; k.spot = 0.4; this.alert += dt * (d < 18 ? 2.6 : 1.0); }
+      const R0 = k.sleep ? 12 : 34;
+      if (d < R0) { seen = true; k.spot = 0.4; this.alert += dt * (d < 16 ? 1.8 : 0.65); }
     }
-    if (!seen) this.alert = Math.max(0, this.alert - dt * 0.45);
+    if (!seen) this.alert = Math.max(0, this.alert - dt * 0.6);
     if (!this.chase && this.alert >= 1) this.caught = true;
     this.beatT -= dt;
     if ((this.alert > 0.25 || this.chase) && this.beatT <= 0) { sfx('heart'); this.beatT = this.chase ? 0.45 : 0.9 - this.alert * 0.4; }

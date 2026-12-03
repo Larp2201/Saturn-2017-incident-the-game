@@ -140,6 +140,7 @@ function drawPad() {
   ctx.globalAlpha = 0.9;
   txt(armed ? 'FIRE' : 'A', Input.A.x, Input.A.y - 4.5, '#000', armed ? 7 : 9, 'center', null);
   txt('B', Input.B.x, Input.B.y - 4, '#000', 8, 'center', null);
+  if (Input.gunOn) { ctx.globalAlpha = 0.5; ctx.fillStyle = Input.vt.gun ? '#ffd54f' : '#80deea'; ctx.beginPath(); ctx.arc(Input.G.x, Input.G.y, Input.G.r, 0, TAU); ctx.fill(); ctx.globalAlpha = 0.9; txt('GUN', Input.G.x, Input.G.y - 3.5, '#000', 6, 'center', null); }
   ctx.globalAlpha = 1;
 }
 function drawPauseBtn() {

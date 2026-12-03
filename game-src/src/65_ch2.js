@@ -1,9 +1,9 @@
 // ================= STORY: the 2019 Saturn Retrieval Mission =================
 const C2 = {
   hull: 100, anger: { thommas: 0, marcus: 0 }, credits: 20, ammo: 24, snacks: 0, brassKey: false, hasBlaster: false, flags: {}, apol: {}, status: {},
-  reset() { Object.assign(this, { hull: 100, anger: { thommas: 0, marcus: 0 }, credits: 20, ammo: 24, snacks: 0, brassKey: false, hasBlaster: false, flags: {}, apol: {} }); this.resetStatus(); },
+  reset() { Object.assign(this, { hull: 100, anger: { thommas: 0, marcus: 0 }, credits: 20, ammo: 24, snacks: 0, brassKey: false, hasBlaster: false, flags: {}, apol: {}, guns: [], rockets: 0 }); this.resetStatus(); },
   resetStatus() { this.status = { thommas: 'alive', marcus: 'alive', meshach: 'hidden', callum: 'alive' }; },
-  snapshot() { const { hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags } = this; return JSON.parse(JSON.stringify({ hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags })); },
+  snapshot() { if (Story.ch === 2) Arms.sync(); const { hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags, guns, rockets } = this; return JSON.parse(JSON.stringify({ hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags, guns, rockets })); },
   restore(s) { this.reset(); if (s) Object.assign(this, JSON.parse(JSON.stringify(s))); this.resetStatus(); },
   planetSize() { return 2 + Story.day * 1.1; },
   damage(n, why) { if (n <= 0) return; this.hull = Math.max(0, this.hull - n); UI.toast(`Hull -${n}%` + (why ? ` (${why})` : ''), '#ff8a80'); },
@@ -93,7 +93,7 @@ function* gC2Spot(id) {
   if (MAP.id === 'masa1') {
     if (id === 'bunk') { yield* gC2Photo(); return; }
     if (id === 'lab_samples') { yield* gC2Override(); return; }
-    yield say('callum', WRECK_FLAVOR[id] || 'Everything is covered in frost.'); return;
+    yield* inspect(id, 'callum', WRECK_FLAVOR[id] || 'Everything is covered in frost.'); return;
   }
   if (id === 'bunk') { yield* gBunk(); return; }
   if (id === 'status') { yield board(null, null, 'CREW STATUS'); return; }
@@ -117,7 +117,7 @@ function* gC2Spot(id) {
     if (c === 0) { C2.flags.shower = S.day; sfx('flicker'); yield say('callum', 'Ahhh. Space showers are mostly just mist. Still nice.'); if (C2.flags.noDeo) addAnger('marcus', -5); }
     return;
   }
-  const f = FLAVOR2[id]; if (f) yield say('callum', f);
+  const f = FLAVOR2[id]; if (f) yield* inspect(id, 'callum', f);
 }
 function* gC2DoTask(task) {
   if (task.pre && !task.preDone) { task.preDone = true; yield* task.pre(); }
@@ -126,9 +126,9 @@ function* gC2DoTask(task) {
   if (res === 'win') { Story.taskDone(task); C2.credit(5); if (task.post) yield* task.post(); }
 }
 function* gC2GetBlaster() {
-  const p = World.player; C2.hasBlaster = true; p.gun = true; p.gunImg = SPR.blaster; sfx('pickup');
-  UI.toast('Got your MASA blaster!', '#ffd54f');
-  yield say('callum', 'My MASA blaster. Ammo is limited, so I should make every shot count.');
+  const p = World.player; C2.hasBlaster = true; p.gun = true; Arms.set(['blaster']); Arms.give('laser'); sfx('pickup');
+  UI.toast('Got your MASA blaster and a laser!', '#ffd54f');
+  yield say('callum', 'My MASA blaster, and a laser rifle. They share the same ammo, so I should make every shot count.');
 }
 function* gC2Cooked() {
   yield say('callum', 'Dinner is served! Space cheese toasties.');
@@ -202,7 +202,7 @@ function* gC2OpenBridge() {
 }
 function* gC2Override() {
   if (!Ship.blocked.has('30,10')) { yield say('callum', 'The override already worked.'); return; }
-  let r; do { r = yield mini('wires', { title: 'Reroute power to the bridge doors' }); if (r !== 'win') return; } while (r !== 'win');
+  let r; do { r = yield mini('dial', { title: 'Crack the bridge door override' }); if (r !== 'win') return; } while (r !== 'win');
   yield say('ship', 'Bridge doors: unlocked.');
   yield* gC2OpenBridge();
 }
@@ -226,8 +226,8 @@ const C2DAYS = {
   1: { music: 'ship2', sub: 'Next stop: Saturn', npcs: { thommas: [34, 12, 'up'], marcus: [4, 10, 'down'] }, suitcase: [3, 15],
     tasks: [
       { id: 'a', spot: 'weapons', text: 'Get your blaster (Weapons Locker)', kind: 'story', run: gC2GetBlaster },
-      { id: 'b', spot: 'nav', text: 'Calibrate navigation (Bridge)', kind: 'timing', opt: { speed: 0.8 } },
-      { id: 'c', spot: 'kitchen', text: 'Cook dinner for the crew (Kitchen)', kind: 'timing', opt: { speed: 0.95 }, post: gC2Cooked },
+      { id: 'b', spot: 'nav', text: 'Enter the launch course code (Bridge)', kind: 'keypad' },
+      { id: 'c', spot: 'kitchen', text: 'Cook dinner for the crew (Kitchen)', kind: 'catch', post: gC2Cooked },
       { id: 'd', spot: 'status', text: 'Check the crew status screen (Bridge)', kind: 'story', run: gC2StatusTut }],
     intro: function* () {
       yield say('ship', 'Good morning, Commander Cheese. Welcome aboard the MASA Two.');
@@ -236,23 +236,23 @@ const C2DAYS = {
     events: [{ at: 0.5, fn: function* () { yield say('masa', 'MASA Two, this is MASA Control. The recorder is still beeping. Every eleven minutes, like clockwork.'); yield say('callum', 'Copy that, MASA.'); } }] },
   2: { music: 'ship2', sub: 'The deodorant incident', npcs: { thommas: [12, 4, 'down'], marcus: [14, 5, 'left'] }, suitcase: [5, 15],
     tasks: [
-      { id: 'a', spot: 'o2_scrub', text: 'Fix the oxygen scrubbers (Systems Room)', kind: 'wires' },
-      { id: 'b', spot: 'fuel_pump', text: 'Top up the fuel (Systems Room)', kind: 'fill', opt: { col: '#8bc34a' } },
-      { id: 'c', spot: 'comms', text: 'Send a report to MASA (Bridge)', kind: 'simon', opt: { len: 4 } },
+      { id: 'a', spot: 'o2_scrub', text: 'Reroute the oxygen pipes (Systems Room)', kind: 'pipes' },
+      { id: 'b', spot: 'fuel_pump', text: 'Pump fuel into the tanks (Systems Room)', kind: 'pump', opt: { col: '#8bc34a' } },
+      { id: 'c', spot: 'comms', text: "Tune in MASA's signal (Bridge)", kind: 'align' },
       { id: 'd', spot: 'ammo_crate', text: 'Restock your ammo (Weapons Locker)', kind: 'story', run: gC2Restock }],
     intro: function* () { yield* gC2Deodorant(); },
     events: [{ at: 0.45, fn: gC2BeepFaster }] },
   3: { music: 'tense', sub: 'Clean-up day', npcs: { thommas: [13, 4, 'down'], marcus: [5, 10, 'up'] }, suitcase: [2, 17],
     tasks: [
-      { id: 'p1', spot: 'hull_cargo', text: 'Patch the hull breach (Cargo Hold)', kind: 'fill', opt: { col: '#ff7043', z0: 0.64, z1: 0.8 }, problem: true, post: function* () { const f = FURN.find(q => q.id === 'hull_cargo'); if (f) { f.on = false; Ship.dirty = true; } } },
-      { id: 'p2', spot: 'breakers', text: 'Reset the breakers (Systems Room)', kind: 'wires', problem: true },
-      { id: 'a', spot: 'nav', text: 'Re-calibrate navigation (Bridge)', kind: 'timing', opt: { speed: 1.0 } },
+      { id: 'p1', spot: 'hull_cargo', text: 'Weld the hull breach (Cargo Hold)', kind: 'trace', problem: true, post: function* () { const f = FURN.find(q => q.id === 'hull_cargo'); if (f) { f.on = false; Ship.dirty = true; } } },
+      { id: 'p2', spot: 'breakers', text: 'Stamp out the sparking breakers (Systems Room)', kind: 'whack', opt: { what: 'spark' }, problem: true },
+      { id: 'a', spot: 'nav', text: 'Steady the navigation gyro (Bridge)', kind: 'balance' },
       { id: 'b', spot: 'npc:thommas', text: 'Ask Thommas about his suitcase', kind: 'talk', run: gC2SuitcaseTalk }],
     intro: function* () { const f = FURN.find(q => q.id === 'hull_cargo'); if (f) { f.on = true; Ship.dirty = true; } sfx('alarm'); yield say('ship', 'WARNING: HULL BREACH IN THE CARGO HOLD. BREAKERS TRIPPED.'); yield say('marcus', 'The Keys tore the place up. Fix the breach before we lose more air!'); } },
   4: { music: 'tense', sub: 'Something scratched the fuel line', npcs: { thommas: [35, 15, 'left'], marcus: [17, 17, 'up'] }, suitcase: [4, 15],
     tasks: [
       { id: 'p1', spot: 'fuel_line', text: 'Seal the fuel leak (Engine Room)', kind: 'fill', opt: { col: '#8bc34a', z0: 0.66, z1: 0.8, rate: 0.42 }, problem: true },
-      { id: 'p2', spot: 'o2_scrub', text: 'Fix the oxygen scrubbers again (Systems Room)', kind: 'wires', problem: true },
+      { id: 'p2', spot: 'o2_scrub', text: 'Find the clogged filters (Systems Room)', kind: 'scan', problem: true },
       { id: 'a', spot: 'comms', text: 'Send a report to MASA (Bridge)', kind: 'simon', opt: { len: 5 } }],
     intro: function* () {
       sfx('alarm'); yield say('ship', 'WARNING: FUEL LEAK IN THE ENGINE ROOM.');
@@ -266,7 +266,7 @@ function setupC2Ship(day, px = 10, py = 3) {
   const br = FURN.find(q => q.id === 'hull_cargo'); if (br) br.on = false;
   Combat.stop(); Stealth.stop(); Parts.list = []; World.reset();
   World.player = makeActor('player', 'callum', px, py, 'down');
-  if (C2.hasBlaster) { World.player.gun = true; World.player.gunImg = SPR.blaster; }
+  if (C2.hasBlaster) { World.player.gun = true; Arms.rockets = C2.rockets || 0; Arms.set(C2.guns && C2.guns.length ? C2.guns : ['blaster', 'laser']); }
   C2.resetStatus();
   const D = C2DAYS[Math.min(4, Math.max(1, day))];
   for (const id in D.npcs) World.npcs[id] = makeActor(id, id, ...D.npcs[id]);
@@ -355,7 +355,7 @@ function* gC2KeyFight(num) {
   for (;;) {
     setupC2Ship(Story.day, 20, 10);
     World.npcs.thommas = makeActor('thommas', 'thommas', 37, 12, 'left'); World.npcs.marcus = makeActor('marcus', 'marcus', 37, 16, 'left');
-    if (!C2.hasBlaster) { C2.hasBlaster = true; World.player.gun = true; World.player.gunImg = SPR.blaster; }
+    if (!C2.hasBlaster) { C2.hasBlaster = true; World.player.gun = true; Arms.set(['blaster', 'laser']); }
     if (C2.ammo < 15) C2.ammo = 15;
     Scene.set('ship'); Ship.red = true; Story.hud = true; Story.clockLabel = num === 3 ? 'THE TRIP HOME' : `DAY ${Story.day}  NIGHT`; Story.obj = 'Fight off the Keys!'; Story.target = null;
     Music.play('danger'); FX.fadeTo(0, 0.5); yield wait(0.5);
@@ -396,8 +396,9 @@ function* gC2Flight(theme, title, dur) {
     else yield say('thommas', 'Smooth as butter. You are welcome.');
     yield fadeOut(0.5); return;
   }
-  for (;;) {
-    const r = yield mini('fly', { theme, title, dur });
+  for (let tries = 0; ; tries++) {
+    if (tries === 2) yield say('marcus', "I've put all the spare power into the shields. You can take a few more hits now!");
+    const r = yield mini('fly', Object.assign({ theme, title, dur }, tries >= 2 ? { maxHits: 9 } : {}));
     const hits = (Mini.lastO && Mini.lastO.hits) || 0;
     if (hits) C2.damage(hits * 3, 'collisions');
     if (r === 'win') break;
@@ -460,11 +461,12 @@ function* gC2Io() {
   yield say('olly', 'They came out of the vents. Dana got everyone else into the escape pods. I missed mine.');
   sfx('keys'); yield say('keys', '*click... click... click...*');
   yield* T2('callum', 'Marcus, hold the doors! Olly, to the last pod!');
-  let r; do { r = yield mini('fill', { title: 'Hold the doors shut while Olly runs!', col: '#ff7043', z0: 0.6, z1: 0.82, rate: 0.4 }); } while (r !== 'win' && r !== 'quit');
+  let r; do { r = yield mini('whack', { title: 'Smack the Keys off the doors while Olly runs!', what: 'key', need: 10 }); } while (r !== 'win' && r !== 'quit');
   Scene.p.pod = true; Scene.p.podx = 230; Scene.p.pody = 110; sfx('rumble');
   yield tween(Scene.p, { podx: 340, pody: 20 }, 2.2);
   yield say('none', 'The pod launches with Olly inside, waving, on its way to Earth.');
   C2.credit(10); C2.ammo += 10; UI.toast('Station ammo: +10', '#ffd54f'); C2.flags.io = true;
+  yield say('olly', 'Wait! Take this. Dana built it for the Keys. It freezes them solid.'); Arms.give('freeze');
   yield say('none', "Back at the docking port, the lights die. When they come back on, there are key-shaped scratches all over the MASA Two's fuel line.");
   yield fadeOut(0.8);
 }
@@ -499,10 +501,11 @@ function setupWreck() {
   prop('recorder', 'recorder', 34, 15, SPR.recorder, 'Flight recorder', { reach: 16 });
   for (const [i, tx] of [[1, 12], [2, 19], [3, 27]].map(v => v)) prop('hide' + i, 'hide', tx, 9, SPR.hideLocker, 'Hide', { reach: 14 });
   prop('hide4', 'hide', 17, 15, SPR.hideLocker, 'Hide', { reach: 14 }); prop('hide5', 'hide', 8, 13, SPR.hideLocker, 'Hide', { reach: 14 });
+  prop('hide6', 'hide', 15, 12, SPR.hideLocker, 'Hide', { reach: 14 }); prop('hide7', 'hide', 23, 12, SPR.hideLocker, 'Hide', { reach: 14 }); prop('hide8', 'hide', 21, 6, SPR.hideLocker, 'Hide', { reach: 14 });
   const P = (tx, ty) => ({ x: tx * TS + 8, y: ty * TS + 12 });
   Stealth.start([
-    { path: [P(11, 10), P(28, 10), P(28, 11), P(11, 11)], spd: C2.brassKey ? 26 : 22 },
-    { path: [P(24, 11), P(24, 6), P(27, 3), P(21, 3), P(24, 6)], spd: 18 },
+    { path: [P(11, 10), P(28, 10), P(28, 11), P(11, 11)], spd: C2.brassKey ? 20 : 17 },
+    { path: [P(24, 6), P(27, 3), P(21, 3)], spd: 14 },
     { path: [P(11, 3), P(17, 3), P(17, 5), P(11, 5)], spd: 16 },
     { path: [P(11, 16), P(17, 16), P(17, 19), P(11, 19)], spd: 17 },
     { path: [P(32, 14)], sleep: true }, { path: [P(36, 14)], sleep: true }, { path: [P(34, 17)], sleep: true }
@@ -527,7 +530,7 @@ function* gC2Wreck(fromSave) {
   sfx('keys'); FX.doShake(4); Ship.red = true;
   yield say('none', 'The beeping stops. Every Key on the ship opens its eyes.');
   Stealth.wake(); Music.play('danger');
-  for (let i = 0; i < 3; i++) Stealth.keys.push({ x: (33 + i) * TS + 8, y: 18 * TS + 12, path: [{ x: 0, y: 0 }], i: 0, spd: rnd(38, 44), sleep: false, wait: 0, anim: 0, spot: 0 });
+  for (let i = 0; i < 2; i++) Stealth.keys.push({ x: (34 + i) * TS + 8, y: 19 * TS + 12, path: [{ x: 0, y: 0 }], i: 0, spd: rnd(30, 34), sleep: false, wait: 0, anim: 0, spot: 0 });
   Story.obj = 'RUN! Back to the engine room!'; Story.target = { x: 4 * TS + 8, y: 18 * TS + 12 };
   yield freeRoam(() => (World.player.x < 21 * TS && roomAt(World.player.x, World.player.y) === 'corridor') || Stealth.caught);
   if (Stealth.caught) { yield* gC2Caught(); return; }
@@ -561,7 +564,7 @@ function* gC2Swarm(fromSave) {
   yield banner('KEY ATTACK 4', 'Get clear of the rings!', 2);
   yield say('thommas', "I'm on the turret! You fly, Callum! GO GO GO!");
   yield fadeOut(0.3);
-  yield* gC2Flight('swarm', 'Key attack 4: get clear of the rings!', 35);
+  yield* gC2Flight('swarm', 'Key attack 4: get clear of the rings!', 22);
   if (C2.hull <= 0) { yield* gC2HullFail(); return; }
   Scene.set('space2', { day: 5 }); Music.play('tense'); yield fadeIn(0.6);
   yield say('none', 'Clear of the rings. Everyone is breathing hard.');
@@ -599,10 +602,12 @@ function* gC2Meshach(fromSave) {
     const bx = m.x, by = m.y; delete World.npcs.meshach; World.npcs.thommas.noTalk = true; World.npcs.marcus.noTalk = true;
     Music.play('meshach'); Story.hud = false;
     UI.toast('Dodge his blasts while Marcus hacks the gravity!', '#ffd54f');
+    const keepGuns = C2.guns && C2.guns.length ? C2.guns.slice() : ['blaster', 'laser'], keepR = C2.rockets || 0; C2.flags.keepGuns = keepGuns; C2.flags.keepR = keepR;
     Combat.start({ armed: false, weapon: 'blaster', freeAmmo: true, hp: 7, boss: true, bossType: 'meshach', bossName: 'MESHACH', bx, by, bossHp: 70, hackTime: 15, spawns: [], max: 0, heartChance: 0 });
     if (C2.flags.noDeo) Combat.cfg.hackTime = 18;
     yield freeRoam(() => Combat.over);
     const res = Combat.result, mx = Combat.boss ? Combat.boss.x : bx, my = Combat.boss ? Combat.boss.y : by; Combat.stop();
+    Arms.rockets = C2.flags.keepR || 0; Arms.set(C2.flags.keepGuns || ['blaster', 'laser']);
     if (res === 'team') { m.x = clamp(mx, at(2, 13).x, at(6, 19).x); m.y = clamp(my, at(2, 13).y, at(6, 19).y); World.npcs.meshach = m; break; }
     Music.play('bad'); yield say('none', 'Meshach wins this round.');
     const c = yield ask('none', 'Try again?', ['Retry the fight', 'Back to title']);
@@ -778,17 +783,4 @@ function* gC2Continue(cp) {
 }
 
 // ---------------- Endless Drift (solo) ----------------
-function* gDrift() {
-  Story.ch = 3; Music.play('drift');
-  Scene.set('space2', { day: 3, caption: 'ENDLESS DRIFT', sub: 'How long can you last on your own?' }); yield fadeIn(0.6); yield wait(2); yield fadeOut(0.4);
-  for (;;) {
-    Music.play('drift');
-    yield mini('fly', { theme: 'endless', endless: true, title: 'Endless Drift' });
-    const o = Mini.lastO || {}, days = o.days || 1;
-    const best = Save.d.drift = (Save.d.drift || []).concat([days]).sort((a, b) => b - a).slice(0, 5); Save.write();
-    Scene.set('black'); FX.fadeTo(0, 0.3); Music.play('sad');
-    yield say('none', `You drifted for ${days} day${days > 1 ? 's' : ''}. Best runs: ${best.join(', ')}`);
-    const c = yield ask('none', 'Again?', ['Fly again', 'Back to title']);
-    if (c !== 0) { Game.toTitle(); return; }
-  }
-}
+// (Endless Drift lives in 69_drift.js)

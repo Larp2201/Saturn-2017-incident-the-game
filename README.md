@@ -2,11 +2,19 @@
 
 A 16-bit style pixel game for phones. You play as astronaut Callum B. Cheese on a 7-day MASA mission to Saturn with Boyd O. Algo, Christopher T., Anthony Was and Ahmed A. Alamin. Something is tapping on the hull. Something is whispering "o algo"...
 
-## Three ways to play
+## Chapters
 
-- **2017: The Saturn Incident** - the original story.
-- **2019: The Retrieval Mission** - the sequel. Callum goes back to Saturn on the MASA Two with Thommas M. and Marcus K. to get the 2017 ship's flight recorder. Crew status and anger meters (yes, you can punch Thommas), your own blaster with limited ammo, ship problems that wreck the hull if you ignore them, flying sections, planet stops (Mars, Rock 19, Io), Key attacks, sneaking through the frozen 2017 ship, and Meshach. Four endings, including a secret one.
-- **Endless Drift** - fly alone for as long as you can. Your best runs are saved.
+One game, with every chapter on the **New Game** screen:
+
+- **2017: The Saturn Incident** - the original story. Now with crew anger meters (you can punch, insult and apologise to the crew), ship problems that damage the hull if you skip them, and a much harder three-phase Keys Ahmed boss.
+- **2019: The Retrieval Mission** - the sequel. Callum goes back to Saturn on the MASA Two with Thommas M. and Marcus K. to get the 2017 ship's flight recorder. Crew anger, your own guns, ship problems, flying, planet stops, Key attacks, sneaking through the frozen 2017 ship, and Meshach. Four endings, including the secret one.
+- **2021: Callum Resurrection** - the tether snapped and Callum died out in space. The Keys brought him back. Pick a side:
+  - **Junior Tf.**, the new astronaut on the MASA Three's 7-day trip to Pluto (with Thommas, Marcus and Meshach). The route passes Saturn. Something taps on the window with a key. Beat Zombie Callum, then go after the Keys or fly on to Pluto.
+  - **Zombie Callum**, the villain. Work the Key city on Saturn, give speeches, hand out gold, win elections, rise through the ranks and take revenge with super strength. Beat Lord Keyth to become King of Saturn, or end up a worker in the mines.
+  - Four endings.
+- **Endless Drift** - fly alone for as long as you can. Build your own astronaut first: name, suit, hair colour and style, skin tone and visor. The top 5 runs are saved with names.
+
+Every chapter has its own set of tasks, a gun wheel (tap **GUN**, or press C) when you have more than one gun, and close-up views when you inspect objects.
 
 ## Getting the APK and IPA
 
@@ -31,7 +39,7 @@ You can also start a build by hand: **Actions → Build APK and IPA → Run work
 ## Controls
 
 - **Phone:** left thumb = joystick, **A** = talk / use / fire, **B** = pause menu. Pause button in the top-right corner.
-- **Keyboard:** arrows or WASD to move, Z / Space / Enter = A, X / Esc = B, P = pause.
+- **Keyboard:** arrows or WASD to move, Z / Space / Enter = A, X / Esc = B, C / G / Tab = gun wheel, P = pause.
 
 ## Settings
 

@@ -32,7 +32,7 @@ const Story = {
     const t = this.current(); return t ? this.posOf(t.spot) : this.posOf('bunk');
   },
   clockText() {
-    const hullTxt = this.ch === 2 && !Stealth.active ? `   HULL ${C2.hull}%` + (C2.hasBlaster ? `   AMMO ${C2.ammo}` : '') : '';
+    const hullTxt = this.ch === 2 && !Stealth.active ? `   HULL ${C2.hull}%` + (C2.hasBlaster ? `   AMMO ${Math.floor(C2.ammo)}` : '') : this.ch === 4 ? C3.hudText() : this.ch === 1 && typeof C1 !== 'undefined' ? C1.hudText() : '';
     if (this.clockLabel) return this.clockLabel + hullTxt;
     const m = Math.floor(this.clock), hh = Math.floor(m / 60), mm = m % 60;
     return `DAY ${this.day}  ${String(hh).padStart(2, '0')}:${String(Math.floor(mm / 10) * 10).padStart(2, '0')}` + hullTxt;
@@ -47,12 +47,12 @@ const Story = {
     if (this.clock >= 1320 && !this.dayDone) { this.clock = 1320; this.clockOn = false; Script.run(gPassOut); }
   },
   enterRoom(r) { const f = this.roomTrig[r]; if (f) { delete this.roomTrig[r]; Script.run(f); } },
-  interact(n) { if (this.ch === 2) { Script.run(gC2Interact, n); return; } if (n.kind === 'npc' || n.kind === 'body') Script.run(gTalk, n.id); else Script.run(gSpot, n.id); },
+  interact(n) { if (this.ch === 2) { Script.run(gC2Interact, n); return; } if (this.ch === 4) { Script.run(gC3Interact, n); return; } if (n.kind === 'npc' || n.kind === 'body') Script.run(this.ch === 1 ? gC1Talk : gTalk, n.id); else Script.run(gSpot, n.id); },
   taskDone(t) {
     t.done = true; UI.toast('Task complete: ' + t.text);
     if (this.mode === 'day' && this.tasks.every(q => q.done)) setTimeout(() => UI.toast('All tasks done! Head to your bunk.', '#ffd54f'), 900);
   },
-  checkpoint(stage, extra = {}) { if (this.ch === 2) { Save.d.cp2 = Object.assign({ stage, state: C2.snapshot() }, extra); Save.d.lastCh = 2; } else { Save.d.cp = Object.assign({ stage }, extra); Save.d.lastCh = 1; } Save.write(); }
+  checkpoint(stage, extra = {}) { if (this.ch === 4) { Save.d.cp3 = Object.assign({ stage, state: C3.snapshot() }, extra); Save.d.lastCh = 4; Save.write(); return; } if (this.ch === 2) { Save.d.cp2 = Object.assign({ stage, state: C2.snapshot() }, extra); Save.d.lastCh = 2; } else { Save.d.cp = Object.assign({ stage, state: C1.snapshot() }, extra); Save.d.lastCh = 1; } Save.write(); }
 };
 
 // ---------------- crew dialogue (per day) ----------------
@@ -121,34 +121,34 @@ const NPCPOS = {
 };
 const DAYS = {
   1: { music: 'ship', tasks: [
-    { id: 'a', spot: 'engine_wires', text: 'Check the engine wiring', kind: 'wires' },
-    { id: 'b', spot: 'nav', text: 'Calibrate navigation (Bridge)', kind: 'timing', opt: { speed: 0.75 } },
-    { id: 'c', spot: 'lab_plants', text: 'Water the lab plants', kind: 'fill', opt: { col: '#4fc3f7' } },
+    { id: 'a', spot: 'engine_wires', text: 'Fix the coolant pipes (Engine Room)', kind: 'pipes' },
+    { id: 'b', spot: 'nav', text: 'Tune the navigation signal (Bridge)', kind: 'align' },
+    { id: 'c', spot: 'lab_plants', text: 'Pump water to the lab plants', kind: 'pump' },
     { id: 'd', spot: 'chess', text: 'Play chess with Boyd (Mess Hall)', kind: 'chess' }],
     events: [{ at: 0.45, fn: function* () { yield say('masa', 'MASA-1, this is MASA Control. You all look great up there. Keep it up!'); yield say('callum', 'Thanks, MASA!'); } }] },
   2: { music: 'ship', tasks: [
     { id: 'a', spot: 'comms', text: 'Send a status report to MASA', kind: 'simon', opt: { len: 4 } },
-    { id: 'b', spot: 'kitchen', text: 'Cook dinner for the crew', kind: 'timing', opt: { speed: 0.9 } },
+    { id: 'b', spot: 'kitchen', text: 'Cook dinner for the crew', kind: 'catch' },
     { id: 'c', spot: 'fuel_pump', text: 'Top up the fuel line', kind: 'fill', opt: { col: '#8bc34a' } },
     { id: 'd', spot: 'npc:ahmed', text: 'Check on Ahmed (Pod Bay)', kind: 'talk', run: gAhmed2 }],
     events: [{ at: 0.35, fn: gTapping }] },
   3: { music: 'ship', tasks: [
     { id: 'a', spot: 'engine_wires', text: 'Fix the flickering lights', kind: 'wires' },
-    { id: 'b', spot: 'lab_samples', text: 'Scan the lab samples', kind: 'simon', opt: { len: 5 } },
+    { id: 'b', spot: 'lab_samples', text: 'Scan the lab samples', kind: 'scan' },
     { id: 'c', spot: 'fridge', text: 'Find out who ate all the food', kind: 'story', run: gFridge },
     { id: 'd', spot: 'pod1', text: 'Inspect the escape pods', kind: 'story', run: gPodScratches }],
     events: [{ at: 0.3, fn: gScratching }] },
   4: { music: 'tense', tasks: [
-    { id: 'a', spot: 'comms', text: 'Repair the cut comms wires', kind: 'wires', post: gCommsFixed },
-    { id: 'b', spot: 'heat_vent', text: 'Vent the engine heat', kind: 'timing', opt: { speed: 1.0 } },
+    { id: 'a', spot: 'comms', text: 'Weld the cut comms cable', kind: 'trace', post: gCommsFixed },
+    { id: 'b', spot: 'heat_vent', text: 'Keep the engine heat steady', kind: 'balance' },
     { id: 'c', spot: 'chess', text: 'Play chess with Boyd', kind: 'chess', pre: gChessKey }] },
   5: { music: 'tense', tasks: [
-    { id: 'a', spot: 'lab_o2', text: 'Patch the oxygen leak!', kind: 'fill', opt: { col: '#90caf9', z0: 0.66, z1: 0.8, rate: 0.42 }, post: gLeakFixed },
-    { id: 'b', spot: 'nav', text: 'Re-calibrate navigation', kind: 'timing', opt: { speed: 1.05 } },
+    { id: 'a', spot: 'lab_o2', text: 'Plug the oxygen leaks!', kind: 'whack', opt: { need: 12 }, post: gLeakFixed },
+    { id: 'b', spot: 'nav', text: 'Enter the new course code', kind: 'keypad', opt: { len: 5 } },
     { id: 'c', spot: 'npc:anthony', text: 'Talk to Anthony (Bridge)', kind: 'talk', run: gAnthony5 }] },
   6: { music: 'tense', tasks: [
-    { id: 'a', spot: 'gen1', text: 'Restart generator 1', kind: 'wires', post: gGenCheck },
-    { id: 'b', spot: 'gen2', text: 'Restart generator 2', kind: 'timing', opt: { speed: 1.0 }, post: gGenCheck },
+    { id: 'a', spot: 'gen1', text: "Rebuild generator 1's circuit", kind: 'slide', post: gGenCheck },
+    { id: 'b', spot: 'gen2', text: "Crack generator 2's safety lock", kind: 'dial', post: gGenCheck },
     { id: 'c', spot: 'npc:ahmed', text: 'Find Ahmed', kind: 'talk', run: gAhmed6, after: ['a', 'b'] }] }
 };
 const TRAVEL = { 1: '1.4 billion km to Saturn', 2: '1.2 billion km to go', 3: '1 billion km to go', 4: '800 million km to go', 5: '600 million km to go', 6: '300 million km to go', 7: 'Saturn is almost here...' };
@@ -174,7 +174,7 @@ function* gSpot(id) {
   if (task) { yield* gDoTask(task); return; }
   if (id === 'bunk') { yield* gBunk(); return; }
   if (id === 'chess' && World.npcs.boyd && !World.npcs.boyd.dead && S.mode === 'day') { const c = yield ask('callum', 'Play chess with Boyd?', ['Yes!', 'Not now']); if (c === 0) yield* gChess(null); return; }
-  const f = FLAVOR[id]; if (f) yield say('callum', typeof f === 'function' ? f() : f);
+  const f = FLAVOR[id]; if (f) yield* inspect(id, 'callum', typeof f === 'function' ? f() : f);
 }
 function* gDoTask(task) {
   if (task.pre && !task.preDone) { task.preDone = true; yield* task.pre(); }
@@ -207,13 +207,14 @@ function* gTalk(id) {
   }
   if (Story.mode === 'day') n.dir = old;
 }
+const meNow = () => Story.ch === 4 ? me3() : 'callum';
 function* gBunk() {
-  if (Story.mode !== 'day') { yield say('callum', 'No time to sleep!'); return; }
+  if (Story.mode !== 'day') { yield say(meNow(), 'No time to sleep!'); return; }
   const left = Story.tasks.filter(t => !t.done).length;
-  if (left > 0) { const c = yield ask('callum', `I've still got ${left} task${left > 1 ? 's' : ''} to do. Sleep anyway?`, ['Keep working', 'Sleep anyway']); if (c !== 1) return; }
+  if (left > 0) { const c = yield ask(meNow(), `I've still got ${left} task${left > 1 ? 's' : ''} to do. Sleep anyway?`, ['Keep working', 'Sleep anyway']); if (c !== 1) return; }
   Story.dayDone = true;
 }
-function* gPassOut() { yield say('callum', 'So... tired... can\'t... keep... eyes... open...'); Story.dayDone = true; }
+function* gPassOut() { yield say(meNow(), 'So... tired... can\'t... keep... eyes... open...'); Story.dayDone = true; }
 
 // ---------------- day events & story tasks ----------------
 function* gAhmed2() {
@@ -242,6 +243,7 @@ function* gScratching() {
   Music.play('tense');
   yield say('none', '*scratch... scratch... scratch...*'); yield say('callum', "It's coming from the vents...");
   yield say('chris', 'Did anyone else hear that?! Callum, tell me you heard that.');
+  C1.damage(5, 'something scratched the hull');
   Music.play('ship');
 }
 function* gChessKey() {
@@ -322,6 +324,7 @@ function* gDay(n) {
   yield freeRoam(() => Story.dayDone);
   Story.clockOn = false; Story.mode = null; Story.hud = false;
   yield fadeOut(1);
+  if (!(yield* gC1DayEnd(n))) return;
   if (NIGHT[n]) yield* NIGHT[n]();
   FX.fadeTo(0, 0.01); Story.status.callum = 'sleeping'; if (n >= 5) Story.status.ahmed = 'unknown';
   Music.play(n >= 4 ? 'tense' : 'ship');
@@ -455,7 +458,7 @@ function* gAnthonyGun() {
   const p = World.player, A = World.npcs.anthony; Story.obj = null; Story.target = null; Combat.en = [];
   faceTo(p, A); faceTo(A, p);
   yield* T('anthony', 'Callum! Over here!', 'Boyd and Christy... I heard them. I\'m sorry, mate.');
-  A.gun = true; sfx('pickup'); yield wait(0.6);
+  A.gun = true; Arms.set(['shotgun']); sfx('pickup'); yield wait(0.6);
   yield* T('anthony', 'I have a gun.');
   Story.status.anthony = 'alive'; yield board('I have a gun', 'anthony');
   yield* T('anthony', 'Ahmed did this. Callum, RUN! Find Ahmed!', "I'll hold them off!");
@@ -479,7 +482,7 @@ function* gAnthonyFight(fromSave) {
   if (fromSave) { setup7('anthony'); Scene.set('ship'); }
   FX.fadeTo(1, 0.4); yield wait(0.5);
   setup7('anthony');
-  World.player = makeActor('player', 'anthony', 4, 9, 'down'); World.player.gun = true; World.snapCam(); Scene.set('ship');
+  World.player = makeActor('player', 'anthony', 4, 9, 'down'); World.player.gun = true; Arms.set(['shotgun']); World.snapCam(); Scene.set('ship');
   Story.hud = true; Story.obj = 'Hold off the keys!'; Story.target = null;
   Music.play('danger'); yield fadeIn(0.5);
   yield banner('NOW PLAYING AS', 'ANTHONY WAS', 2.4);
@@ -530,7 +533,8 @@ function* gTakeGun() {
   yield moveTo(p, A.x + 14, A.y, 55); p.dir = 'left';
   Music.play('sad');
   yield* T('callum', 'Tony... no...', 'You held them all off. For me.');
-  yield wait(0.8); p.gun = true; sfx('pickup'); UI.toast("Got Anthony's shotgun!", '#ffd54f');
+  yield wait(0.8); p.gun = true; Arms.set(['shotgun']); Arms.rockets = 0; sfx('pickup'); UI.toast("Got Anthony's shotgun!", '#ffd54f');
+  yield say('callum', "And his kit bag... a freeze ray and a rocket launcher? Anthony, you legend."); Arms.give('freeze'); Arms.give('rocket', 5);
   yield wait(0.6);
   yield* T('callum', 'Ahmed. This ends NOW.');
   Story.flags.hasShotgun = true;
@@ -539,7 +543,7 @@ function* gToBoss(fromSave) {
   Story.checkpoint('boss');
   if (fromSave) {
     FX.fadeTo(1, 0.01); setup7('boss'); Scene.set('ship');
-    World.player = makeActor('player', 'callum', 5, 10, 'right'); World.player.gun = true; World.snapCam(); yield fadeIn(0.6);
+    World.player = makeActor('player', 'callum', 5, 10, 'right'); World.player.gun = true; Arms.set(['shotgun', 'freeze', 'rocket']); Arms.rockets = Math.max(Arms.rockets, 5); World.snapCam(); yield fadeIn(0.6);
   }
   Story.hud = true; Story.obj = 'Stop Ahmed on the Bridge'; Story.target = { x: at(34, 12).x, y: at(34, 12).y };
   Music.play('danger');
@@ -559,7 +563,7 @@ function* gBossIntro() {
   yield say('keyahmed', "I'm not Ahmed anymore. I'm KEYS AHMED.");
   yield say('keyahmed', 'And Saturn belongs to the KEYS!');
   delete World.npcs.ahmed; Music.play('boss');
-  Combat.start({ armed: true, hp: 7, boss: true, bx: a.x, by: a.y, bossHp: 70, spawns: [], max: 6, heartChance: 0.3 });
+  Combat.start({ armed: true, hp: 8, boss: true, bx: a.x, by: a.y, bossHp: 115, spawns: [], max: 7, heartChance: 0.35 });
   Combat.hp = Math.max(hp, 5);
   Story.hud = false;
   yield freeRoam(() => Combat.over);
