@@ -205,7 +205,7 @@ const J3DAYS = {
     intro: function* () { yield say('marcus', "There it is. Saturn. Don't look at it. Don't anybody look at it."); } },
   5: { music: 'danger', sub: 'Callum', npcs: { thommas: [34, 12, 'up'], marcus: [12, 16, 'up'], meshach: [20, 4, 'down'] }, case: [3, 15],
     tasks: [{ id: 'p1', spot: 'breakers', text: 'Stamp out the sparking breakers (Systems Room)', kind: 'whack', opt: { what: 'spark' }, problem: true },
-      { id: 'p2', spot: 'engine_wires', text: 'Rebuild the cracked circuit (Engine Room)', kind: 'slide', problem: true }],
+      { id: 'p2', spot: 'engine_wires', text: 'Rewire the cracked circuit (Engine Room)', kind: 'wires', problem: true }],
     intro: function* () { sfx('alarm'); yield say('ship', 'WARNING. HULL DAMAGE. SOMETHING IS CLIMBING ON THE OUTSIDE OF THE SHIP.'); yield say('thommas', "Fix what you can, Junior. And keep your gun close."); },
     events: [{ at: 0.4, fn: function* () { C3.flags.callumNow = true; } }] }
 };
@@ -479,7 +479,7 @@ const CR_DAYS = {
     { id: 'b', spot: 'rack', text: 'Unlock the Key armoury (Barracks)', kind: 'keypad' },
     { id: 'c', spot: 'statue', text: "Steady the wobbling statue (Key Plaza)", kind: 'balance', appr: 6 }] },
   5: { sub: 'Tomorrow they pass the rings', tasks: [
-    { id: 'a', spot: 'cart', text: 'Fix the mine map (Gold Mines)', kind: 'slide' },
+    { id: 'a', spot: 'cart', text: 'Crank the mine lift back up (Gold Mines)', kind: 'crank', opt: { what: 'LIFT' } },
     { id: 'b', spot: 'podium', text: 'Practise your big speech (Council Hall)', kind: 'simon', opt: { len: 5 }, appr: 6 },
     { id: 'c', spot: 'stall', text: "Rewire the market's gold lamps (Gold Market)", kind: 'wires' }] },
   7: { sub: 'Election day: KING', tasks: [] }

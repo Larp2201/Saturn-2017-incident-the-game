@@ -1,5 +1,5 @@
 // ================= NEW TASK MINIGAMES (each one plays differently) =================
-// pipes, dial, sort, trace, match, keypad, balance, whack, align, slide, catch, scan, pump, count
+// pipes, dial, sort, trace, match, keypad, balance, whack, align, crank, catch, scan, pump, count
 const TIP = (touch, keys) => Input.touch ? touch : keys;
 function cursorMove(o, cols, rows) {
   if (Input.pressed('left')) { o.cx = (o.cx + cols - 1) % cols; sfx('select'); }
@@ -300,24 +300,39 @@ MG.align = {
   }
 };
 
-// ---- slide: the 8-tile puzzle ----
-MG.slide = {
-  init(o) {
-    o.g = [1, 2, 3, 4, 5, 6, 7, 8, 0]; let blank = 8, last = -1;
-    for (let i = 0; i < (o.moves || 14); i++) { const nb = this.nb(blank).filter(n => n !== last); const n = pick(nb); [o.g[blank], o.g[n]] = [o.g[n], o.g[blank]]; last = blank; blank = n; }
-    if (o.g.join() === '1,2,3,4,5,6,7,8,0') this.init(o);
-  },
-  nb(i) { const r = []; const x = i % 3, y = Math.floor(i / 3); if (x > 0) r.push(i - 1); if (x < 2) r.push(i + 1); if (y > 0) r.push(i - 3); if (y < 2) r.push(i + 3); return r; },
-  move(o, i) { const b0 = o.g.indexOf(0); if (this.nb(b0).includes(i)) { [o.g[b0], o.g[i]] = [o.g[i], o.g[b0]]; sfx('select'); if (o.g.join() === '1,2,3,4,5,6,7,8,0') done(o); } },
-  update(o) {
-    const b0 = o.g.indexOf(0), x = b0 % 3, y = Math.floor(b0 / 3);
-    if (Input.pressed('left') && x < 2) this.move(o, b0 + 1); if (Input.pressed('right') && x > 0) this.move(o, b0 - 1);
-    if (Input.pressed('up') && y < 2) this.move(o, b0 + 3); if (Input.pressed('down') && y > 0) this.move(o, b0 - 3);
-    const tp = Input.eatTap(); if (tp) { const cx = Math.floor((tp.x - 112) / 32), cy = Math.floor((tp.y - 34) / 32); if (cx >= 0 && cy >= 0 && cx < 3 && cy < 3) this.move(o, cy * 3 + cx); }
+// ---- crank: wind a handle round and round to build up charge ----
+MG.crank = {
+  init(o) { o.charge = 0; o.ang = 0; o.last = null; o.pa = null; o.spin = 0; o.what = o.what || 'POWER'; },
+  update(o, dt) {
+    if (o.doneT != null) return;
+    let add = 0;
+    for (const k of ['left', 'right']) if (Input.pressed(k)) { if (o.last !== k) { add += 0.055; o.spin += Math.PI / 2; } o.last = k; }
+    if (Input.pressed('a')) { add += 0.02; o.spin += Math.PI / 4; }
+    const P = Input.ptr;
+    if (P.down) {
+      const a = Math.atan2(P.y - 92, P.x - 160);
+      if (o.pa != null && dist(P.x, P.y, 160, 92) > 12) { let d = a - o.pa; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; if (d > 0) { add += d * 0.042; o.spin += d; } }
+      o.pa = a;
+    } else o.pa = null;
+    Input.taps.length = 0;
+    o.charge = clamp(o.charge + add - dt * 0.07, 0, 1);
+    o.ang += (o.spin - o.ang) * Math.min(1, dt * 12);
+    if (add > 0 && Math.random() < 0.5) Snd.tone(120 + o.charge * 500, 0.04, 'square', 0.05);
+    if (o.charge >= 1) done(o);
   },
   draw(o) {
-    panel(o.title || 'Rebuild the circuit', TIP('Tap tiles next to the gap to slide them. Put 1-8 in order.', 'Arrows slide tiles into the gap. Put 1-8 in order.'));
-    for (let i = 0; i < 9; i++) { const v = o.g[i]; if (!v) continue; const x = 112 + (i % 3) * 32, y = 34 + Math.floor(i / 3) * 32; box(x, y, 30, 30, v === i + 1 ? 'rgba(20,60,30,0.95)' : 'rgba(40,46,80,0.95)', '#7f93ff'); txt(String(v), x + 15, y + 10, '#fff', 10, 'center'); }
+    panel(o.title || 'Crank it!', TIP('Drag in circles round the handle!', 'Press LEFT, RIGHT, LEFT, RIGHT to crank!'));
+    const cx = 160, cy = 92, r = 30;
+    ctx.fillStyle = '#263238'; ctx.beginPath(); ctx.arc(cx, cy, r + 10, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#78909c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, r + 10, 0, TAU); ctx.stroke();
+    for (let i = 0; i < 12; i++) { const a = o.ang * 0.5 + i / 12 * TAU; R(ctx, cx + Math.cos(a) * (r + 10) - 2, cy + Math.sin(a) * (r + 10) - 2, 4, 4, '#90a4ae'); }
+    const hx = cx + Math.cos(o.ang) * r, hy = cy + Math.sin(o.ang) * r;
+    ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, TAU); ctx.fill(); ctx.fillStyle = '#455a64'; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, TAU); ctx.fill();
+    const c = o.charge, col = c > 0.8 ? '#69f0ae' : c > 0.4 ? '#ffd54f' : '#ff8a80';
+    R(ctx, 236, 40, 14, 104, '#111'); R(ctx, 238, 42 + 100 * (1 - c), 10, 100 * c, col);
+    txt(o.what, 243, 30, '#fff', 6.5, 'center'); txt(`${Math.floor(c * 100)}%`, 243, 148, col, 7, 'center');
+    for (let i = 0; i < 6; i++) R(ctx, 80, 128 - i * 14, 10, 10, c > (i + 1) / 7 ? '#ffd54f' : '#37474f');
   }
 };
 

@@ -147,7 +147,7 @@ const DAYS = {
     { id: 'b', spot: 'nav', text: 'Enter the new course code', kind: 'keypad', opt: { len: 5 } },
     { id: 'c', spot: 'npc:anthony', text: 'Talk to Anthony (Bridge)', kind: 'talk', run: gAnthony5 }] },
   6: { music: 'tense', tasks: [
-    { id: 'a', spot: 'gen1', text: "Rebuild generator 1's circuit", kind: 'slide', post: gGenCheck },
+    { id: 'a', spot: 'gen1', text: 'Crank generator 1 back to life', kind: 'crank', opt: { what: 'GEN 1' }, post: gGenCheck },
     { id: 'b', spot: 'gen2', text: "Crack generator 2's safety lock", kind: 'dial', post: gGenCheck },
     { id: 'c', spot: 'npc:ahmed', text: 'Find Ahmed', kind: 'talk', run: gAhmed6, after: ['a', 'b'] }] }
 };
