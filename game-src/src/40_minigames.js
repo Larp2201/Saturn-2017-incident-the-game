@@ -24,7 +24,7 @@ const Mini = {
     if (o.doneT != null && this.type !== 'chess' && !o.noComplete && o.res !== 'lose' && o.res !== 'over') { box(90, 76, 140, 26, 'rgba(10,40,10,0.95)', '#69f0ae'); txt('TASK COMPLETE!', 160, 84, '#69f0ae', 10, 'center'); }
   }
 };
-function panel(title, sub) { box(30, 6, 260, 168); txt(title, 160, 12, '#ffd54f', 9, 'center'); if (sub) txt(sub, 160, 158, '#9fa8da', 7, 'center'); }
+function panel(title, sub) { box(30, 6, 260, 168); if (title) txt(title, 160, 12, '#ffd54f', fitSize(title, 244, 9), 'center'); if (sub) txt(sub, 160, 158, '#9fa8da', fitSize(sub, 250, 7, 5.5), 'center'); }
 const MG = {};
 
 MG.wires = {

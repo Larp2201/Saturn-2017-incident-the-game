@@ -7,10 +7,10 @@ SPR.minigun = mk(['............', 'kkkkkkkkkkk.', 'kddddddddddk', 'kssssssssssk'
 const GUNS = {
   shotgun: { name: 'Shotgun', cd: 0.42, cost: 0, spr: 'shotgun' },
   blaster: { name: 'Blaster', cd: 0.22, cost: 1, spr: 'blaster' },
-  laser: { name: 'Laser', cd: 0.5, cost: 2, spr: 'laser' },
-  freeze: { name: 'Freeze ray', cd: 0.09, cost: 0.25, spr: 'freeze' },
-  rocket: { name: 'Rockets', cd: 0.9, cost: 0, rockets: true, spr: 'rocket' },
-  minigun: { name: 'Minigun', cd: 0.07, cost: 0.5, spr: 'minigun' }
+  laser: { name: 'Laser', cd: 0.7, cost: 3, spr: 'laser' },
+  freeze: { name: 'Freeze ray', cd: 0.12, cost: 0.3, spr: 'freeze' },
+  rocket: { name: 'Rockets', cd: 1.2, cost: 0, rockets: true, spr: 'rocket' },
+  minigun: { name: 'Minigun', cd: 0.1, cost: 0.75, spr: 'minigun' }
 };
 const Arms = {
   owned: ['shotgun'], cur: 'shotgun', rockets: 0,
@@ -53,7 +53,7 @@ Combat.fire = function () {
   switch (Arms.cur) {
     case 'shotgun': for (let i = 0; i < 5; i++) shot(a + (i - 2) * 0.13 + rnd(-0.04, 0.04), rnd(230, 260), 0.42); sfx('shoot'); FX.doShake(1.5); break;
     case 'blaster': shot(a + rnd(-0.05, 0.05), 290, 0.55, { col: '#4fc3f7', big: true }); Snd.tone(1200, 0.08, 'square', 0.1, 300); FX.doShake(0.8); break;
-    case 'minigun': shot(a + rnd(-0.12, 0.12), rnd(290, 320), 0.45, { col: '#ffd54f' }); Snd.tone(rnd(300, 380), 0.03, 'sawtooth', 0.06); FX.doShake(0.6); break;
+    case 'minigun': shot(a + rnd(-0.18, 0.18), rnd(290, 320), 0.45, { col: '#ffd54f', dmg: 0.6 }); Snd.tone(rnd(300, 380), 0.03, 'sawtooth', 0.06); FX.doShake(0.6); break;
     case 'freeze': for (let i = 0; i < 3; i++) shot(a + rnd(-0.25, 0.25), rnd(140, 180), 0.28, { col: '#b3e5fc', freeze: true, dmg: 0.34, pierce: true }); Snd.noise(0.06, 0.05, 3000, 'highpass'); break;
     case 'rocket': shot(a, 150, 1.4, { col: '#ff9800', rocket: true, dmg: 0, big: true }); sfx('rumble'); FX.doShake(2); break;
     case 'laser': this.beam(ox, oy, a); break;
@@ -69,13 +69,19 @@ Combat.beam = function (x, y, a) {
   for (let s = 0; s < 190; s += 3) { ex = x + dx * s; ey = y + dy * s; if (solidAt(ex, ey + 6)) break; }
   const L = Math.hypot(ex - x, ey - y), near = (px, py, r) => { const t = clamp(((px - x) * dx + (py - y) * dy), 0, L); return dist(px, py, x + dx * t, y + dy * t) < r; };
   for (const e of this.en) if (near(e.x, e.y - 7, 8)) { e.hp -= 2; e.flash = 0.12; sfx('hit'); }
-  if (this.boss && near(this.boss.x, this.boss.y - 14, 14)) { this.boss.hp -= 3; this.boss.flash = 0.1; }
+  if (this.boss && near(this.boss.x, this.boss.y - 14, 14)) this.dmgBoss(2.5, 0.1);
   this.beams.push({ x1: x, y1: y, x2: ex, y2: ey, t: 0.12 }); Snd.tone(1800, 0.15, 'sawtooth', 0.08, 400); FX.doShake(1.2);
+};
+// every hit on a boss goes through here, so bosses can have armour (B.armor: 1 = full damage)
+Combat.dmgBoss = function (n, fl) {
+  const B = this.boss; if (!B) return;
+  const k = B.armor == null ? 1 : B.armor; B.hp -= n * k; B.flash = fl || 0.08;
+  if (k < 1 && Math.random() < 0.3) Parts.add(B.x + rnd(-8, 8), B.y - 18, 2, ['#90caf9', '#fff'], 30, 0.2);
 };
 Combat.boom = function (x, y) {
   Parts.add(x, y, 26, ['#ff9800', '#ffd54f', '#fff', '#5d4037'], 90, 0.6); sfx('explode'); FX.doShake(4);
   for (const e of this.en) if (dist(e.x, e.y - 7, x, y) < 32) { e.hp -= 3; e.flash = 0.12; e.kx += (e.x - x) * 4; e.ky += (e.y - y) * 4; }
-  if (this.boss && dist(this.boss.x, this.boss.y - 14, x, y) < 38) { this.boss.hp -= 6; this.boss.flash = 0.12; }
+  if (this.boss && dist(this.boss.x, this.boss.y - 14, x, y) < 30) this.dmgBoss(4, 0.12);
 };
 Combat.updPel = function (dt) {
   for (const q of this.pel) {
@@ -87,7 +93,7 @@ Combat.updPel = function (dt) {
       if (q.pierce) (q.hit = q.hit || new Set()).add(e); else q.life = 0;
     }
     if (this.boss && q.life > 0 && dist(q.x, q.y, this.boss.x, this.boss.y - 14) < 15) {
-      if (q.rocket) q.life = 0; else { this.boss.hp -= q.dmg; this.boss.flash = 0.08; Parts.add(q.x, q.y, 2, '#ffd54f', 30, 0.2); if (q.freeze) this.boss.slow = 1.5; if (!q.pierce) q.life = 0; }
+      if (q.rocket) q.life = 0; else if (!q.hitBoss) { q.hitBoss = true; this.dmgBoss(q.freeze ? 0.2 : q.dmg, 0.08); Parts.add(q.x, q.y, 2, '#ffd54f', 30, 0.2); if (q.freeze) this.boss.slow = 0.8; if (!q.pierce) q.life = 0; }
     }
     if (q.life <= 0 && q.rocket && !q.boomed) { q.boomed = true; this.boom(q.x, q.y); }
   }

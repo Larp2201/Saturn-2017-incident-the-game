@@ -249,6 +249,8 @@ function txt(s, x, y, col = '#fff', sz = 8, al = 'left', sh = '#000') {
   if (sh) { ctx.fillStyle = sh; ctx.fillText(s, x + 0.7, y + 0.7); }
   ctx.fillStyle = col; ctx.fillText(s, x, y);
 }
+// the biggest font size (down to a floor) at which s fits in maxW
+function fitSize(s, maxW, sz, min = 6) { for (; sz > min; sz -= 0.5) { setFont(sz); if (ctx.measureText(String(s)).width <= maxW) return sz; } return min; }
 function wrapText(s, maxW, sz) {
   setFont(sz); const out = [];
   for (const para of String(s).split('\n')) {
@@ -1259,14 +1261,15 @@ const UI = {
     });
     if (d.shown >= d.text.length && !d.choices && Math.floor(performance.now() / 350) % 2) txt('v', bx + bw - 10, by + bh - 11, '#ffd54f', 8);
     if (d.choices && d.shown >= d.text.length) {
-      const cw = 168, ch = 14, cx = W - cw - 6, cy = by - d.choices.length * ch - 6;
+      setFont(8); const longest = Math.max(...d.choices.map(c => ctx.measureText('> ' + c).width)), cw = clamp(longest + 10, 168, W - 16), csz = fitSize('> ' + d.choices.reduce((m, c) => c.length > m.length ? c : m, ''), cw - 8, 8, 6.5);
+      const ch = 14, cx = W - cw - 6, cy = by - d.choices.length * ch - 6;
       box(cx - 2, cy - 3, cw + 4, d.choices.length * ch + 5);
-      d.crec = d.choices.map((c, i) => { const r = { x: cx, y: cy + i * ch, w: cw, h: ch - 1 }; if (i === d.sel) R(ctx, r.x, r.y, r.w, r.h, 'rgba(127,147,255,0.3)'); txt((i === d.sel ? '> ' : '  ') + c, r.x + 3, r.y + 3, i === d.sel ? '#ffd54f' : '#fff', 8); return r; });
+      d.crec = d.choices.map((c, i) => { const r = { x: cx, y: cy + i * ch, w: cw, h: ch - 1 }; if (i === d.sel) R(ctx, r.x, r.y, r.w, r.h, 'rgba(127,147,255,0.3)'); txt((i === d.sel ? '> ' : '  ') + c, r.x + 3, r.y + 3, i === d.sel ? '#ffd54f' : '#fff', csz); return r; });
     }
   },
   toast(text, col = '#a5ff8a') { this.toasts.push({ text, col, t: 2.4 }); },
   drawToasts() {
-    this.toasts.forEach((t, i) => { ctx.globalAlpha = clamp(t.t * 2, 0, 1); setFont(8); const w = ctx.measureText(t.text).width + 14; box(W / 2 - w / 2, 22 + i * 16, w, 14, 'rgba(8,10,28,0.9)', t.col); txt(t.text, W / 2, 25 + i * 16, t.col, 8, 'center'); ctx.globalAlpha = 1; });
+    this.toasts.forEach((t, i) => { ctx.globalAlpha = clamp(t.t * 2, 0, 1); setFont(8); const w = ctx.measureText(t.text).width + 14; box(W / 2 - w / 2, 34 + i * 16, w, 14, 'rgba(8,10,28,0.9)', t.col); txt(t.text, W / 2, 37 + i * 16, t.col, 8, 'center'); ctx.globalAlpha = 1; });
   },
   drawBoard() {
     const B = this.board; if (!B) return;
@@ -1301,32 +1304,82 @@ function board(caption = null, hl = null, title = null) {
 }
 
 // ---- HUD while exploring ----
+// ---- the guide: works out the walking route to the next task (through doors, round furniture) ----
+const Guide = {
+  key: '', path: null,
+  walk(tx, ty) {
+    if (!isFloor(tx, ty) || Ship.blocked.has(tx + ',' + ty)) return false;
+    return !solidAt(tx * TS + 8, ty * TS + 11);
+  },
+  route(px, py, gx, gy) {
+    const sx = Math.floor(px / TS), sy = Math.floor((py - 2) / TS), ex = Math.floor(gx / TS), ey = Math.floor((gy - 2) / TS);
+    const key = [sx, sy, ex, ey, MAP && MAP.id, Ship.blocked.size].join(',');
+    if (key === this.key) return this.path;
+    this.key = key; this.path = null;
+    const prev = new Map(), q = [[sx, sy]], id = (x, y) => y * MW + x, goalOk = this.walk(ex, ey); prev.set(id(sx, sy), -1);
+    let end = null;
+    for (let h = 0; h < q.length; h++) {
+      const [x, y] = q[h];
+      if ((x === ex && y === ey) || (!goalOk && Math.abs(x - ex) + Math.abs(y - ey) <= 1)) { end = [x, y]; break; }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, k = id(nx, ny);
+        if (prev.has(k) || !this.walk(nx, ny)) continue;
+        prev.set(k, id(x, y)); q.push([nx, ny]);
+      }
+    }
+    if (!end) return null;
+    const out = []; let k = id(end[0], end[1]);
+    while (k !== -1) { out.push({ x: (k % MW) * TS + 8, y: Math.floor(k / MW) * TS + 10 }); k = prev.get(k); }
+    out.reverse(); out.push({ x: gx, y: gy - 2 });
+    return this.path = out;
+  }
+};
+function hudObjective(obj) {
+  // fit the task text inside its box: smaller font first, then two lines
+  let sz = 7.5; setFont(sz); let lines = [obj];
+  if (ctx.measureText(obj).width > 270) { sz = 6.5; setFont(sz); if (ctx.measureText(obj).width > 270) lines = wrapText(obj, 270, sz).slice(0, 2); }
+  setFont(sz); const w = Math.max(92, ...lines.map(l => ctx.measureText(l).width + 12));
+  return { sz, lines, w: Math.min(w, 284) };
+}
 function drawHUD() {
   const cx = World.cam.x, cy = World.cam.y;
   if (Story.hud) {
-    const obj = Story.objective();
-    setFont(7.5); const w = Math.max(92, ctx.measureText(obj || '').width + 12);
-    box(2, 2, Math.min(w, 250), obj ? 25 : 14, 'rgba(8,10,28,0.8)', '#4a5aa8');
+    const obj = Story.objective(), O = obj ? hudObjective(obj) : null, bh = !O ? 14 : O.lines.length > 1 ? 32 : 25;
+    box(2, 2, O ? O.w : 92, bh, 'rgba(8,10,28,0.8)', '#4a5aa8');
     txt(Story.clockText(), 6, 4, '#80deea', 7.5);
-    if (obj) txt(obj, 6, 14, '#fff', 7.5);
-    const tp = Story.targetPos();
-    if (tp) {
-      const sx = tp.x - cx, sy = tp.y - cy;
-      if (sx > 8 && sx < W - 8 && sy > 30 && sy < H - 8) {
+    if (O) O.lines.forEach((l, i) => txt(l, 6, 14 + i * 8, '#fff', O.sz));
+    const tp = Story.targetPos(), p = World.player;
+    if (tp && p && !Combat.active) {
+      const path = Guide.route(p.x, p.y, tp.x, tp.y);
+      const sx = tp.x - cx, sy = tp.y - cy, onScreen = sx > 8 && sx < W - 8 && sy > 30 && sy < H - 8;
+      if (path && path.length > 2) {
+        const pulse = World.t * 6;
+        for (let i = 1; i < Math.min(path.length - 1, 18); i++) {
+          const q = path[i]; ctx.globalAlpha = clamp(0.85 - i * 0.04, 0.2, 0.85) * (0.6 + 0.4 * Math.sin(pulse - i * 0.8));
+          R(ctx, Math.round(q.x - cx - 1.5), Math.round(q.y - cy - 1.5), 3, 3, '#ffd54f');
+        }
+        ctx.globalAlpha = 1;
+      }
+      if (onScreen) {
         const bob = Math.sin(World.t * 6) * 2; ctx.fillStyle = '#ffd54f';
         ctx.beginPath(); ctx.moveTo(sx - 4, sy - 26 + bob); ctx.lineTo(sx + 4, sy - 26 + bob); ctx.lineTo(sx, sy - 20 + bob); ctx.fill();
-      } else {
-        const px = World.player.x - cx, py = World.player.y - 8 - cy, a = Math.atan2(sy - py, sx - px);
-        const ex = clamp(px + Math.cos(a) * 200, 14, W - 14), ey = clamp(py + Math.sin(a) * 200, 34, H - 14);
-        ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = '#ffd54f';
-        ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, -5); ctx.lineTo(-5, 5); ctx.fill(); ctx.restore();
+      }
+      if (!onScreen || (path && path.length > 6)) {
+        // arrow beside the player, pointing along the route (a few tiles ahead)
+        const look = path ? path[Math.min(path.length - 1, 3)] : tp;
+        const px = p.x - cx, py = p.y - 9 - cy, a = Math.atan2(look.y - 9 - cy - py, look.x - cx - px);
+        const ex = px + Math.cos(a) * 17, ey = py + Math.sin(a) * 15;
+        ctx.save(); ctx.translate(Math.round(ex), Math.round(ey)); ctx.rotate(a);
+        ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.fill();
+        ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.moveTo(6.5, 0); ctx.lineTo(-4, -4.5); ctx.lineTo(-4, 4.5); ctx.fill(); ctx.restore();
       }
     }
   }
-  if (World.roomT > 0 && World.room) { ctx.globalAlpha = clamp(World.roomT, 0, 1); txt(ROOMS[World.room][4], W / 2, 32, '#ffffff', 9, 'center'); ctx.globalAlpha = 1; }
+  if (World.roomT > 0 && World.room && !Combat.wheel && !(Combat.active && Combat.boss)) { const ty = 36 + UI.toasts.length * 16; ctx.globalAlpha = clamp(World.roomT, 0, 1); txt(ROOMS[World.room][4], W / 2, ty, '#ffffff', 9, 'center'); ctx.globalAlpha = 1; }
   const n = World.near;
   if (n && !UI.dlg && !Script.busy) {
-    const x = n.x - cx, y = n.y - cy; setFont(7); const w = ctx.measureText(n.label).width + 16;
+    const x = n.x - cx; let y = n.y - cy; setFont(7); const w = ctx.measureText(n.label).width + 16;
+    const minY = 50 + UI.toasts.length * 16; if ((Story.hud || UI.toasts.length) && y - 12 < minY - 14) y = Math.max(y, minY);
     box(Math.round(x - w / 2), Math.round(y - 12), w, 11, 'rgba(8,10,28,0.88)', '#ffd54f');
     ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(x - w / 2 + 6, y - 6.5, 3.5, 0, TAU); ctx.fill();
     txt('A', x - w / 2 + 6, y - 10, '#000', 5.5, 'center', null); txt(n.label, x - w / 2 + 12, y - 10, '#fff', 7);
@@ -1440,7 +1493,7 @@ const Mini = {
     if (o.doneT != null && this.type !== 'chess' && !o.noComplete && o.res !== 'lose' && o.res !== 'over') { box(90, 76, 140, 26, 'rgba(10,40,10,0.95)', '#69f0ae'); txt('TASK COMPLETE!', 160, 84, '#69f0ae', 10, 'center'); }
   }
 };
-function panel(title, sub) { box(30, 6, 260, 168); txt(title, 160, 12, '#ffd54f', 9, 'center'); if (sub) txt(sub, 160, 158, '#9fa8da', 7, 'center'); }
+function panel(title, sub) { box(30, 6, 260, 168); if (title) txt(title, 160, 12, '#ffd54f', fitSize(title, 244, 9), 'center'); if (sub) txt(sub, 160, 158, '#9fa8da', fitSize(sub, 250, 7, 5.5), 'center'); }
 const MG = {};
 
 MG.wires = {
@@ -2424,7 +2477,12 @@ const Combat = {
     if (this.cfg.dur) { const k = clamp(this.t / this.cfg.dur, 0, 1), bx = Story.hud ? 172 : W / 2 - 62; box(bx, 3, 118, 14); R(ctx, bx + 3, 10, 112 * k, 5, '#ff9800'); txt(this.cfg.durLabel || 'HOLD THEM OFF', bx + 59, 3.5, '#fff', 6, 'center'); }
     if (this.boss) { const B = this.boss; box(W / 2 - 82, 3, 164, 15); R(ctx, W / 2 - 79, 11, 158 * clamp(B.hp / B.max, 0, 1), 5, '#ffd54f'); txt(this.cfg.bossName || 'KEYS AHMED', W / 2, 3.5, '#ff5252', 6.5, 'center'); }
     if (this.boss && this.cfg.bossType === 'meshach' && this.boss.phase === 'hack') { box(W / 2 - 82, 40, 164, 13); R(ctx, W / 2 - 79, 47, 158 * clamp(this.boss.hack / this.cfg.hackTime, 0, 1), 4, '#80deea'); txt('MARCUS IS HACKING THE GRAVITY - DODGE!', W / 2, 40.5, '#80deea', 5.5, 'center'); }
-    for (const f of this.floaters) { ctx.globalAlpha = clamp(f.t * 2, 0, 1); txt(f.text, f.x - World.cam.x, f.y - World.cam.y, '#ffd54f', 7, 'center'); ctx.globalAlpha = 1; }
+    const used = [];
+    for (const f of this.floaters) {
+      setFont(7); const w = ctx.measureText(f.text).width; let x = clamp(f.x - World.cam.x, w / 2 + 4, W - w / 2 - 4), y = clamp(f.y - World.cam.y, 44, H - 20);
+      for (let k = 0; k < 6 && used.some(u => Math.abs(u.x - x) < (u.w + w) / 2 && Math.abs(u.y - y) < 9); k++) y += 10;
+      used.push({ x, y, w }); ctx.globalAlpha = clamp(f.t * 2, 0, 1); txt(f.text, x, y, '#ffd54f', 7, 'center'); ctx.globalAlpha = 1;
+    }
   }
 };
 
@@ -2564,10 +2622,10 @@ SPR.minigun = mk(['............', 'kkkkkkkkkkk.', 'kddddddddddk', 'kssssssssssk'
 const GUNS = {
   shotgun: { name: 'Shotgun', cd: 0.42, cost: 0, spr: 'shotgun' },
   blaster: { name: 'Blaster', cd: 0.22, cost: 1, spr: 'blaster' },
-  laser: { name: 'Laser', cd: 0.5, cost: 2, spr: 'laser' },
-  freeze: { name: 'Freeze ray', cd: 0.09, cost: 0.25, spr: 'freeze' },
-  rocket: { name: 'Rockets', cd: 0.9, cost: 0, rockets: true, spr: 'rocket' },
-  minigun: { name: 'Minigun', cd: 0.07, cost: 0.5, spr: 'minigun' }
+  laser: { name: 'Laser', cd: 0.7, cost: 3, spr: 'laser' },
+  freeze: { name: 'Freeze ray', cd: 0.12, cost: 0.3, spr: 'freeze' },
+  rocket: { name: 'Rockets', cd: 1.2, cost: 0, rockets: true, spr: 'rocket' },
+  minigun: { name: 'Minigun', cd: 0.1, cost: 0.75, spr: 'minigun' }
 };
 const Arms = {
   owned: ['shotgun'], cur: 'shotgun', rockets: 0,
@@ -2610,7 +2668,7 @@ Combat.fire = function () {
   switch (Arms.cur) {
     case 'shotgun': for (let i = 0; i < 5; i++) shot(a + (i - 2) * 0.13 + rnd(-0.04, 0.04), rnd(230, 260), 0.42); sfx('shoot'); FX.doShake(1.5); break;
     case 'blaster': shot(a + rnd(-0.05, 0.05), 290, 0.55, { col: '#4fc3f7', big: true }); Snd.tone(1200, 0.08, 'square', 0.1, 300); FX.doShake(0.8); break;
-    case 'minigun': shot(a + rnd(-0.12, 0.12), rnd(290, 320), 0.45, { col: '#ffd54f' }); Snd.tone(rnd(300, 380), 0.03, 'sawtooth', 0.06); FX.doShake(0.6); break;
+    case 'minigun': shot(a + rnd(-0.18, 0.18), rnd(290, 320), 0.45, { col: '#ffd54f', dmg: 0.6 }); Snd.tone(rnd(300, 380), 0.03, 'sawtooth', 0.06); FX.doShake(0.6); break;
     case 'freeze': for (let i = 0; i < 3; i++) shot(a + rnd(-0.25, 0.25), rnd(140, 180), 0.28, { col: '#b3e5fc', freeze: true, dmg: 0.34, pierce: true }); Snd.noise(0.06, 0.05, 3000, 'highpass'); break;
     case 'rocket': shot(a, 150, 1.4, { col: '#ff9800', rocket: true, dmg: 0, big: true }); sfx('rumble'); FX.doShake(2); break;
     case 'laser': this.beam(ox, oy, a); break;
@@ -2626,13 +2684,19 @@ Combat.beam = function (x, y, a) {
   for (let s = 0; s < 190; s += 3) { ex = x + dx * s; ey = y + dy * s; if (solidAt(ex, ey + 6)) break; }
   const L = Math.hypot(ex - x, ey - y), near = (px, py, r) => { const t = clamp(((px - x) * dx + (py - y) * dy), 0, L); return dist(px, py, x + dx * t, y + dy * t) < r; };
   for (const e of this.en) if (near(e.x, e.y - 7, 8)) { e.hp -= 2; e.flash = 0.12; sfx('hit'); }
-  if (this.boss && near(this.boss.x, this.boss.y - 14, 14)) { this.boss.hp -= 3; this.boss.flash = 0.1; }
+  if (this.boss && near(this.boss.x, this.boss.y - 14, 14)) this.dmgBoss(2.5, 0.1);
   this.beams.push({ x1: x, y1: y, x2: ex, y2: ey, t: 0.12 }); Snd.tone(1800, 0.15, 'sawtooth', 0.08, 400); FX.doShake(1.2);
+};
+// every hit on a boss goes through here, so bosses can have armour (B.armor: 1 = full damage)
+Combat.dmgBoss = function (n, fl) {
+  const B = this.boss; if (!B) return;
+  const k = B.armor == null ? 1 : B.armor; B.hp -= n * k; B.flash = fl || 0.08;
+  if (k < 1 && Math.random() < 0.3) Parts.add(B.x + rnd(-8, 8), B.y - 18, 2, ['#90caf9', '#fff'], 30, 0.2);
 };
 Combat.boom = function (x, y) {
   Parts.add(x, y, 26, ['#ff9800', '#ffd54f', '#fff', '#5d4037'], 90, 0.6); sfx('explode'); FX.doShake(4);
   for (const e of this.en) if (dist(e.x, e.y - 7, x, y) < 32) { e.hp -= 3; e.flash = 0.12; e.kx += (e.x - x) * 4; e.ky += (e.y - y) * 4; }
-  if (this.boss && dist(this.boss.x, this.boss.y - 14, x, y) < 38) { this.boss.hp -= 6; this.boss.flash = 0.12; }
+  if (this.boss && dist(this.boss.x, this.boss.y - 14, x, y) < 30) this.dmgBoss(4, 0.12);
 };
 Combat.updPel = function (dt) {
   for (const q of this.pel) {
@@ -2644,7 +2708,7 @@ Combat.updPel = function (dt) {
       if (q.pierce) (q.hit = q.hit || new Set()).add(e); else q.life = 0;
     }
     if (this.boss && q.life > 0 && dist(q.x, q.y, this.boss.x, this.boss.y - 14) < 15) {
-      if (q.rocket) q.life = 0; else { this.boss.hp -= q.dmg; this.boss.flash = 0.08; Parts.add(q.x, q.y, 2, '#ffd54f', 30, 0.2); if (q.freeze) this.boss.slow = 1.5; if (!q.pierce) q.life = 0; }
+      if (q.rocket) q.life = 0; else if (!q.hitBoss) { q.hitBoss = true; this.dmgBoss(q.freeze ? 0.2 : q.dmg, 0.08); Parts.add(q.x, q.y, 2, '#ffd54f', 30, 0.2); if (q.freeze) this.boss.slow = 0.8; if (!q.pierce) q.life = 0; }
     }
     if (q.life <= 0 && q.rocket && !q.boomed) { q.boomed = true; this.boom(q.x, q.y); }
   }
@@ -2783,7 +2847,7 @@ Combat.punch = function () {
   const hx = p.x + dx * 13, hy = p.y - 7 + dy * 13; let hit = false;
   for (const e of this.en) if (dist(e.x, e.y - 7, hx, hy) < 17) { e.hp -= 3; e.flash = 0.12; e.kx += dx * 260; e.ky += dy * 260; hit = true; }
   for (const f of this.foes || []) if (!f.down && !f.flee && dist(f.x, f.y - 7, hx, hy) < 18) { f.hp -= 2; f.flash = 0.15; f.kx += dx * 220; f.ky += dy * 220; hit = true; if (f.hp <= 0) this.foeDown(f); }
-  if (this.boss && dist(this.boss.x, this.boss.y - 14, hx, hy) < 22) { this.boss.hp -= 4; this.boss.flash = 0.1; hit = true; }
+  if (this.boss && dist(this.boss.x, this.boss.y - 14, hx, hy) < 22) { this.dmgBoss(4, 0.1); hit = true; }
   this.swing = { x: hx, y: hy, a, t: 0.15 };
   if (hit) { sfx('hurt'); FX.doShake(3); Parts.add(hx, hy, 8, ['#fff', '#c5e1a5'], 60, 0.3); } else Snd.noise(0.08, 0.08, 900);
 };
@@ -3396,7 +3460,7 @@ function* gTakeGun() {
   Music.play('sad');
   yield* T('callum', 'Tony... no...', 'You held them all off. For me.');
   yield wait(0.8); p.gun = true; Arms.set(['shotgun']); Arms.rockets = 0; sfx('pickup'); UI.toast("Got Anthony's shotgun!", '#ffd54f');
-  yield say('callum', "And his kit bag... a freeze ray and a rocket launcher? Anthony, you legend."); Arms.give('freeze'); Arms.give('rocket', 5);
+  yield say('callum', "And his kit bag... a freeze ray and a rocket launcher? Anthony, you legend."); Arms.give('freeze'); Arms.give('rocket', 3);
   yield wait(0.6);
   yield* T('callum', 'Ahmed. This ends NOW.');
   Story.flags.hasShotgun = true;
@@ -3405,7 +3469,7 @@ function* gToBoss(fromSave) {
   Story.checkpoint('boss');
   if (fromSave) {
     FX.fadeTo(1, 0.01); setup7('boss'); Scene.set('ship');
-    World.player = makeActor('player', 'callum', 5, 10, 'right'); World.player.gun = true; Arms.set(['shotgun', 'freeze', 'rocket']); Arms.rockets = Math.max(Arms.rockets, 5); World.snapCam(); yield fadeIn(0.6);
+    World.player = makeActor('player', 'callum', 5, 10, 'right'); World.player.gun = true; Arms.set(['shotgun', 'freeze', 'rocket']); Arms.rockets = Math.max(Arms.rockets, 3); World.snapCam(); yield fadeIn(0.6);
   }
   Story.hud = true; Story.obj = 'Stop Ahmed on the Bridge'; Story.target = { x: at(34, 12).x, y: at(34, 12).y };
   Music.play('danger');
@@ -3425,7 +3489,7 @@ function* gBossIntro() {
   yield say('keyahmed', "I'm not Ahmed anymore. I'm KEYS AHMED.");
   yield say('keyahmed', 'And Saturn belongs to the KEYS!');
   delete World.npcs.ahmed; Music.play('boss');
-  Combat.start({ armed: true, hp: 8, boss: true, bx: a.x, by: a.y, bossHp: 115, spawns: [], max: 7, heartChance: 0.35 });
+  Combat.start({ armed: true, hp: 7, boss: true, bx: a.x, by: a.y, bossHp: 150, spawns: [], max: 7, heartChance: 0.15 });
   Combat.hp = Math.max(hp, 5);
   Story.hud = false;
   yield freeRoam(() => Combat.over);
@@ -3551,7 +3615,7 @@ const C2 = {
   hull: 100, anger: { thommas: 0, marcus: 0 }, credits: 20, ammo: 24, snacks: 0, brassKey: false, hasBlaster: false, flags: {}, apol: {}, status: {},
   reset() { Object.assign(this, { hull: 100, anger: { thommas: 0, marcus: 0 }, credits: 20, ammo: 24, snacks: 0, brassKey: false, hasBlaster: false, flags: {}, apol: {}, guns: [], rockets: 0 }); this.resetStatus(); },
   resetStatus() { this.status = { thommas: 'alive', marcus: 'alive', meshach: 'hidden', callum: 'alive' }; },
-  snapshot() { if (Story.ch === 2) Arms.sync(); const { hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags, guns, rockets } = this; return JSON.parse(JSON.stringify({ hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags, guns, rockets })); },
+  snapshot() { const { hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags, guns, rockets } = this; return JSON.parse(JSON.stringify({ hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags, guns, rockets })); },
   restore(s) { this.reset(); if (s) Object.assign(this, JSON.parse(JSON.stringify(s))); this.resetStatus(); },
   planetSize() { return 2 + Story.day * 1.1; },
   damage(n, why) { if (n <= 0) return; this.hull = Math.max(0, this.hull - n); UI.toast(`Hull -${n}%` + (why ? ` (${why})` : ''), '#ff8a80'); },
@@ -4151,7 +4215,7 @@ function* gC2Meshach(fromSave) {
     Music.play('meshach'); Story.hud = false;
     UI.toast('Dodge his blasts while Marcus hacks the gravity!', '#ffd54f');
     const keepGuns = C2.guns && C2.guns.length ? C2.guns.slice() : ['blaster', 'laser'], keepR = C2.rockets || 0; C2.flags.keepGuns = keepGuns; C2.flags.keepR = keepR;
-    Combat.start({ armed: false, weapon: 'blaster', freeAmmo: true, hp: 7, boss: true, bossType: 'meshach', bossName: 'MESHACH', bx, by, bossHp: 70, hackTime: 15, spawns: [], max: 0, heartChance: 0 });
+    Combat.start({ armed: false, weapon: 'blaster', freeAmmo: true, hp: 7, boss: true, bossType: 'meshach', bossName: 'MESHACH', bx, by, bossHp: 100, hackTime: 12, spawns: [], max: 0, heartChance: 0 });
     if (C2.flags.noDeo) Combat.cfg.hackTime = 18;
     yield freeRoam(() => Combat.over);
     const res = Combat.result, mx = Combat.boss ? Combat.boss.x : bx, my = Combat.boss ? Combat.boss.y : by; Combat.stop();
@@ -4410,7 +4474,7 @@ function* gC3Start() {
   Story.ch = 4; C3.reset('junior'); yield fadeOut(0.5);
   Scene.set('tether', {}); Music.play('sad'); yield fadeIn(1);
   yield banner('2019', 'Outside the MASA Two', 2.2);
-  yield say('none', 'After Meshach battered him, Callum was left tethered to the outside of the MASA Two.');
+  yield say('none', 'At the end of the 2019 mission, Callum was left tethered to the outside of the MASA Two.');
   yield say('zcallum', '(muffled) Thommas... let me in... Thommas!');
   sfx('door'); Scene.p.snap = true; Scene.p.snapT = Scene.t; FX.doShake(3);
   yield say('none', 'Then the tether snapped.');
@@ -4427,7 +4491,7 @@ function* gC3Start() {
   yield say('keys', c === 0 ? 'GOOD.' : 'ALSO GOOD.');
   Scene.p.wake = true; Scene.p.gold = true; FX.doFlash('#ffd54f', 1); sfx('explode'); FX.doShake(6);
   yield wait(1.2);
-  yield say('zcallum', '...I remember everything. The suitcase. The airlock. Thommas.');
+  yield say('zcallum', '...I remember everything. The airlock. The tether. Thommas.');
   yield say('zcallum', 'They left me out there.');
   yield fadeOut(1);
   Scene.set('c3title', { caption: 'CALLUM RESURRECTION', sub: '2021' }); Music.play('zboss'); yield fadeIn(0.8); yield wait(2.6); yield fadeOut(0.8);
@@ -4446,9 +4510,9 @@ function* gC3Choose() {
 // JUNIOR'S SIDE
 // ======================================================================
 const DLG3 = {
-  thommas: ["Welcome aboard, Junior. Rule one: don't touch anything that looks like a key.", "Meshach's been talking to his suitcase again. That's not normal.", "We'll be past Saturn by tomorrow. Nothing's going to happen. Probably.", "That was Callum at the window. We left him out there. This is on me.", "I don't trust Meshach. Something's off."],
+  thommas: ["Welcome aboard, Junior. Rule one: don't touch anything that looks like a key.", "Meshach's been talking to his suitcase again. That's not normal.", "We'll be past Saturn by tomorrow. Nothing's going to happen. Probably.", "That was Callum at the window. We left him out there. This is on me.", "Meshach is driving me MAD. And all that whispering... something's off with him."],
   marcus: ["I've read the Pluto manual three times. Chapter one is called 'Do Not Stop At Saturn'.", "The radio keeps clicking. I hate it when it clicks.", "Saturn's out the window. I'm not looking at it.", "He was tapping on the glass with a KEY, Junior.", "Just get us to Pluto. Please."],
-  meshach: ["I get a real seat this time. A REAL one.", "What? I'm not whispering. I'm... humming.", "Don't look in my suitcase. It's personal. It's snacks.", "...Okay, I might have helped throw Callum out. A bit. A lot.", "Thommas keeps staring at me. Why is he staring at me?"]
+  meshach: ["I get a real seat this time. A REAL one.", "What? I'm not whispering. I'm... humming.", "Don't look in my suitcase. It's personal. It's snacks.", "Why does Thommas keep looking at me like that?", "Thommas keeps staring at me. Why is he staring at me?"]
 };
 const REACT3 = {
   thommas: { punch: ["OI! Watch it, kid!", "Do that again and you're walking to Pluto.", "That's it. I'm keeping score."], insult: ["Bold, for a rookie.", "Wow. Okay, Junior."], sorry: ["Yeah, alright. We're good."], snack: ["Crisps! You're alright, Junior."], angry: ["Not now, kid."] },
@@ -4513,7 +4577,7 @@ function* gJGetGuns() {
   yield say('junior', 'A blaster and a shotgun. My first space guns! They share the same ammo.');
 }
 function* gJHeavy() {
-  yield say('junior', 'The heavy weapons crate. Unlocked!'); Arms.give('minigun'); Arms.give('rocket', 4); Arms.give('laser');
+  yield say('junior', 'The heavy weapons crate. Unlocked!'); Arms.give('minigun'); Arms.give('rocket', 3); Arms.give('laser');
 }
 function* gJCook() { yield say('junior', 'Dinner is served! Space cheese toasties, Callum-style.'); yield say('marcus', "...Please don't say his name."); addAnger3('thommas', -15); addAnger3('marcus', -15); addAnger3('meshach', -15); }
 const J3DAYS = {
@@ -4651,7 +4715,8 @@ function* gJTap() {
   yield say('marcus', 'He cracked the glass. He cracked the GLASS with his HAND.');
   yield wait(0.6); Scene.p.callum = false; sfx('door');
   yield say('none', 'And then he was gone.');
-  yield say('meshach', "...Okay. I might have had something to do with him being out there. A bit. A lot.");
+  yield say('meshach', "...Why was he looking at Thommas like that?");
+  yield say('thommas', '...No reason.');
   yield say('thommas', 'Everyone sleeps with a gun tonight.');
   yield fadeOut(1);
 }
@@ -4674,7 +4739,7 @@ function* gJBoss(fromSave) {
     yield say('junior', "I'm not moving!");
     delete World.npcs.zc; Music.play('zboss');
     UI.toast(Input.touch ? 'Tap GUN to switch guns. Rockets hit hardest!' : 'C to switch guns. Rockets hit hardest!', '#ffd54f');
-    Combat.start({ armed: true, hp: 8, boss: true, bossType: 'zcallum', bossName: 'ZOMBIE CALLUM', bx: zc.x, by: zc.y, bossHp: 95, spawns: [], max: 5, heartChance: 0.3, enemyHp: 2 });
+    Combat.start({ armed: true, hp: 8, boss: true, bossType: 'zcallum', bossName: 'ZOMBIE CALLUM', bx: zc.x, by: zc.y, bossHp: 130, spawns: [], max: 5, heartChance: 0.12, enemyHp: 2 });
     yield freeRoam(() => Combat.over);
     const res = Combat.result; Combat.stop(); Ship.red = false;
     if (res === 'win') break;
@@ -4709,7 +4774,7 @@ function* gJKeys() {
     useMap('keycity'); Ship.dark = false; Ship.red = false; Ship.frost = false; Ship.blocked.clear(); Ship.dirty = true;
     Combat.stop(); World.reset(); World.player = makeActor('player', 'junior', 20, 11, 'up'); World.player.gun = true; Arms.set(C3.guns && C3.guns.length ? C3.guns : ['blaster', 'shotgun']);
     World.npcs.marcus = makeActor('marcus', 'marcus', 34, 16, 'up'); World.npcs.thommas = makeActor('thommas', 'thommas', 22, 11, 'left'); World.npcs.meshach = makeActor('meshach', 'meshach', 18, 12, 'right');
-    World.snapCam(); Scene.set('ship'); Story.hud = true; if (C3.ammo < 40) C3.ammo = 40; if (Arms.rockets < 4) Arms.rockets = 4;
+    World.snapCam(); Scene.set('ship'); Story.hud = true; if (C3.ammo < 40) C3.ammo = 40; if (Arms.rockets < 2) Arms.rockets = 2;
     FX.fadeTo(0, 0.4); Music.play('meshach');
     yield banner('THE KEY CITY', 'Hold them off!', 2);
     yield say('marcus', "I'm taking the bomb to the throne hall. Keep them off me!");
@@ -4762,10 +4827,12 @@ function* gJPlutoDay() {
 }
 function* gJSuspect() {
   yield say('thommas', 'Junior. Close the door. I need to tell you something.');
-  yield say('thommas', "Meshach's been whispering to that suitcase since day one. 'Nearly there. Nobody suspects a thing.'");
+  yield say('thommas', "Meshach. He snores. He eats ALL the snacks. He takes up two seats. He talks to a SUITCASE.");
+  yield say('thommas', "Seven days stuck in a tin can with him. I've had enough.");
+  yield say('junior', "...That's not a reason to leave someone on a planet.");
+  yield say('thommas', "Fine. Then here's a reason. He's been whispering to that suitcase since day one. 'Nearly there. Nobody suspects a thing.'");
   if (C3.flags.peeked) yield say('thommas', 'And he went mad when you went near it. Why?');
-  yield say('thommas', 'And who threw Callum out in the first place? MESHACH.');
-  yield say('thommas', "I think he's working with the Keys. I think he LED Callum to us.");
+  yield say('thommas', "He's plotting with the Keys. Probably. Definitely. Close enough.");
   yield say('junior', 'Are you sure?');
   yield say('thommas', "Sure enough. When we land on Pluto... he's staying there.");
 }
@@ -4777,10 +4844,11 @@ function* gJPluto() {
   yield say('junior', "We made it. We actually made it to Pluto!");
   yield say('thommas', 'And now the hard bit. Meshach. You stay here.');
   yield say('meshach', 'WHAT?!');
-  yield say('thommas', "The whispering. The suitcase. You threw Callum out and he came back for us. You're working with the Keys.");
+  yield say('thommas', "The whispering. The suitcase. You've been plotting with the Keys this whole time.");
   yield say('meshach', 'I was talking to my SNACKS! I name them! That one was called Nearly-There!');
   yield say('marcus', '...That is weirdly believable.');
   yield say('thommas', "Not believable enough. Back to the ship, everyone.");
+  yield say('thommas', '(quietly, to Junior) Honestly? I just needed a break from him.');
   Scene.p.crew = ['meshach']; Scene.p.sad = true; Scene.p.flying = true; sfx('rumble');
   yield tween(Scene.p, { shipX: 330, shipY: 10 }, 3);
   C3.status.meshach = 'left on pluto'; C3.flags.leftMeshach = true;
@@ -4849,7 +4917,7 @@ function* gCRSpot(id) {
     const c = yield ask('zcallum', `Rank: ${RANKS[S.rank]}  |  Gold ${S.gold}  |  Polls: you ${C3.share()}%`, opts), o = opts[c];
     if (o === 'Give a speech') {
       S.speech = Story.day;
-      const lines = ['I came back from the dead FOR YOU, Saturn!', 'Lower taxes! More gold! Fewer Lord Keyths!', 'I will crush my enemies with my BARE HANDS!', 'Um. Hello. Vote for me. Please.'];
+      const lines = ['I came back from the dead FOR YOU!', 'More gold! Fewer Lord Keyths!', 'I will crush my enemies BARE-HANDED!', 'Um. Hello. Vote for me. Please.'];
       const pickL = yield ask('zcallum', 'Pick your speech:', lines);
       yield say('zcallum', lines[pickL]); const gain = [6, 8, 5, -3][pickL];
       yield say('citizen', gain > 4 ? 'KEYS KEYS KEYS! CHEESE! CHEESE! CHEESE!' : gain > 0 ? '*polite clicking*' : '*awkward silence*'); C3.approve(gain);
@@ -4938,10 +5006,10 @@ function* gCRAttack(fromSave) {
     Scene.set('ship'); Ship.red = true; Story.hud = false; FX.fadeTo(0, 0.4); Music.play('zboss');
     yield say('thommas', "CALLUM?! Everyone, shoot him!"); yield say('marcus', "I'm getting to the escape pod! Sorry, everyone!");
     UI.toast(Input.touch ? 'Tap FIRE to punch. Super strength!' : 'A to punch. Super strength!', '#c5e1a5');
-    Combat.start({ armed: true, melee: true, hp: 10, spawns: [], max: 0, heartChance: 0, foes: [
-      { who: 'thommas', tx: 30, ty: 14, hp: 12, lines: ['I SAID SORRY!', 'BACK OFF, MATE!', 'IT WAS MESHACH!'] },
-      { who: 'meshach', tx: 34, ty: 18, hp: 14, lines: ['NOT AGAIN!', 'YOU STINK EVEN MORE NOW!', 'NINE DAYS!'] },
-      { who: 'junior', tx: 37, ty: 13, hp: 10, lines: ['I NEVER EVEN MET YOU!', 'GET OFF OUR SHIP!', 'STAY BACK!'] },
+    Combat.start({ armed: true, melee: true, hp: 11, spawns: [], max: 0, heartChance: 0, foes: [
+      { who: 'thommas', tx: 30, ty: 14, hp: 22, lines: ['I SAID SORRY!', 'BACK OFF, MATE!', 'IT WAS AN ACCIDENT!'] },
+      { who: 'meshach', tx: 34, ty: 18, hp: 26, lines: ['GET OFF THE SHIP!', 'YOU STINK, ZOMBIE!', 'NOT MY SNACKS!'] },
+      { who: 'junior', tx: 37, ty: 13, hp: 18, lines: ['I NEVER EVEN MET YOU!', 'GET OFF OUR SHIP!', 'STAY BACK!'] },
       { who: 'marcus', tx: 33, ty: 17, hp: 99, flee: true, fx: 6, fy: 15 }] });
     yield freeRoam(() => Combat.over);
     const res = Combat.result; Combat.stop(); Ship.red = false;
@@ -5124,7 +5192,7 @@ MG.weld = {
     if (o.prog >= 1) done(o);
   },
   draw(o) {
-    box(40, 26, 240, 128, '#37474f', '#90a4ae');
+    panel(o.title || 'Weld the crack', null); box(40, 26, 240, 128, '#37474f', '#90a4ae');
     for (let i = 0; i < 6; i++) { R(ctx, 50 + i * 38, 34, 2, 2, '#78909c'); R(ctx, 50 + i * 38, 144, 2, 2, '#78909c'); }
     ctx.lineWidth = 3; ctx.strokeStyle = '#111'; ctx.beginPath(); o.pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.stroke();
     const n = 40; ctx.strokeStyle = '#ff9800'; ctx.lineWidth = 3; ctx.beginPath();
@@ -5330,7 +5398,7 @@ Object.assign(Cut, {
   driftpilot(g, t, p) {
     R(g, 0, 0, W, H, '#05060f');
     for (let i = 0; i < 70; i++) { const x = (hash(i, 7) * W - t * (10 + hash(i, 8) * 30)) % W; R(g, (x + W) % W, hash(i, 9) * H, 1, 1, hash(i, 4) > 0.7 ? '#7f93ff' : '#fff'); }
-    const a = astroGet(); drawAstro(g, 120, 78 + Math.sin(t * 1.5) * 4, 5, a, { frame: 0 });
+    const a = astroGet(); drawAstro(g, 120, 86 + Math.sin(t * 1.5) * 4, 5, a, { frame: 0 });
   }
 });
 function* gDrift() {
@@ -5397,7 +5465,7 @@ const Game = {
     this.cmenu = makeMenu([
       { label: '2017: The Saturn Incident', fn: () => this.newGame(1) }, { label: '2019: The Retrieval Mission', fn: () => this.newGame(2) },
       { label: '2021: Callum Resurrection', fn: () => this.newGame(4) },
-      { label: 'Endless Drift (solo)', fn: () => { this.clearPlay(); this.mode = 'play'; Script.run(gDrift); } }, { label: 'Back', fn: () => { this.mode = 'title'; } }]);
+      { label: 'Endless Drift (solo)', fn: () => { this.clearPlay(); this.mode = 'play'; Script.run(gDrift); } }, { label: 'Test mode: play any day', fn: () => this.openTest() }, { label: 'Back', fn: () => { this.mode = 'title'; } }]);
   },
   newGame(ch = 1) { const cp = ch === 4 ? Save.d.cp3 : ch === 2 ? Save.d.cp2 : Save.d.cp; if (cp) this.confirm = { text: `Start ${ch === 4 ? '2021' : ch === 2 ? '2019' : '2017'} from the beginning? Your saved progress in it will be replaced.`, yes: () => this.startNew(ch), sel: 0 }; else this.startNew(ch); },
   startNew(ch = 1) { this.clearPlay(); this.mode = 'play'; if (ch === 4) { Save.d.cp3 = null; Save.d.lastCh = 4; Save.write(); Story.ch = 4; Script.run(gC3Start); } else if (ch === 2) { Save.d.cp2 = null; Save.d.lastCh = 2; Save.write(); Story.ch = 2; Script.run(gC2Start); } else { Save.d.cp = null; Save.d.lastCh = 1; Save.write(); Story.ch = 1; Script.run(gStart); } },
@@ -5480,13 +5548,14 @@ const Game = {
     }
     if (bg === 'hq' && p.box) txt('MISSION SUCCESS', 270, 94, '#69f0ae', 6, 'center');
     if (bg === 'launch') { txt(p.label || 'MASA-1', 160, 10, '#fff', 8, 'center'); if (p.big) txt(p.big, 160, 60, '#ffd54f', p.big.length > 2 ? 24 : 32, 'center'); }
-    if (bg === 'funeral' && p.graves) p.graves.forEach((nm, i) => txt(nm, 28 + i * 58 + 15, 112, '#fff', 5.5, 'center'));
+    if (bg === 'funeral' && p.graves) p.graves.forEach((nm, i) => txt(nm, 28 + i * 58 + 15, 112, '#fff', fitSize(nm, 56, 6.5, 5), 'center'));
     if (bg === 'black' && p.endTitle) {
       txt(p.endTitle, 160, 62, p.endCol || '#fff', 20, 'center'); txt(p.endSub || '', 160, 92, '#ddd', 8.5, 'center');
       if (t > 2 && Math.floor(t * 2) % 2) txt('tap / A to continue', 160, 140, '#777', 7, 'center');
     }
-    if (p.caption) txt(p.caption, 160, 30, '#ffd54f', 18, 'center');
-    if (p.sub) txt(p.sub, 160, 54, '#ffffff', 8.5, 'center');
+    if (p.caption || p.sub) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, p.caption ? 24 : 50, W, p.sub ? (p.caption ? 44 : 16) : 26); }
+    if (p.caption) txt(p.caption, 160, 30, '#ffd54f', fitSize(p.caption, 300, 18, 10), 'center');
+    if (p.sub) txt(p.sub, 160, 54, '#ffffff', fitSize(p.sub, 308, 8.5, 6), 'center');
   },
   drawSettings() {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
@@ -5515,7 +5584,7 @@ const Game = {
       if (FX.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${FX.fade})`; ctx.fillRect(0, 0, W, H); }
       if (FX.flash > 0) { ctx.globalAlpha = Math.min(1, FX.flash); ctx.fillStyle = FX.flashC; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
       UI.drawCloseup(); UI.draw(); Mini.draw(); UI.drawBoard(); UI.drawToasts(); drawPad();
-      if (!Mini.active && !UI.board) drawPauseBtn();
+      if (!Mini.active && !UI.board) { drawPauseBtn(); if (this.testing) txt('TEST', Input.P.x - 4, Input.P.y + 5, '#ff8a80', 6.5, 'right'); }
       if (this.paused) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(0, 0, W, H); box(90, 46, 140, 72); txt('PAUSED', 160, 51, '#ffd54f', 10, 'center'); menuDraw(this.pmenu, 96, 66, 128, 16, 8.5); }
     } else if (this.mode === 'title') {
       txt('THE 2017', 18, 12, '#ff8a80', 10); txt('SATURN', 16, 24, '#ffd54f', 28, 'left', '#7a3b00'); txt('INCIDENT', 16, 52, '#ffd54f', 28, 'left', '#7a3b00');
@@ -5525,8 +5594,8 @@ const Game = {
       if (!Snd.ac) txt('Tap anywhere for sound', W - 6, H - 22, '#ffd54f', 7, 'right');
     } else if (this.mode === 'chapters') {
       txt('NEW GAME', 160, 14, '#ffd54f', 16, 'center'); txt('Pick a mission', 160, 36, '#9fa8da', 8, 'center');
-      box(50, 50, 220, 88, 'rgba(8,10,28,0.85)', '#4a5aa8'); menuDraw(this.cmenu, 54, 54, 212, 16, 8.5);
-      txt('Play them in order: 2017, then 2019, then 2021.', 160, 146, '#9fa8da', 7, 'center');
+      box(50, 46, 220, 102, 'rgba(8,10,28,0.85)', '#4a5aa8'); menuDraw(this.cmenu, 54, 50, 212, 16, 8.5);
+      txt('Play them in order: 2017, then 2019, then 2021.', 160, 154, '#9fa8da', 7, 'center');
     } else if (this.mode === 'endings') {
       box(12, 6, 296, 168); txt('ENDINGS', 160, 10, '#ffd54f', 10, 'center');
       [['2017', '#ff8a80', ENDINGS, Save.d.endings || {}], ['2019', '#80deea', ENDINGS2, Save.d.endings2 || {}], ['2021', '#c5e1a5', ENDINGS3, Save.d.endings3 || {}]].forEach(([yr, col, list, got], c) => {
@@ -5535,6 +5604,7 @@ const Game = {
       });
       const best = (Save.d.drift || [])[0]; txt(`Chess wins vs Boyd: ${Save.d.chessWins || 0}`, 20, 136, '#64b5f6', 7); txt(`Endless Drift best: ${best ? (best.days != null ? best.days : best) : 0} days`, 166, 136, '#ffd54f', 7);
       txt('tap / B to go back', 160, 156, '#777', 7, 'center');
+    } else if (this.mode === 'test') { this.drawTest();
     } else if (this.mode === 'credits') {
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
       (this.credits.lines || CREDITS).forEach((l, i) => { const y = this.credits.y + i * 13; if (y > -12 && y < H) txt(l, 160, y, /^[A-Z !.]+$/.test(l) && l.length > 3 ? '#ffd54f' : '#fff', /^[A-Z !.]+$/.test(l) && l.length > 3 ? 9 : 8, 'center'); });
@@ -5563,6 +5633,224 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 window.__game = { Game, Story, Script, World, Combat, Mini, Scene, Save, UI, FX };
+
+// ================= TEST MODE: jump straight into any day or part of any chapter =================
+// Test runs never replace your real saves: they're backed up when you start and put back at the title screen.
+function* gTest2Stops(which, nextDay) {
+  Story.ch = 2; Story.day = nextDay - 1; yield fadeOut(0.3);
+  if (C2.hasBlaster) { Arms.rockets = C2.rockets || 0; Arms.set(C2.guns.length ? C2.guns : ['blaster', 'laser']); }
+  if (which === 'belt') { yield* gC2Flight('belt', 'Fly through the asteroid belt', 30); yield* gC2Stop('rock19'); yield* gC2Stop('io'); }
+  else yield* gC2Stop(which);
+  yield* gC2Day(nextDay);
+}
+const TEST_PARTS = {
+  1: [['Day 1: Launch day', { stage: 'day', day: 1 }], ['Day 2: Something is tapping', { stage: 'day', day: 2 }], ['Day 3: Who ate the food?', { stage: 'day', day: 3 }],
+    ['Day 4: Comms are down', { stage: 'day', day: 4 }], ['Day 5: Oxygen leak', { stage: 'day', day: 5 }], ['Day 6: Blackout', { stage: 'day', day: 6 }],
+    ['Day 7: The last day', { stage: 'day', day: 7 }], ["Anthony's last stand", { stage: 'anthony' }], ['Callum alone on the ship', { stage: 'callum' }], ['BOSS: Keys Ahmed', { stage: 'boss' }]],
+  2: [['Briefing + launch', null], ['Day 1', { stage: 'day', day: 1 }], ['Day 2 (+ Key attack 1)', { stage: 'day', day: 2 }], ['Stop: Mars', { stop: 'mars', next: 3 }],
+    ['Day 3', { stage: 'day', day: 3 }], ['Asteroid belt, Rock 19 + Io', { stop: 'belt', next: 4 }], ['Day 4 (+ Key attack 2)', { stage: 'day', day: 4 }],
+    ['Arriving at Saturn', { stage: 'arrive' }], ['Sneak through the 2017 ship', { stage: 'wreck' }], ['Escape the rings (Key swarm)', { stage: 'swarm' }], ['BOSS: Meshach', { stage: 'meshach' }]],
+  4: [['Opening: the tether snaps', { start: true }], ['Junior: Day 1', { stage: 'jday', day: 1 }], ['Junior: Day 2', { stage: 'jday', day: 2 }], ['Junior: Day 3 (+ Key attack)', { stage: 'jday', day: 3 }],
+    ['Junior: Day 4 (window tap)', { stage: 'jday', day: 4 }], ['Junior: Day 5', { stage: 'jday', day: 5 }], ['BOSS: Zombie Callum', { stage: 'jboss' }],
+    ['Junior: Key city attack', { stage: 'jkeys' }], ['Junior: Day 6 to Pluto', { stage: 'jpluto' }], ['Junior: Landing on Pluto', { stage: 'jpluto2' }],
+    ['Callum: Day 1 (mines)', { stage: 'cday', day: 1, cw: true }], ['Callum: Day 2', { stage: 'cday', day: 2 }], ['Callum: Day 3', { stage: 'cday', day: 3 }],
+    ['Callum: Day 4 (Captain vote)', { stage: 'cday', day: 4 }], ['Callum: Day 5', { stage: 'cday', day: 5 }], ['Callum: Day 6 ambush', { stage: 'cattack' }], ['Callum: Day 7 King vote', { stage: 'cfinal' }]]
+};
+// a sensible save state for wherever you jump in
+function testState2(cp) {
+  const st = cp ? cp.stage : 'briefing', d = cp && cp.day || 0, late = ['arrive', 'wreck', 'swarm', 'meshach'].includes(st);
+  const s = { hull: 100, anger: { thommas: 0, marcus: 0 }, credits: 20 + d * 10, ammo: 30, snacks: 1, brassKey: false, hasBlaster: d >= 2 || late || !!(cp && cp.stop), flags: {}, guns: [], rockets: 0 };
+  if (s.hasBlaster) s.guns = ['blaster', 'laser'];
+  if (late || d >= 4) s.guns.push('freeze');
+  if (late) { s.ammo = 40; s.rockets = 3; }
+  return s;
+}
+function testState3(cp) {
+  const st = cp.stage, d = cp.day || 0, junior = st[0] === 'j';
+  const s = { side: junior ? 'junior' : 'callum', hull: 100, anger: { thommas: 0, marcus: 0, meshach: 0 }, credits: 20, ammo: 30, snacks: 0, flags: {}, guns: [], rockets: 0,
+    sat: { gold: 20, approval: 10, rank: 1, speech: 0, strength: 0, handouts: 0 } };
+  if (junior) {
+    if (d >= 2 || !d) s.guns = ['blaster', 'shotgun'];
+    if (d >= 5 || !d) { s.guns.push('minigun', 'laser'); s.rockets = 3; s.ammo = 40; }
+    if (st === 'jkeys') s.flags.path = 'keys';
+    if (st === 'jpluto' || st === 'jpluto2') s.flags.path = 'pluto';
+  } else {
+    const day = st === 'cattack' ? 6 : st === 'cfinal' ? 7 : d;
+    Object.assign(s.sat, { gold: 20 + (day - 1) * 18, approval: Math.min(70, 10 + (day - 1) * 11), rank: day >= 7 ? 4 : day >= 5 ? 3 : day >= 2 ? 2 : 1 });
+    if (st === 'cfinal') s.flags.attacked = true;
+  }
+  return s;
+}
+Object.assign(Game, {
+  testing: false, testBak: null,
+  openTest() {
+    this.mode = 'test'; this.tch = null;
+    this.tmenu = makeMenu([
+      { label: '2017: The Saturn Incident', fn: () => this.openTestParts(1) }, { label: '2019: The Retrieval Mission', fn: () => this.openTestParts(2) },
+      { label: '2021: Callum Resurrection', fn: () => this.openTestParts(4) }, { label: 'Back', fn: () => this.openChapters() }]);
+  },
+  openTestParts(ch) {
+    this.tch = ch;
+    this.tmenu = makeMenu(TEST_PARTS[ch].map(([label, cp]) => ({ label, fn: () => this.startTest(ch, cp) })).concat([{ label: 'Back', fn: () => this.openTest() }]));
+  },
+  startTest(ch, cp) {
+    if (!this.testing) { this.testBak = { cp: Save.d.cp, cp2: Save.d.cp2, cp3: Save.d.cp3, lastCh: Save.d.lastCh }; this.testing = true; }
+    this.clearPlay(); this.mode = 'play'; Story.ch = ch;
+    if (ch === 1) { Save.d.cp = cp; Save.d.lastCh = 1; Script.run(gContinue, cp); }
+    else if (ch === 2) {
+      const st = testState2(cp);
+      if (cp && cp.stop) { C2.restore(st); Story.ch = 2; Save.d.cp2 = { stage: 'day', day: cp.next, state: st }; Script.run(gTest2Stops, cp.stop, cp.next); }
+      else { const c = cp ? Object.assign({ state: st }, cp) : null; Save.d.cp2 = c; Save.d.lastCh = 2; Script.run(gC2Continue, c); }
+    } else {
+      if (cp.start) { Save.d.cp3 = null; Script.run(gC3Start); return; }
+      const c = Object.assign({ state: testState3(cp) }, cp); Save.d.cp3 = c; Save.d.lastCh = 4; Script.run(gC3Continue, c);
+    }
+  },
+  drawTest() {
+    txt('TEST MODE', 160, 8, '#ff8a80', 14, 'center');
+    txt(this.tch ? 'Pick a part to jump into' : 'Pick a chapter', 160, 26, '#9fa8da', 7.5, 'center');
+    box(40, 38, 240, 124, 'rgba(8,10,28,0.92)', '#ff8a80');
+    menuDrawScroll(this.tmenu, 44, 42, 232, 14, 7.5, 8);
+    const m = this.tmenu; this.tscroll = { up: { x: 258, y: 38, w: 22, h: 20 }, dn: { x: 258, y: 142, w: 22, h: 20 } };
+    if (m.off > 0) txt('^', 269, 42, '#ffd54f', 9, 'center');
+    if (m.off + 8 < m.items.length) txt('v', 269, 148, '#ffd54f', 9, 'center');
+    txt("Test runs don't change your saved games.", 160, 166, '#777', 6.5, 'center');
+  },
+  endTest() { if (!this.testing) return; Object.assign(Save.d, this.testBak); this.testing = false; this.testBak = null; Save.write(); }
+});
+{
+  const _toTitle = Game.toTitle;
+  Game.toTitle = function (now) { this.endTest(); return _toTitle.call(this, now); };
+  const _upd = Game.update;
+  Game.update = function (dt) {
+    if (this.mode === 'test' && !this.confirm && !this.showSettings) {
+      this.t += dt; Input.pad = false;
+      if (Input.pressed('b')) { sfx('back'); if (this.tch) this.openTest(); else this.openChapters(); return; }
+      const tp = Input.taps[0];
+      if (tp && this.tscroll) { if (inRect(tp, this.tscroll.up)) { Input.eatTap(); this.tmenu.sel = Math.max(0, this.tmenu.sel - 1); sfx('select'); return; } if (inRect(tp, this.tscroll.dn)) { Input.eatTap(); this.tmenu.sel = Math.min(this.tmenu.items.length - 1, this.tmenu.sel + 1); sfx('select'); return; } }
+      menuUpdate(this.tmenu); return;
+    }
+    return _upd.call(this, dt);
+  };
+}
+function menuDrawScroll(m, x, y, w, rh, sz, rows) {
+  m.off = clamp(m.off || 0, Math.max(0, m.sel - rows + 1), m.sel); m.off = Math.min(m.off, Math.max(0, m.items.length - rows));
+  m.rects = m.items.map(() => ({ x: -999, y: -999, w: 0, h: 0 }));
+  for (let i = m.off; i < Math.min(m.items.length, m.off + rows); i++) {
+    const it = m.items[i], r = { x, y: y + (i - m.off) * rh, w: w - 22, h: rh - 2 }; m.rects[i] = r; const sel = i === m.sel;
+    if (sel) R(ctx, r.x, r.y, r.w, r.h, 'rgba(255,138,128,0.25)');
+    txt((sel ? '> ' : '  ') + it.label, x + 4, r.y + (rh - 2 - sz) / 2, sel ? '#ffd54f' : '#fff', sz);
+  }
+}
+
+// ================= BOSSES THAT FIGHT BACK: armour, rage, new attacks, a proper title card =================
+{
+  const _start = Combat.start;
+  Combat.start = function (cfg) {
+    _start.call(this, cfg);
+    if (this.boss) {
+      Object.assign(this.boss, { armor: 1, phase: this.boss.phase || 1 });
+      Story.banner = { text: cfg.bossName || 'KEYS AHMED', sub: 'BOSS FIGHT', t: 1.6 };
+      sfx('alarm'); FX.doShake(3);
+    }
+  };
+}
+
+// ---- Keys Ahmed: shielded while spinning or teleporting, tougher in phase 3 ----
+{
+  const _u = Combat.updAhmed;
+  Combat.updAhmed = function (dt) {
+    _u.call(this, dt);
+    const B = this.boss; if (!B) return;
+    B.armor = (B.state === 'spiral' || B.state === 'blink') ? 0.4 : B.phase === 3 ? 0.8 : 1;
+  };
+}
+
+// ---- Meshach: angrier when hurt, rings of bolts and aimed bursts on top of his normal shots ----
+{
+  const _u = Combat.updMeshach;
+  Combat.updMeshach = function (dt) {
+    _u.call(this, dt);
+    const B = this.boss, p = World.player; if (!B || this.over || B.phase !== 'shoot') return;
+    const f = B.hp / B.max, rage = f < 0.6;
+    if (rage && !B.rage) { B.rage = true; this.floaters.push({ x: B.x, y: B.y - 44, t: 2, text: 'NOW I\'M ANGRY!' }); FX.doShake(5); sfx('keys'); }
+    B.phase2 = rage ? 2 : 1;
+    B.st2 = (B.st2 == null ? 2.2 : B.st2) - dt;
+    if (B.st2 <= 0) {
+      if (Math.random() < 0.5) { const n = rage ? 16 : 12; for (let i = 0; i < n; i++) { const a = i / n * TAU + B.anim; this.ep.push({ x: B.x, y: B.y - 14, vx: Math.cos(a) * 75, vy: Math.sin(a) * 75, a: 0, life: 3, bolt: true }); } this.floaters.push({ x: B.x, y: B.y - 44, t: 1.2, text: 'SUITCASE SPIN!' }); }
+      else { B.burst = rage ? 5 : 3; B.bt = 0; }
+      Snd.tone(500, 0.12, 'square', 0.1, 150); B.st2 = rage ? 1.8 : 2.6;
+    }
+    if (B.burst > 0) { B.bt -= dt; if (B.bt <= 0) { B.burst--; B.bt = 0.14; const a = Math.atan2(p.y - 7 - (B.y - 14), p.x - B.x); this.ep.push({ x: B.x, y: B.y - 14, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, a: 0, life: 2.5, bolt: true }); Snd.tone(900, 0.05, 'square', 0.07); } }
+    B.armor = rage ? 0.85 : 1;
+  };
+}
+
+// ---- Zombie Callum: three phases, crate throws, and a rage mode where bullets barely scratch him ----
+{
+  const _u = Combat.updZC;
+  Combat.updZC = function (dt) {
+    const B = this.boss, p = World.player, f = B.hp / B.max;
+    if (f < 0.3 && B.phase < 3) { B.phase = 3; B.rageT = 0.5; this.floaters.push({ x: B.x, y: B.y - 46, t: 2.4, text: 'THE KEYS MADE ME STRONGER!' }); FX.doShake(8); FX.doFlash('#c5e1a5', 0.5); sfx('explode'); for (let i = 0; i < 3; i++) this.spawnAt(B.x + rnd(-20, 20), B.y + rnd(-8, 10)); }
+    else if (f < 0.6 && B.phase < 2) B.phase = 2;
+    // rage: every few seconds in phase 3 he glows red, moves faster and shrugs off damage
+    if (B.phase === 3) {
+      B.rageT -= dt;
+      if (!B.raging && B.rageT <= 0) { B.raging = 3; this.floaters.push({ x: B.x, y: B.y - 46, t: 1.2, text: 'RAAAGH!' }); sfx('keys'); FX.doShake(4); }
+      if (B.raging) { B.raging -= dt; if (B.raging <= 0) { B.raging = 0; B.rageT = 5; } }
+    }
+    _u.call(this, B.raging ? dt * 1.45 : dt);
+    if (!this.boss || this.over) return;
+    B.armor = B.raging ? 0.4 : B.phase === 3 ? 0.9 : 1;
+    // crate throws from phase 2
+    if (B.phase >= 2 && B.state !== 'dash' && B.state !== 'leap') {
+      B.tt = (B.tt == null ? 2.5 : B.tt) - dt;
+      if (B.tt <= 0) {
+        const a0 = Math.atan2(p.y - 7 - (B.y - 14), p.x - B.x), n = B.phase === 3 ? 5 : 3;
+        for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * 0.28; this.ep.push({ x: B.x, y: B.y - 16, vx: Math.cos(a) * 95, vy: Math.sin(a) * 95, a: 0, life: 2.8, crate: true }); }
+        this.floaters.push({ x: B.x, y: B.y - 46, t: 1, text: 'CATCH!' }); Snd.noise(0.12, 0.12, 400); B.tt = B.phase === 3 ? 2.4 : 3.4;
+      }
+    }
+  };
+  const _d = Combat.drawZC;
+  Combat.drawZC = function (g, cx, cy) {
+    const B = this.boss;
+    if (B && B.raging) { const x = Math.round(B.x - cx), y = Math.round(B.y - cy - 14); g.fillStyle = `rgba(255,40,40,${0.25 + 0.15 * Math.sin(World.t * 20)})`; g.beginPath(); g.arc(x, y, 22, 0, TAU); g.fill(); }
+    _d.call(this, g, cx, cy);
+  };
+}
+
+// ---- the crew fight back properly when zombie Callum attacks ----
+{
+  const _u = Combat.updFoes;
+  Combat.updFoes = function (dt) {
+    _u.call(this, dt);
+    const p = World.player;
+    for (const f of this.foes || []) {
+      if (f.down || f.flee) continue;
+      f.sp = (f.sp == null ? rnd(1.5, 3) : f.sp) - dt;
+      if (f.sp > 0) continue;
+      const a = Math.atan2(p.y - 7 - (f.y - 8), p.x - f.x);
+      if (f.who === 'thommas') { for (let i = -1; i <= 1; i++) this.ep.push({ x: f.x, y: f.y - 8, vx: Math.cos(a + i * 0.2) * 130, vy: Math.sin(a + i * 0.2) * 130, a: 0, life: 2.5, bolt: true }); f.sp = 2.6; }
+      else if (f.who === 'meshach') { f.kx += Math.cos(a) * 260; f.ky += Math.sin(a) * 260; this.floaters.push({ x: f.x, y: f.y - 26, t: 0.9, text: 'CHARGE!' }); f.sp = 3.2; }
+      else { for (let i = 0; i < 6; i++) { const b = i / 6 * TAU; this.ep.push({ x: f.x, y: f.y - 8, vx: Math.cos(b) * 90, vy: Math.sin(b) * 90, a: 0, life: 2, bolt: true }); } f.sp = 3.6; }
+      Snd.tone(800, 0.06, 'square', 0.06, 250);
+    }
+    if (this.foes) for (const f of this.foes) if (!f.down && !f.flee && f.who === 'meshach' && Math.hypot(f.kx, f.ky) > 80 && dist(f.x, f.y, p.x, p.y) < 14) this.hurt(p.x - f.x, p.y - f.y, dist(f.x, f.y, p.x, p.y));
+  };
+}
+
+// ---- phase markers on every boss health bar ----
+{
+  const _hud = Combat.drawHUD;
+  Combat.drawHUD = function () {
+    _hud.call(this);
+    const B = this.boss; if (!this.active || !B) return;
+    if (this.cfg.bossType === 'zcallum') txt(B.raging ? 'RAGE! Dodge!' : `PHASE ${B.phase || 1}/3`, W / 2 + 80, 20, B.raging ? '#ff5252' : B.phase === 3 ? '#ff8a80' : '#ffd54f', 6, 'right');
+    if (this.cfg.bossType === 'meshach' && B.phase === 'shoot') txt(B.rage ? 'ANGRY' : 'PHASE 2/2', W / 2 + 80, 20, B.rage ? '#ff5252' : '#ffd54f', 6, 'right');
+    if (B.armor < 0.5) txt('SHIELDED', W / 2 - 80, 20, '#90caf9', 6);
+  };
+}
 
 </script>
 </body>

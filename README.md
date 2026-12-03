@@ -14,6 +14,8 @@ One game, with every chapter on the **New Game** screen:
   - Four endings.
 - **Endless Drift** - fly alone for as long as you can. Build your own astronaut first: name, suit, hair colour and style, skin tone and visor. The top 5 runs are saved with names.
 
+**Test mode** (on the New Game screen) lets you jump straight into any day, boss fight or ending path of any chapter. Test runs don't touch your saved games.
+
 Every chapter has its own set of tasks, a gun wheel (tap **GUN**, or press C) when you have more than one gun, and close-up views when you inspect objects.
 
 ## Getting the APK and IPA

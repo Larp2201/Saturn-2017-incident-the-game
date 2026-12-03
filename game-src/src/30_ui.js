@@ -54,14 +54,15 @@ const UI = {
     });
     if (d.shown >= d.text.length && !d.choices && Math.floor(performance.now() / 350) % 2) txt('v', bx + bw - 10, by + bh - 11, '#ffd54f', 8);
     if (d.choices && d.shown >= d.text.length) {
-      const cw = 168, ch = 14, cx = W - cw - 6, cy = by - d.choices.length * ch - 6;
+      setFont(8); const longest = Math.max(...d.choices.map(c => ctx.measureText('> ' + c).width)), cw = clamp(longest + 10, 168, W - 16), csz = fitSize('> ' + d.choices.reduce((m, c) => c.length > m.length ? c : m, ''), cw - 8, 8, 6.5);
+      const ch = 14, cx = W - cw - 6, cy = by - d.choices.length * ch - 6;
       box(cx - 2, cy - 3, cw + 4, d.choices.length * ch + 5);
-      d.crec = d.choices.map((c, i) => { const r = { x: cx, y: cy + i * ch, w: cw, h: ch - 1 }; if (i === d.sel) R(ctx, r.x, r.y, r.w, r.h, 'rgba(127,147,255,0.3)'); txt((i === d.sel ? '> ' : '  ') + c, r.x + 3, r.y + 3, i === d.sel ? '#ffd54f' : '#fff', 8); return r; });
+      d.crec = d.choices.map((c, i) => { const r = { x: cx, y: cy + i * ch, w: cw, h: ch - 1 }; if (i === d.sel) R(ctx, r.x, r.y, r.w, r.h, 'rgba(127,147,255,0.3)'); txt((i === d.sel ? '> ' : '  ') + c, r.x + 3, r.y + 3, i === d.sel ? '#ffd54f' : '#fff', csz); return r; });
     }
   },
   toast(text, col = '#a5ff8a') { this.toasts.push({ text, col, t: 2.4 }); },
   drawToasts() {
-    this.toasts.forEach((t, i) => { ctx.globalAlpha = clamp(t.t * 2, 0, 1); setFont(8); const w = ctx.measureText(t.text).width + 14; box(W / 2 - w / 2, 22 + i * 16, w, 14, 'rgba(8,10,28,0.9)', t.col); txt(t.text, W / 2, 25 + i * 16, t.col, 8, 'center'); ctx.globalAlpha = 1; });
+    this.toasts.forEach((t, i) => { ctx.globalAlpha = clamp(t.t * 2, 0, 1); setFont(8); const w = ctx.measureText(t.text).width + 14; box(W / 2 - w / 2, 34 + i * 16, w, 14, 'rgba(8,10,28,0.9)', t.col); txt(t.text, W / 2, 37 + i * 16, t.col, 8, 'center'); ctx.globalAlpha = 1; });
   },
   drawBoard() {
     const B = this.board; if (!B) return;
@@ -96,32 +97,82 @@ function board(caption = null, hl = null, title = null) {
 }
 
 // ---- HUD while exploring ----
+// ---- the guide: works out the walking route to the next task (through doors, round furniture) ----
+const Guide = {
+  key: '', path: null,
+  walk(tx, ty) {
+    if (!isFloor(tx, ty) || Ship.blocked.has(tx + ',' + ty)) return false;
+    return !solidAt(tx * TS + 8, ty * TS + 11);
+  },
+  route(px, py, gx, gy) {
+    const sx = Math.floor(px / TS), sy = Math.floor((py - 2) / TS), ex = Math.floor(gx / TS), ey = Math.floor((gy - 2) / TS);
+    const key = [sx, sy, ex, ey, MAP && MAP.id, Ship.blocked.size].join(',');
+    if (key === this.key) return this.path;
+    this.key = key; this.path = null;
+    const prev = new Map(), q = [[sx, sy]], id = (x, y) => y * MW + x, goalOk = this.walk(ex, ey); prev.set(id(sx, sy), -1);
+    let end = null;
+    for (let h = 0; h < q.length; h++) {
+      const [x, y] = q[h];
+      if ((x === ex && y === ey) || (!goalOk && Math.abs(x - ex) + Math.abs(y - ey) <= 1)) { end = [x, y]; break; }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, k = id(nx, ny);
+        if (prev.has(k) || !this.walk(nx, ny)) continue;
+        prev.set(k, id(x, y)); q.push([nx, ny]);
+      }
+    }
+    if (!end) return null;
+    const out = []; let k = id(end[0], end[1]);
+    while (k !== -1) { out.push({ x: (k % MW) * TS + 8, y: Math.floor(k / MW) * TS + 10 }); k = prev.get(k); }
+    out.reverse(); out.push({ x: gx, y: gy - 2 });
+    return this.path = out;
+  }
+};
+function hudObjective(obj) {
+  // fit the task text inside its box: smaller font first, then two lines
+  let sz = 7.5; setFont(sz); let lines = [obj];
+  if (ctx.measureText(obj).width > 270) { sz = 6.5; setFont(sz); if (ctx.measureText(obj).width > 270) lines = wrapText(obj, 270, sz).slice(0, 2); }
+  setFont(sz); const w = Math.max(92, ...lines.map(l => ctx.measureText(l).width + 12));
+  return { sz, lines, w: Math.min(w, 284) };
+}
 function drawHUD() {
   const cx = World.cam.x, cy = World.cam.y;
   if (Story.hud) {
-    const obj = Story.objective();
-    setFont(7.5); const w = Math.max(92, ctx.measureText(obj || '').width + 12);
-    box(2, 2, Math.min(w, 250), obj ? 25 : 14, 'rgba(8,10,28,0.8)', '#4a5aa8');
+    const obj = Story.objective(), O = obj ? hudObjective(obj) : null, bh = !O ? 14 : O.lines.length > 1 ? 32 : 25;
+    box(2, 2, O ? O.w : 92, bh, 'rgba(8,10,28,0.8)', '#4a5aa8');
     txt(Story.clockText(), 6, 4, '#80deea', 7.5);
-    if (obj) txt(obj, 6, 14, '#fff', 7.5);
-    const tp = Story.targetPos();
-    if (tp) {
-      const sx = tp.x - cx, sy = tp.y - cy;
-      if (sx > 8 && sx < W - 8 && sy > 30 && sy < H - 8) {
+    if (O) O.lines.forEach((l, i) => txt(l, 6, 14 + i * 8, '#fff', O.sz));
+    const tp = Story.targetPos(), p = World.player;
+    if (tp && p && !Combat.active) {
+      const path = Guide.route(p.x, p.y, tp.x, tp.y);
+      const sx = tp.x - cx, sy = tp.y - cy, onScreen = sx > 8 && sx < W - 8 && sy > 30 && sy < H - 8;
+      if (path && path.length > 2) {
+        const pulse = World.t * 6;
+        for (let i = 1; i < Math.min(path.length - 1, 18); i++) {
+          const q = path[i]; ctx.globalAlpha = clamp(0.85 - i * 0.04, 0.2, 0.85) * (0.6 + 0.4 * Math.sin(pulse - i * 0.8));
+          R(ctx, Math.round(q.x - cx - 1.5), Math.round(q.y - cy - 1.5), 3, 3, '#ffd54f');
+        }
+        ctx.globalAlpha = 1;
+      }
+      if (onScreen) {
         const bob = Math.sin(World.t * 6) * 2; ctx.fillStyle = '#ffd54f';
         ctx.beginPath(); ctx.moveTo(sx - 4, sy - 26 + bob); ctx.lineTo(sx + 4, sy - 26 + bob); ctx.lineTo(sx, sy - 20 + bob); ctx.fill();
-      } else {
-        const px = World.player.x - cx, py = World.player.y - 8 - cy, a = Math.atan2(sy - py, sx - px);
-        const ex = clamp(px + Math.cos(a) * 200, 14, W - 14), ey = clamp(py + Math.sin(a) * 200, 34, H - 14);
-        ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = '#ffd54f';
-        ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, -5); ctx.lineTo(-5, 5); ctx.fill(); ctx.restore();
+      }
+      if (!onScreen || (path && path.length > 6)) {
+        // arrow beside the player, pointing along the route (a few tiles ahead)
+        const look = path ? path[Math.min(path.length - 1, 3)] : tp;
+        const px = p.x - cx, py = p.y - 9 - cy, a = Math.atan2(look.y - 9 - cy - py, look.x - cx - px);
+        const ex = px + Math.cos(a) * 17, ey = py + Math.sin(a) * 15;
+        ctx.save(); ctx.translate(Math.round(ex), Math.round(ey)); ctx.rotate(a);
+        ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.fill();
+        ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.moveTo(6.5, 0); ctx.lineTo(-4, -4.5); ctx.lineTo(-4, 4.5); ctx.fill(); ctx.restore();
       }
     }
   }
-  if (World.roomT > 0 && World.room) { ctx.globalAlpha = clamp(World.roomT, 0, 1); txt(ROOMS[World.room][4], W / 2, 32, '#ffffff', 9, 'center'); ctx.globalAlpha = 1; }
+  if (World.roomT > 0 && World.room && !Combat.wheel && !(Combat.active && Combat.boss)) { const ty = 36 + UI.toasts.length * 16; ctx.globalAlpha = clamp(World.roomT, 0, 1); txt(ROOMS[World.room][4], W / 2, ty, '#ffffff', 9, 'center'); ctx.globalAlpha = 1; }
   const n = World.near;
   if (n && !UI.dlg && !Script.busy) {
-    const x = n.x - cx, y = n.y - cy; setFont(7); const w = ctx.measureText(n.label).width + 16;
+    const x = n.x - cx; let y = n.y - cy; setFont(7); const w = ctx.measureText(n.label).width + 16;
+    const minY = 50 + UI.toasts.length * 16; if ((Story.hud || UI.toasts.length) && y - 12 < minY - 14) y = Math.max(y, minY);
     box(Math.round(x - w / 2), Math.round(y - 12), w, 11, 'rgba(8,10,28,0.88)', '#ffd54f');
     ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(x - w / 2 + 6, y - 6.5, 3.5, 0, TAU); ctx.fill();
     txt('A', x - w / 2 + 6, y - 10, '#000', 5.5, 'center', null); txt(n.label, x - w / 2 + 12, y - 10, '#fff', 7);

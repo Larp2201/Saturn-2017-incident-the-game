@@ -38,7 +38,7 @@ const Game = {
     this.cmenu = makeMenu([
       { label: '2017: The Saturn Incident', fn: () => this.newGame(1) }, { label: '2019: The Retrieval Mission', fn: () => this.newGame(2) },
       { label: '2021: Callum Resurrection', fn: () => this.newGame(4) },
-      { label: 'Endless Drift (solo)', fn: () => { this.clearPlay(); this.mode = 'play'; Script.run(gDrift); } }, { label: 'Back', fn: () => { this.mode = 'title'; } }]);
+      { label: 'Endless Drift (solo)', fn: () => { this.clearPlay(); this.mode = 'play'; Script.run(gDrift); } }, { label: 'Test mode: play any day', fn: () => this.openTest() }, { label: 'Back', fn: () => { this.mode = 'title'; } }]);
   },
   newGame(ch = 1) { const cp = ch === 4 ? Save.d.cp3 : ch === 2 ? Save.d.cp2 : Save.d.cp; if (cp) this.confirm = { text: `Start ${ch === 4 ? '2021' : ch === 2 ? '2019' : '2017'} from the beginning? Your saved progress in it will be replaced.`, yes: () => this.startNew(ch), sel: 0 }; else this.startNew(ch); },
   startNew(ch = 1) { this.clearPlay(); this.mode = 'play'; if (ch === 4) { Save.d.cp3 = null; Save.d.lastCh = 4; Save.write(); Story.ch = 4; Script.run(gC3Start); } else if (ch === 2) { Save.d.cp2 = null; Save.d.lastCh = 2; Save.write(); Story.ch = 2; Script.run(gC2Start); } else { Save.d.cp = null; Save.d.lastCh = 1; Save.write(); Story.ch = 1; Script.run(gStart); } },
@@ -121,13 +121,14 @@ const Game = {
     }
     if (bg === 'hq' && p.box) txt('MISSION SUCCESS', 270, 94, '#69f0ae', 6, 'center');
     if (bg === 'launch') { txt(p.label || 'MASA-1', 160, 10, '#fff', 8, 'center'); if (p.big) txt(p.big, 160, 60, '#ffd54f', p.big.length > 2 ? 24 : 32, 'center'); }
-    if (bg === 'funeral' && p.graves) p.graves.forEach((nm, i) => txt(nm, 28 + i * 58 + 15, 112, '#fff', 5.5, 'center'));
+    if (bg === 'funeral' && p.graves) p.graves.forEach((nm, i) => txt(nm, 28 + i * 58 + 15, 112, '#fff', fitSize(nm, 56, 6.5, 5), 'center'));
     if (bg === 'black' && p.endTitle) {
       txt(p.endTitle, 160, 62, p.endCol || '#fff', 20, 'center'); txt(p.endSub || '', 160, 92, '#ddd', 8.5, 'center');
       if (t > 2 && Math.floor(t * 2) % 2) txt('tap / A to continue', 160, 140, '#777', 7, 'center');
     }
-    if (p.caption) txt(p.caption, 160, 30, '#ffd54f', 18, 'center');
-    if (p.sub) txt(p.sub, 160, 54, '#ffffff', 8.5, 'center');
+    if (p.caption || p.sub) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, p.caption ? 24 : 50, W, p.sub ? (p.caption ? 44 : 16) : 26); }
+    if (p.caption) txt(p.caption, 160, 30, '#ffd54f', fitSize(p.caption, 300, 18, 10), 'center');
+    if (p.sub) txt(p.sub, 160, 54, '#ffffff', fitSize(p.sub, 308, 8.5, 6), 'center');
   },
   drawSettings() {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
@@ -156,7 +157,7 @@ const Game = {
       if (FX.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${FX.fade})`; ctx.fillRect(0, 0, W, H); }
       if (FX.flash > 0) { ctx.globalAlpha = Math.min(1, FX.flash); ctx.fillStyle = FX.flashC; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
       UI.drawCloseup(); UI.draw(); Mini.draw(); UI.drawBoard(); UI.drawToasts(); drawPad();
-      if (!Mini.active && !UI.board) drawPauseBtn();
+      if (!Mini.active && !UI.board) { drawPauseBtn(); if (this.testing) txt('TEST', Input.P.x - 4, Input.P.y + 5, '#ff8a80', 6.5, 'right'); }
       if (this.paused) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(0, 0, W, H); box(90, 46, 140, 72); txt('PAUSED', 160, 51, '#ffd54f', 10, 'center'); menuDraw(this.pmenu, 96, 66, 128, 16, 8.5); }
     } else if (this.mode === 'title') {
       txt('THE 2017', 18, 12, '#ff8a80', 10); txt('SATURN', 16, 24, '#ffd54f', 28, 'left', '#7a3b00'); txt('INCIDENT', 16, 52, '#ffd54f', 28, 'left', '#7a3b00');
@@ -166,8 +167,8 @@ const Game = {
       if (!Snd.ac) txt('Tap anywhere for sound', W - 6, H - 22, '#ffd54f', 7, 'right');
     } else if (this.mode === 'chapters') {
       txt('NEW GAME', 160, 14, '#ffd54f', 16, 'center'); txt('Pick a mission', 160, 36, '#9fa8da', 8, 'center');
-      box(50, 50, 220, 88, 'rgba(8,10,28,0.85)', '#4a5aa8'); menuDraw(this.cmenu, 54, 54, 212, 16, 8.5);
-      txt('Play them in order: 2017, then 2019, then 2021.', 160, 146, '#9fa8da', 7, 'center');
+      box(50, 46, 220, 102, 'rgba(8,10,28,0.85)', '#4a5aa8'); menuDraw(this.cmenu, 54, 50, 212, 16, 8.5);
+      txt('Play them in order: 2017, then 2019, then 2021.', 160, 154, '#9fa8da', 7, 'center');
     } else if (this.mode === 'endings') {
       box(12, 6, 296, 168); txt('ENDINGS', 160, 10, '#ffd54f', 10, 'center');
       [['2017', '#ff8a80', ENDINGS, Save.d.endings || {}], ['2019', '#80deea', ENDINGS2, Save.d.endings2 || {}], ['2021', '#c5e1a5', ENDINGS3, Save.d.endings3 || {}]].forEach(([yr, col, list, got], c) => {
@@ -176,6 +177,7 @@ const Game = {
       });
       const best = (Save.d.drift || [])[0]; txt(`Chess wins vs Boyd: ${Save.d.chessWins || 0}`, 20, 136, '#64b5f6', 7); txt(`Endless Drift best: ${best ? (best.days != null ? best.days : best) : 0} days`, 166, 136, '#ffd54f', 7);
       txt('tap / B to go back', 160, 156, '#777', 7, 'center');
+    } else if (this.mode === 'test') { this.drawTest();
     } else if (this.mode === 'credits') {
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
       (this.credits.lines || CREDITS).forEach((l, i) => { const y = this.credits.y + i * 13; if (y > -12 && y < H) txt(l, 160, y, /^[A-Z !.]+$/.test(l) && l.length > 3 ? '#ffd54f' : '#fff', /^[A-Z !.]+$/.test(l) && l.length > 3 ? 9 : 8, 'center'); });

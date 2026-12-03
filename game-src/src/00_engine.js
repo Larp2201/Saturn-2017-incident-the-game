@@ -230,6 +230,8 @@ function txt(s, x, y, col = '#fff', sz = 8, al = 'left', sh = '#000') {
   if (sh) { ctx.fillStyle = sh; ctx.fillText(s, x + 0.7, y + 0.7); }
   ctx.fillStyle = col; ctx.fillText(s, x, y);
 }
+// the biggest font size (down to a floor) at which s fits in maxW
+function fitSize(s, maxW, sz, min = 6) { for (; sz > min; sz -= 0.5) { setFont(sz); if (ctx.measureText(String(s)).width <= maxW) return sz; } return min; }
 function wrapText(s, maxW, sz) {
   setFont(sz); const out = [];
   for (const para of String(s).split('\n')) {

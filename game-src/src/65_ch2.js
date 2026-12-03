@@ -3,7 +3,7 @@ const C2 = {
   hull: 100, anger: { thommas: 0, marcus: 0 }, credits: 20, ammo: 24, snacks: 0, brassKey: false, hasBlaster: false, flags: {}, apol: {}, status: {},
   reset() { Object.assign(this, { hull: 100, anger: { thommas: 0, marcus: 0 }, credits: 20, ammo: 24, snacks: 0, brassKey: false, hasBlaster: false, flags: {}, apol: {}, guns: [], rockets: 0 }); this.resetStatus(); },
   resetStatus() { this.status = { thommas: 'alive', marcus: 'alive', meshach: 'hidden', callum: 'alive' }; },
-  snapshot() { if (Story.ch === 2) Arms.sync(); const { hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags, guns, rockets } = this; return JSON.parse(JSON.stringify({ hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags, guns, rockets })); },
+  snapshot() { const { hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags, guns, rockets } = this; return JSON.parse(JSON.stringify({ hull, anger, credits, ammo, snacks, brassKey, hasBlaster, flags, guns, rockets })); },
   restore(s) { this.reset(); if (s) Object.assign(this, JSON.parse(JSON.stringify(s))); this.resetStatus(); },
   planetSize() { return 2 + Story.day * 1.1; },
   damage(n, why) { if (n <= 0) return; this.hull = Math.max(0, this.hull - n); UI.toast(`Hull -${n}%` + (why ? ` (${why})` : ''), '#ff8a80'); },
@@ -603,7 +603,7 @@ function* gC2Meshach(fromSave) {
     Music.play('meshach'); Story.hud = false;
     UI.toast('Dodge his blasts while Marcus hacks the gravity!', '#ffd54f');
     const keepGuns = C2.guns && C2.guns.length ? C2.guns.slice() : ['blaster', 'laser'], keepR = C2.rockets || 0; C2.flags.keepGuns = keepGuns; C2.flags.keepR = keepR;
-    Combat.start({ armed: false, weapon: 'blaster', freeAmmo: true, hp: 7, boss: true, bossType: 'meshach', bossName: 'MESHACH', bx, by, bossHp: 70, hackTime: 15, spawns: [], max: 0, heartChance: 0 });
+    Combat.start({ armed: false, weapon: 'blaster', freeAmmo: true, hp: 7, boss: true, bossType: 'meshach', bossName: 'MESHACH', bx, by, bossHp: 100, hackTime: 12, spawns: [], max: 0, heartChance: 0 });
     if (C2.flags.noDeo) Combat.cfg.hackTime = 18;
     yield freeRoam(() => Combat.over);
     const res = Combat.result, mx = Combat.boss ? Combat.boss.x : bx, my = Combat.boss ? Combat.boss.y : by; Combat.stop();

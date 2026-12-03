@@ -96,7 +96,7 @@ MG.weld = {
     if (o.prog >= 1) done(o);
   },
   draw(o) {
-    box(40, 26, 240, 128, '#37474f', '#90a4ae');
+    panel(o.title || 'Weld the crack', null); box(40, 26, 240, 128, '#37474f', '#90a4ae');
     for (let i = 0; i < 6; i++) { R(ctx, 50 + i * 38, 34, 2, 2, '#78909c'); R(ctx, 50 + i * 38, 144, 2, 2, '#78909c'); }
     ctx.lineWidth = 3; ctx.strokeStyle = '#111'; ctx.beginPath(); o.pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.stroke();
     const n = 40; ctx.strokeStyle = '#ff9800'; ctx.lineWidth = 3; ctx.beginPath();

@@ -129,6 +129,11 @@ const Combat = {
     if (this.cfg.dur) { const k = clamp(this.t / this.cfg.dur, 0, 1), bx = Story.hud ? 172 : W / 2 - 62; box(bx, 3, 118, 14); R(ctx, bx + 3, 10, 112 * k, 5, '#ff9800'); txt(this.cfg.durLabel || 'HOLD THEM OFF', bx + 59, 3.5, '#fff', 6, 'center'); }
     if (this.boss) { const B = this.boss; box(W / 2 - 82, 3, 164, 15); R(ctx, W / 2 - 79, 11, 158 * clamp(B.hp / B.max, 0, 1), 5, '#ffd54f'); txt(this.cfg.bossName || 'KEYS AHMED', W / 2, 3.5, '#ff5252', 6.5, 'center'); }
     if (this.boss && this.cfg.bossType === 'meshach' && this.boss.phase === 'hack') { box(W / 2 - 82, 40, 164, 13); R(ctx, W / 2 - 79, 47, 158 * clamp(this.boss.hack / this.cfg.hackTime, 0, 1), 4, '#80deea'); txt('MARCUS IS HACKING THE GRAVITY - DODGE!', W / 2, 40.5, '#80deea', 5.5, 'center'); }
-    for (const f of this.floaters) { ctx.globalAlpha = clamp(f.t * 2, 0, 1); txt(f.text, f.x - World.cam.x, f.y - World.cam.y, '#ffd54f', 7, 'center'); ctx.globalAlpha = 1; }
+    const used = [];
+    for (const f of this.floaters) {
+      setFont(7); const w = ctx.measureText(f.text).width; let x = clamp(f.x - World.cam.x, w / 2 + 4, W - w / 2 - 4), y = clamp(f.y - World.cam.y, 44, H - 20);
+      for (let k = 0; k < 6 && used.some(u => Math.abs(u.x - x) < (u.w + w) / 2 && Math.abs(u.y - y) < 9); k++) y += 10;
+      used.push({ x, y, w }); ctx.globalAlpha = clamp(f.t * 2, 0, 1); txt(f.text, x, y, '#ffd54f', 7, 'center'); ctx.globalAlpha = 1;
+    }
   }
 };

@@ -49,7 +49,7 @@ Combat.punch = function () {
   const hx = p.x + dx * 13, hy = p.y - 7 + dy * 13; let hit = false;
   for (const e of this.en) if (dist(e.x, e.y - 7, hx, hy) < 17) { e.hp -= 3; e.flash = 0.12; e.kx += dx * 260; e.ky += dy * 260; hit = true; }
   for (const f of this.foes || []) if (!f.down && !f.flee && dist(f.x, f.y - 7, hx, hy) < 18) { f.hp -= 2; f.flash = 0.15; f.kx += dx * 220; f.ky += dy * 220; hit = true; if (f.hp <= 0) this.foeDown(f); }
-  if (this.boss && dist(this.boss.x, this.boss.y - 14, hx, hy) < 22) { this.boss.hp -= 4; this.boss.flash = 0.1; hit = true; }
+  if (this.boss && dist(this.boss.x, this.boss.y - 14, hx, hy) < 22) { this.dmgBoss(4, 0.1); hit = true; }
   this.swing = { x: hx, y: hy, a, t: 0.15 };
   if (hit) { sfx('hurt'); FX.doShake(3); Parts.add(hx, hy, 8, ['#fff', '#c5e1a5'], 60, 0.3); } else Snd.noise(0.08, 0.08, 900);
 };

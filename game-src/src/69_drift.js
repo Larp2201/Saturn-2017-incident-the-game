@@ -125,7 +125,7 @@ Object.assign(Cut, {
   driftpilot(g, t, p) {
     R(g, 0, 0, W, H, '#05060f');
     for (let i = 0; i < 70; i++) { const x = (hash(i, 7) * W - t * (10 + hash(i, 8) * 30)) % W; R(g, (x + W) % W, hash(i, 9) * H, 1, 1, hash(i, 4) > 0.7 ? '#7f93ff' : '#fff'); }
-    const a = astroGet(); drawAstro(g, 120, 78 + Math.sin(t * 1.5) * 4, 5, a, { frame: 0 });
+    const a = astroGet(); drawAstro(g, 120, 86 + Math.sin(t * 1.5) * 4, 5, a, { frame: 0 });
   }
 });
 function* gDrift() {

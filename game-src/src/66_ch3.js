@@ -75,7 +75,7 @@ function* gC3Start() {
   Story.ch = 4; C3.reset('junior'); yield fadeOut(0.5);
   Scene.set('tether', {}); Music.play('sad'); yield fadeIn(1);
   yield banner('2019', 'Outside the MASA Two', 2.2);
-  yield say('none', 'After Meshach battered him, Callum was left tethered to the outside of the MASA Two.');
+  yield say('none', 'At the end of the 2019 mission, Callum was left tethered to the outside of the MASA Two.');
   yield say('zcallum', '(muffled) Thommas... let me in... Thommas!');
   sfx('door'); Scene.p.snap = true; Scene.p.snapT = Scene.t; FX.doShake(3);
   yield say('none', 'Then the tether snapped.');
@@ -92,7 +92,7 @@ function* gC3Start() {
   yield say('keys', c === 0 ? 'GOOD.' : 'ALSO GOOD.');
   Scene.p.wake = true; Scene.p.gold = true; FX.doFlash('#ffd54f', 1); sfx('explode'); FX.doShake(6);
   yield wait(1.2);
-  yield say('zcallum', '...I remember everything. The suitcase. The airlock. Thommas.');
+  yield say('zcallum', '...I remember everything. The airlock. The tether. Thommas.');
   yield say('zcallum', 'They left me out there.');
   yield fadeOut(1);
   Scene.set('c3title', { caption: 'CALLUM RESURRECTION', sub: '2021' }); Music.play('zboss'); yield fadeIn(0.8); yield wait(2.6); yield fadeOut(0.8);
@@ -111,9 +111,9 @@ function* gC3Choose() {
 // JUNIOR'S SIDE
 // ======================================================================
 const DLG3 = {
-  thommas: ["Welcome aboard, Junior. Rule one: don't touch anything that looks like a key.", "Meshach's been talking to his suitcase again. That's not normal.", "We'll be past Saturn by tomorrow. Nothing's going to happen. Probably.", "That was Callum at the window. We left him out there. This is on me.", "I don't trust Meshach. Something's off."],
+  thommas: ["Welcome aboard, Junior. Rule one: don't touch anything that looks like a key.", "Meshach's been talking to his suitcase again. That's not normal.", "We'll be past Saturn by tomorrow. Nothing's going to happen. Probably.", "That was Callum at the window. We left him out there. This is on me.", "Meshach is driving me MAD. And all that whispering... something's off with him."],
   marcus: ["I've read the Pluto manual three times. Chapter one is called 'Do Not Stop At Saturn'.", "The radio keeps clicking. I hate it when it clicks.", "Saturn's out the window. I'm not looking at it.", "He was tapping on the glass with a KEY, Junior.", "Just get us to Pluto. Please."],
-  meshach: ["I get a real seat this time. A REAL one.", "What? I'm not whispering. I'm... humming.", "Don't look in my suitcase. It's personal. It's snacks.", "...Okay, I might have helped throw Callum out. A bit. A lot.", "Thommas keeps staring at me. Why is he staring at me?"]
+  meshach: ["I get a real seat this time. A REAL one.", "What? I'm not whispering. I'm... humming.", "Don't look in my suitcase. It's personal. It's snacks.", "Why does Thommas keep looking at me like that?", "Thommas keeps staring at me. Why is he staring at me?"]
 };
 const REACT3 = {
   thommas: { punch: ["OI! Watch it, kid!", "Do that again and you're walking to Pluto.", "That's it. I'm keeping score."], insult: ["Bold, for a rookie.", "Wow. Okay, Junior."], sorry: ["Yeah, alright. We're good."], snack: ["Crisps! You're alright, Junior."], angry: ["Not now, kid."] },
@@ -178,7 +178,7 @@ function* gJGetGuns() {
   yield say('junior', 'A blaster and a shotgun. My first space guns! They share the same ammo.');
 }
 function* gJHeavy() {
-  yield say('junior', 'The heavy weapons crate. Unlocked!'); Arms.give('minigun'); Arms.give('rocket', 4); Arms.give('laser');
+  yield say('junior', 'The heavy weapons crate. Unlocked!'); Arms.give('minigun'); Arms.give('rocket', 3); Arms.give('laser');
 }
 function* gJCook() { yield say('junior', 'Dinner is served! Space cheese toasties, Callum-style.'); yield say('marcus', "...Please don't say his name."); addAnger3('thommas', -15); addAnger3('marcus', -15); addAnger3('meshach', -15); }
 const J3DAYS = {
@@ -316,7 +316,8 @@ function* gJTap() {
   yield say('marcus', 'He cracked the glass. He cracked the GLASS with his HAND.');
   yield wait(0.6); Scene.p.callum = false; sfx('door');
   yield say('none', 'And then he was gone.');
-  yield say('meshach', "...Okay. I might have had something to do with him being out there. A bit. A lot.");
+  yield say('meshach', "...Why was he looking at Thommas like that?");
+  yield say('thommas', '...No reason.');
   yield say('thommas', 'Everyone sleeps with a gun tonight.');
   yield fadeOut(1);
 }
@@ -339,7 +340,7 @@ function* gJBoss(fromSave) {
     yield say('junior', "I'm not moving!");
     delete World.npcs.zc; Music.play('zboss');
     UI.toast(Input.touch ? 'Tap GUN to switch guns. Rockets hit hardest!' : 'C to switch guns. Rockets hit hardest!', '#ffd54f');
-    Combat.start({ armed: true, hp: 8, boss: true, bossType: 'zcallum', bossName: 'ZOMBIE CALLUM', bx: zc.x, by: zc.y, bossHp: 95, spawns: [], max: 5, heartChance: 0.3, enemyHp: 2 });
+    Combat.start({ armed: true, hp: 8, boss: true, bossType: 'zcallum', bossName: 'ZOMBIE CALLUM', bx: zc.x, by: zc.y, bossHp: 130, spawns: [], max: 5, heartChance: 0.12, enemyHp: 2 });
     yield freeRoam(() => Combat.over);
     const res = Combat.result; Combat.stop(); Ship.red = false;
     if (res === 'win') break;
@@ -374,7 +375,7 @@ function* gJKeys() {
     useMap('keycity'); Ship.dark = false; Ship.red = false; Ship.frost = false; Ship.blocked.clear(); Ship.dirty = true;
     Combat.stop(); World.reset(); World.player = makeActor('player', 'junior', 20, 11, 'up'); World.player.gun = true; Arms.set(C3.guns && C3.guns.length ? C3.guns : ['blaster', 'shotgun']);
     World.npcs.marcus = makeActor('marcus', 'marcus', 34, 16, 'up'); World.npcs.thommas = makeActor('thommas', 'thommas', 22, 11, 'left'); World.npcs.meshach = makeActor('meshach', 'meshach', 18, 12, 'right');
-    World.snapCam(); Scene.set('ship'); Story.hud = true; if (C3.ammo < 40) C3.ammo = 40; if (Arms.rockets < 4) Arms.rockets = 4;
+    World.snapCam(); Scene.set('ship'); Story.hud = true; if (C3.ammo < 40) C3.ammo = 40; if (Arms.rockets < 2) Arms.rockets = 2;
     FX.fadeTo(0, 0.4); Music.play('meshach');
     yield banner('THE KEY CITY', 'Hold them off!', 2);
     yield say('marcus', "I'm taking the bomb to the throne hall. Keep them off me!");
@@ -427,10 +428,12 @@ function* gJPlutoDay() {
 }
 function* gJSuspect() {
   yield say('thommas', 'Junior. Close the door. I need to tell you something.');
-  yield say('thommas', "Meshach's been whispering to that suitcase since day one. 'Nearly there. Nobody suspects a thing.'");
+  yield say('thommas', "Meshach. He snores. He eats ALL the snacks. He takes up two seats. He talks to a SUITCASE.");
+  yield say('thommas', "Seven days stuck in a tin can with him. I've had enough.");
+  yield say('junior', "...That's not a reason to leave someone on a planet.");
+  yield say('thommas', "Fine. Then here's a reason. He's been whispering to that suitcase since day one. 'Nearly there. Nobody suspects a thing.'");
   if (C3.flags.peeked) yield say('thommas', 'And he went mad when you went near it. Why?');
-  yield say('thommas', 'And who threw Callum out in the first place? MESHACH.');
-  yield say('thommas', "I think he's working with the Keys. I think he LED Callum to us.");
+  yield say('thommas', "He's plotting with the Keys. Probably. Definitely. Close enough.");
   yield say('junior', 'Are you sure?');
   yield say('thommas', "Sure enough. When we land on Pluto... he's staying there.");
 }
@@ -442,10 +445,11 @@ function* gJPluto() {
   yield say('junior', "We made it. We actually made it to Pluto!");
   yield say('thommas', 'And now the hard bit. Meshach. You stay here.');
   yield say('meshach', 'WHAT?!');
-  yield say('thommas', "The whispering. The suitcase. You threw Callum out and he came back for us. You're working with the Keys.");
+  yield say('thommas', "The whispering. The suitcase. You've been plotting with the Keys this whole time.");
   yield say('meshach', 'I was talking to my SNACKS! I name them! That one was called Nearly-There!');
   yield say('marcus', '...That is weirdly believable.');
   yield say('thommas', "Not believable enough. Back to the ship, everyone.");
+  yield say('thommas', '(quietly, to Junior) Honestly? I just needed a break from him.');
   Scene.p.crew = ['meshach']; Scene.p.sad = true; Scene.p.flying = true; sfx('rumble');
   yield tween(Scene.p, { shipX: 330, shipY: 10 }, 3);
   C3.status.meshach = 'left on pluto'; C3.flags.leftMeshach = true;
@@ -514,7 +518,7 @@ function* gCRSpot(id) {
     const c = yield ask('zcallum', `Rank: ${RANKS[S.rank]}  |  Gold ${S.gold}  |  Polls: you ${C3.share()}%`, opts), o = opts[c];
     if (o === 'Give a speech') {
       S.speech = Story.day;
-      const lines = ['I came back from the dead FOR YOU, Saturn!', 'Lower taxes! More gold! Fewer Lord Keyths!', 'I will crush my enemies with my BARE HANDS!', 'Um. Hello. Vote for me. Please.'];
+      const lines = ['I came back from the dead FOR YOU!', 'More gold! Fewer Lord Keyths!', 'I will crush my enemies BARE-HANDED!', 'Um. Hello. Vote for me. Please.'];
       const pickL = yield ask('zcallum', 'Pick your speech:', lines);
       yield say('zcallum', lines[pickL]); const gain = [6, 8, 5, -3][pickL];
       yield say('citizen', gain > 4 ? 'KEYS KEYS KEYS! CHEESE! CHEESE! CHEESE!' : gain > 0 ? '*polite clicking*' : '*awkward silence*'); C3.approve(gain);
@@ -603,10 +607,10 @@ function* gCRAttack(fromSave) {
     Scene.set('ship'); Ship.red = true; Story.hud = false; FX.fadeTo(0, 0.4); Music.play('zboss');
     yield say('thommas', "CALLUM?! Everyone, shoot him!"); yield say('marcus', "I'm getting to the escape pod! Sorry, everyone!");
     UI.toast(Input.touch ? 'Tap FIRE to punch. Super strength!' : 'A to punch. Super strength!', '#c5e1a5');
-    Combat.start({ armed: true, melee: true, hp: 10, spawns: [], max: 0, heartChance: 0, foes: [
-      { who: 'thommas', tx: 30, ty: 14, hp: 12, lines: ['I SAID SORRY!', 'BACK OFF, MATE!', 'IT WAS MESHACH!'] },
-      { who: 'meshach', tx: 34, ty: 18, hp: 14, lines: ['NOT AGAIN!', 'YOU STINK EVEN MORE NOW!', 'NINE DAYS!'] },
-      { who: 'junior', tx: 37, ty: 13, hp: 10, lines: ['I NEVER EVEN MET YOU!', 'GET OFF OUR SHIP!', 'STAY BACK!'] },
+    Combat.start({ armed: true, melee: true, hp: 11, spawns: [], max: 0, heartChance: 0, foes: [
+      { who: 'thommas', tx: 30, ty: 14, hp: 22, lines: ['I SAID SORRY!', 'BACK OFF, MATE!', 'IT WAS AN ACCIDENT!'] },
+      { who: 'meshach', tx: 34, ty: 18, hp: 26, lines: ['GET OFF THE SHIP!', 'YOU STINK, ZOMBIE!', 'NOT MY SNACKS!'] },
+      { who: 'junior', tx: 37, ty: 13, hp: 18, lines: ['I NEVER EVEN MET YOU!', 'GET OFF OUR SHIP!', 'STAY BACK!'] },
       { who: 'marcus', tx: 33, ty: 17, hp: 99, flee: true, fx: 6, fy: 15 }] });
     yield freeRoam(() => Combat.over);
     const res = Combat.result; Combat.stop(); Ship.red = false;

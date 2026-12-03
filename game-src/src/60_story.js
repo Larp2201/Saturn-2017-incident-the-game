@@ -534,7 +534,7 @@ function* gTakeGun() {
   Music.play('sad');
   yield* T('callum', 'Tony... no...', 'You held them all off. For me.');
   yield wait(0.8); p.gun = true; Arms.set(['shotgun']); Arms.rockets = 0; sfx('pickup'); UI.toast("Got Anthony's shotgun!", '#ffd54f');
-  yield say('callum', "And his kit bag... a freeze ray and a rocket launcher? Anthony, you legend."); Arms.give('freeze'); Arms.give('rocket', 5);
+  yield say('callum', "And his kit bag... a freeze ray and a rocket launcher? Anthony, you legend."); Arms.give('freeze'); Arms.give('rocket', 3);
   yield wait(0.6);
   yield* T('callum', 'Ahmed. This ends NOW.');
   Story.flags.hasShotgun = true;
@@ -543,7 +543,7 @@ function* gToBoss(fromSave) {
   Story.checkpoint('boss');
   if (fromSave) {
     FX.fadeTo(1, 0.01); setup7('boss'); Scene.set('ship');
-    World.player = makeActor('player', 'callum', 5, 10, 'right'); World.player.gun = true; Arms.set(['shotgun', 'freeze', 'rocket']); Arms.rockets = Math.max(Arms.rockets, 5); World.snapCam(); yield fadeIn(0.6);
+    World.player = makeActor('player', 'callum', 5, 10, 'right'); World.player.gun = true; Arms.set(['shotgun', 'freeze', 'rocket']); Arms.rockets = Math.max(Arms.rockets, 3); World.snapCam(); yield fadeIn(0.6);
   }
   Story.hud = true; Story.obj = 'Stop Ahmed on the Bridge'; Story.target = { x: at(34, 12).x, y: at(34, 12).y };
   Music.play('danger');
@@ -563,7 +563,7 @@ function* gBossIntro() {
   yield say('keyahmed', "I'm not Ahmed anymore. I'm KEYS AHMED.");
   yield say('keyahmed', 'And Saturn belongs to the KEYS!');
   delete World.npcs.ahmed; Music.play('boss');
-  Combat.start({ armed: true, hp: 8, boss: true, bx: a.x, by: a.y, bossHp: 115, spawns: [], max: 7, heartChance: 0.35 });
+  Combat.start({ armed: true, hp: 7, boss: true, bx: a.x, by: a.y, bossHp: 150, spawns: [], max: 7, heartChance: 0.15 });
   Combat.hp = Math.max(hp, 5);
   Story.hud = false;
   yield freeRoam(() => Combat.over);
