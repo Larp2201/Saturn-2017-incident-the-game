@@ -86,7 +86,7 @@ Object.assign(Cut, {
     g.fillStyle = 'rgba(255,140,40,0.12)'; g.fillRect(0, 0, W, H);
     R(g, 236, 120, 50, 22, '#1a1412'); g.fillStyle = '#0a0706'; g.beginPath(); g.ellipse(261, 124, 22, 12, 0, Math.PI, TAU); g.fill();
     drawShip4(g, p.shipX != null ? p.shipX : 40, p.shipY != null ? p.shipY : 98, t, { noFlame: !p.flying });
-    (p.crew || []).forEach((id, i) => { const im = SPR[id].side[Math.floor(t * 6 + i) % 2]; blit(g, im, (p.cx != null ? p.cx : 140) + i * 18, 144 - im.height); });
+    (p.crew || []).forEach((id, i) => { const im = SPR[id].side[Math.floor(t * 6 + i) % 2]; blit(g, im, (p.cx != null ? p.cx : 140) + i * 18, 144 - im.height, true); });
   },
   mwindow(g, t, p) {
     R(g, 0, 0, W, H, '#11131f'); R(g, 50, 16, 220, 130, '#0b0503');
@@ -95,7 +95,7 @@ Object.assign(Cut, {
     if (p.ahmed) {
       const x = p.ahmedX != null ? p.ahmedX : 120, fr = Math.floor(t * 4) % 2;
       g.fillStyle = 'rgba(156,39,176,0.25)'; g.beginPath(); g.arc(x + 8, 96, 14, 0, TAU); g.fill();
-      blit(g, SPR.ahmed.side[fr], x, 84, false, 1.5);
+      blit(g, SPR.ahmed.side[fr], x, 84, true, 1.5);
       if (Math.floor(t * 2) % 2) { R(g, x + 8, 89, 2, 1, '#ea80fc'); }
     }
     g.restore();

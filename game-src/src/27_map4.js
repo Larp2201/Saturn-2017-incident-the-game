@@ -69,7 +69,7 @@ defMap('street', {
     F('stall1', 'stall', 2, 15, 4, 1, { label: 'Fruit stall' }); F('stall2', 'stall', 7, 15, 3, 1, { label: 'Key cutting stall' }); F('mcrate', 'crate', 2, 18, 2, 2);
     F('bin1', 'bin', 12, 14, 1, 1, { label: 'Bins' }); F('bin2', 'bin', 18, 19, 1, 1);
     F('weights1', 'weights', 21, 15, 2, 1, { label: 'Weights' }); F('weights2', 'weights', 25, 15, 2, 1); F('tread1', 'treadmill', 21, 18, 2, 1, { label: 'Treadmill' }); F('tread2', 'treadmill', 25, 18, 2, 1);
-    F('hqgate', 'gate', 32, 14, 5, 1, { label: 'MASA HQ entrance' });
+    F('hqgate', 'gate', 32, 19, 5, 1, { label: 'MASA HQ entrance', solid: false, spotY: 19 * TS + 10 });
   }
 });
 
