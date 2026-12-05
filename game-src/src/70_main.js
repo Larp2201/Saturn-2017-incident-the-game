@@ -8,8 +8,11 @@ const CREDITS2 = ['THE 2019 SATURN RETRIEVAL MISSION', '', 'STARRING', 'Callum B
 const ENDINGS3 = [['keys', 'THE KEYS ARE GONE', "Marcus' last page", '#69f0ae'], ['pluto', 'PLUTO', 'Left on Pluto', '#80deea'], ['king', "CALLUM'S GOOD END", 'King of Saturn', '#ffd54f'], ['worker', "CALLUM'S BAD END", 'Just a worker', '#ffa726']];
 const CREDITS3 = ['CALLUM RESURRECTION', '2021', '', 'STARRING', 'Zombie Callum B. Cheese', 'Junior Tf.', 'Thommas M.', 'Marcus K.', 'Meshach', '', 'AND', 'Lord Keyth', 'The Key citizens of Saturn', '',
   'STORY', 'The Saturn Incident crew', '', 'GAME BUILT WITH', 'Claude', '', 'Marcus read every page.', '', 'THANKS FOR PLAYING!'];
-const ENDINGS_ALL = ENDINGS.length + ENDINGS2.length + ENDINGS3.length;
-const endFound = () => ENDINGS.filter(e => Save.d.endings[e[0]]).length + ENDINGS2.filter(e => (Save.d.endings2 || {})[e[0]]).length + ENDINGS3.filter(e => (Save.d.endings3 || {})[e[0]]).length;
+const ENDINGS4 = [['ahmed', 'THE END?', 'Ahmed walks again', '#ce93d8']];
+const CREDITS4 = ['THE MERCURY MISSION', '2023', '', 'STARRING', 'Thommas M.', 'Junior Tf.', 'Ollie', 'Blake', '', 'AND', 'The Boss', 'Gary, Nan, Kev, Tina', 'Dave (and his keys)', '', 'SPECIAL APPEARANCE', 'The Key Abomination', 'Ahmed A. Alamin', '',
+  'IN MEMORY OF', 'Marcus K.', 'Callum B. Cheese (some of him)', '', 'STORY', 'The Saturn Incident crew', '', 'GAME BUILT WITH', 'Claude', '', 'THANKS FOR PLAYING!'];
+const ENDINGS_ALL = ENDINGS.length + ENDINGS2.length + ENDINGS3.length + ENDINGS4.length;
+const endFound = () => ENDINGS.filter(e => Save.d.endings[e[0]]).length + ENDINGS2.filter(e => (Save.d.endings2 || {})[e[0]]).length + ENDINGS3.filter(e => (Save.d.endings3 || {})[e[0]]).length + ENDINGS4.filter(e => (Save.d.endings4 || {})[e[0]]).length;
 function* gStart() { C1.reset(); yield fadeOut(0.5); yield* gIntro(); }
 function* gContinue(cp) {
   C1.restore(cp && cp.state); yield fadeOut(0.5);
@@ -24,9 +27,9 @@ const Game = {
   clearPlay() { Script.clear(); Combat.stop(); Stealth.stop(); Story.zeroG = false; UI.dlg = null; UI.board = null; Mini.active = false; Story.hud = false; Story.clockOn = false; Story.banner = null; this.paused = false; Input.pad = false; Parts.list = []; },
   toTitle(now) { const f = () => { this.clearPlay(); this.mode = 'title'; this.buildTitle(); Music.play('title'); FX.fadeTo(0, 0.8); Scene.set('black'); }; if (now) f(); else this.pending = f; },
   restart(fn, ...a) { this.pending = () => { this.clearPlay(); this.mode = 'play'; Script.run(fn, ...a); }; },
-  openCredits(fromEnd, ch = 1) { this.pending = () => { this.clearPlay(); this.mode = 'credits'; this.credits = { y: H + 6, lines: ch === 3 ? CREDITS3 : ch === 2 ? CREDITS2 : CREDITS }; Music.play(fromEnd ? 'victory' : 'title'); FX.fadeTo(0, 0.6); }; },
+  openCredits(fromEnd, ch = 1) { this.pending = () => { this.clearPlay(); this.mode = 'credits'; this.credits = { y: H + 6, lines: ch === 4 ? CREDITS4 : ch === 3 ? CREDITS3 : ch === 2 ? CREDITS2 : CREDITS }; Music.play(fromEnd ? 'victory' : 'title'); FX.fadeTo(0, 0.6); }; },
   buildTitle() {
-    const has = !!(Save.d.cp || Save.d.cp2 || Save.d.cp3);
+    const has = !!(Save.d.cp || Save.d.cp2 || Save.d.cp3 || Save.d.cp4);
     this.menu = makeMenu([
       { label: 'New Game', fn: () => this.openChapters() }, { label: 'Continue', dis: !has, fn: () => this.cont() },
       { label: 'Settings', fn: () => this.openSettings('title') }, { label: 'Endings', fn: () => { this.mode = 'endings'; } },
@@ -37,14 +40,15 @@ const Game = {
     this.mode = 'chapters';
     this.cmenu = makeMenu([
       { label: '2017: The Saturn Incident', fn: () => this.newGame(1) }, { label: '2019: The Retrieval Mission', fn: () => this.newGame(2) },
-      { label: '2021: Callum Resurrection', fn: () => this.newGame(4) },
+      { label: '2021: Callum Resurrection', fn: () => this.newGame(4) }, { label: '2023: The Mercury Mission', fn: () => this.newGame(5) },
       { label: 'Endless Drift (solo)', fn: () => { this.clearPlay(); this.mode = 'play'; Script.run(gDrift); } }, { label: 'Test mode: play any day', fn: () => this.openTest() }, { label: 'Back', fn: () => { this.mode = 'title'; } }]);
   },
-  newGame(ch = 1) { const cp = ch === 4 ? Save.d.cp3 : ch === 2 ? Save.d.cp2 : Save.d.cp; if (cp) this.confirm = { text: `Start ${ch === 4 ? '2021' : ch === 2 ? '2019' : '2017'} from the beginning? Your saved progress in it will be replaced.`, yes: () => this.startNew(ch), sel: 0 }; else this.startNew(ch); },
-  startNew(ch = 1) { this.clearPlay(); this.mode = 'play'; if (ch === 4) { Save.d.cp3 = null; Save.d.lastCh = 4; Save.write(); Story.ch = 4; Script.run(gC3Start); } else if (ch === 2) { Save.d.cp2 = null; Save.d.lastCh = 2; Save.write(); Story.ch = 2; Script.run(gC2Start); } else { Save.d.cp = null; Save.d.lastCh = 1; Save.write(); Story.ch = 1; Script.run(gStart); } },
+  newGame(ch = 1) { const cp = ch === 5 ? Save.d.cp4 : ch === 4 ? Save.d.cp3 : ch === 2 ? Save.d.cp2 : Save.d.cp; if (cp) this.confirm = { text: `Start ${ch === 5 ? '2023' : ch === 4 ? '2021' : ch === 2 ? '2019' : '2017'} from the beginning? Your saved progress in it will be replaced.`, yes: () => this.startNew(ch), sel: 0 }; else this.startNew(ch); },
+  startNew(ch = 1) { this.clearPlay(); this.mode = 'play'; if (ch === 5) { Save.d.cp4 = null; Save.d.lastCh = 5; Save.write(); Story.ch = 5; Script.run(gC4Start); } else if (ch === 4) { Save.d.cp3 = null; Save.d.lastCh = 4; Save.write(); Story.ch = 4; Script.run(gC3Start); } else if (ch === 2) { Save.d.cp2 = null; Save.d.lastCh = 2; Save.write(); Story.ch = 2; Script.run(gC2Start); } else { Save.d.cp = null; Save.d.lastCh = 1; Save.write(); Story.ch = 1; Script.run(gStart); } },
   cont() {
-    const L = Save.d.lastCh, pickCh = (L === 4 && Save.d.cp3) ? 4 : (L === 2 && Save.d.cp2) ? 2 : (L === 1 && Save.d.cp) ? 1 : Save.d.cp ? 1 : Save.d.cp2 ? 2 : 4;
-    if (pickCh === 4) { this.cont3(true); return; } if (pickCh === 2) { this.cont2(true); return; } const cp = Save.d.cp; this.clearPlay(); this.mode = 'play'; Story.ch = 1; Script.run(gContinue, cp); },
+    const L = Save.d.lastCh, pickCh = (L === 5 && Save.d.cp4) ? 5 : (L === 4 && Save.d.cp3) ? 4 : (L === 2 && Save.d.cp2) ? 2 : (L === 1 && Save.d.cp) ? 1 : Save.d.cp ? 1 : Save.d.cp2 ? 2 : Save.d.cp3 ? 4 : 5;
+    if (pickCh === 5) { this.cont4(true); return; } if (pickCh === 4) { this.cont3(true); return; } if (pickCh === 2) { this.cont2(true); return; } const cp = Save.d.cp; this.clearPlay(); this.mode = 'play'; Story.ch = 1; Script.run(gContinue, cp); },
+  cont4(now) { const f = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 5; Script.run(gC4Continue, Save.d.cp4); }; if (now) f(); else this.pending = f; },
   cont3(now) { const f = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 4; Script.run(gC3Continue, Save.d.cp3); }; if (now) f(); else this.pending = f; },
   cont2(now) { const f = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 2; Script.run(gC2Continue, Save.d.cp2); }; if (now) f(); else this.pending = f; },
   openSettings(from) {
@@ -64,7 +68,7 @@ const Game = {
   closeSettings() { this.showSettings = false; if (this.settingsFrom === 'title') this.buildTitle(); },
   pause() {
     if (this.mode !== 'play' || this.paused) return; this.paused = true; sfx('select'); Input.pad = false; Input.vt = {};
-    const crew = (Story.ch === 2 || Story.ch === 4 || Story.ch === 1) && Scene.bg === 'ship' && !Stealth.active && !Combat.active ? [{ label: 'Crew status', fn: () => { this.paused = false; Script.run(function* () { yield board(null, null, 'CREW STATUS'); }); } }] : [];
+    const crew = (Story.ch === 2 || Story.ch === 4 || Story.ch === 1 || Story.ch === 5) && Scene.bg === 'ship' && !Stealth.active && !Combat.active ? [{ label: 'Crew status', fn: () => { this.paused = false; Script.run(function* () { yield board(null, null, 'CREW STATUS'); }); } }] : [];
     this.pmenu = makeMenu([{ label: 'Resume', fn: () => { this.paused = false; } }, ...crew, { label: 'Settings', fn: () => this.openSettings('pause') },
       { label: 'Quit to title', fn: () => { this.confirm = { text: 'Quit to the title screen? Continue will start you from your last checkpoint.', sel: 0, yes: () => this.toTitle(true) }; } }]);
   },
@@ -161,19 +165,19 @@ const Game = {
       if (this.paused) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(0, 0, W, H); box(90, 46, 140, 72); txt('PAUSED', 160, 51, '#ffd54f', 10, 'center'); menuDraw(this.pmenu, 96, 66, 128, 16, 8.5); }
     } else if (this.mode === 'title') {
       txt('THE 2017', 18, 12, '#ff8a80', 10); txt('SATURN', 16, 24, '#ffd54f', 28, 'left', '#7a3b00'); txt('INCIDENT', 16, 52, '#ffd54f', 28, 'left', '#7a3b00');
-      txt('+ 2019 RETRIEVAL MISSION', 18, 78, '#80deea', 7.5); txt('+ 2021 CALLUM RESURRECTION', 18, 87, '#c5e1a5', 7.5);
-      box(14, 96, 112, 80, 'rgba(8,10,28,0.75)', '#4a5aa8'); menuDraw(this.menu, 16, 99, 108, 15, 8.5);
+      txt('+ 2019 RETRIEVAL MISSION', 18, 82, '#80deea', 6.5); txt('+ 2021 CALLUM RESURRECTION', 18, 89, '#c5e1a5', 6.5); txt('+ 2023 THE MERCURY MISSION', 18, 96, '#ce93d8', 6.5);
+      box(14, 105, 112, 72, 'rgba(8,10,28,0.75)', '#4a5aa8'); menuDraw(this.menu, 16, 107, 108, 14, 8.5);
       txt(`Endings found: ${endFound()}/${ENDINGS_ALL}`, W - 6, H - 11, '#9fa8da', 7, 'right');
       if (!Snd.ac) txt('Tap anywhere for sound', W - 6, H - 22, '#ffd54f', 7, 'right');
     } else if (this.mode === 'chapters') {
       txt('NEW GAME', 160, 14, '#ffd54f', 16, 'center'); txt('Pick a mission', 160, 36, '#9fa8da', 8, 'center');
-      box(50, 46, 220, 102, 'rgba(8,10,28,0.85)', '#4a5aa8'); menuDraw(this.cmenu, 54, 50, 212, 16, 8.5);
-      txt('Play them in order: 2017, then 2019, then 2021.', 160, 154, '#9fa8da', 7, 'center');
+      box(50, 47, 220, 116, 'rgba(8,10,28,0.85)', '#4a5aa8'); menuDraw(this.cmenu, 54, 50, 212, 16, 8.5);
+      txt('Play them in order: 2017, 2019, 2021, then 2023.', 160, 167, '#9fa8da', 6.5, 'center');
     } else if (this.mode === 'endings') {
       box(12, 6, 296, 168); txt('ENDINGS', 160, 10, '#ffd54f', 10, 'center');
-      [['2017', '#ff8a80', ENDINGS, Save.d.endings || {}], ['2019', '#80deea', ENDINGS2, Save.d.endings2 || {}], ['2021', '#c5e1a5', ENDINGS3, Save.d.endings3 || {}]].forEach(([yr, col, list, got], c) => {
-        const x = 20 + c * 97; txt(yr, x, 24, col, 8);
-        list.forEach((e, i) => { const y = 36 + i * 24, g = got[e[0]]; txt(g ? e[1] : '??????', x, y, g ? e[3] : '#555', 6.5); txt(g ? e[2] : 'Not found yet', x, y + 9, g ? '#ddd' : '#555', 6); });
+      [['2017', '#ff8a80', ENDINGS, Save.d.endings || {}], ['2019', '#80deea', ENDINGS2, Save.d.endings2 || {}], ['2021', '#c5e1a5', ENDINGS3, Save.d.endings3 || {}], ['2023', '#ce93d8', ENDINGS4, Save.d.endings4 || {}]].forEach(([yr, col, list, got], c) => {
+        const x = 18 + c * 72; txt(yr, x, 24, col, 8);
+        list.forEach((e, i) => { const y = 36 + i * 24, g = got[e[0]], a = g ? e[1] : '??????', b = g ? e[2] : 'Not found yet'; txt(a, x, y, g ? e[3] : '#555', fitSize(a, 68, 6.5, 5)); txt(b, x, y + 9, g ? '#ddd' : '#555', fitSize(b, 68, 6, 5)); });
       });
       const best = (Save.d.drift || [])[0]; txt(`Chess wins vs Boyd: ${Save.d.chessWins || 0}`, 20, 136, '#64b5f6', 7); txt(`Endless Drift best: ${best ? (best.days != null ? best.days : best) : 0} days`, 166, 136, '#ffd54f', 7);
       txt('tap / B to go back', 160, 156, '#777', 7, 'center');

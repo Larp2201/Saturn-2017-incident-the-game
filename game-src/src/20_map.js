@@ -75,6 +75,7 @@ const MAPC = document.createElement('canvas'); MAPC.width = MW * TS; MAPC.height
 function hash(x, y) { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); }
 function drawFloor(g, x, y, room) {
   const px = x * TS, py = y * TS, base = ROOMS[room][5];
+  if (MAP.floor && MAP.floor(g, x, y, room, px, py, base) !== false) return;
   R(g, px, py, TS, TS, base);
   if (room === 'lab') { R(g, px, py, TS, 1, '#aab6bc'); R(g, px, py, 1, TS, '#aab6bc'); R(g, px + 8, py, 1, TS, '#b8c3c8'); R(g, px, py + 8, TS, 1, '#b8c3c8'); }
   else if (room === 'mess') { for (let i = 0; i < 4; i++) R(g, px, py + i * 4, TS, 1, '#6a4228'); R(g, px + (hash(x, y) > 0.5 ? 5 : 11), py, 1, TS, '#6a4228'); }
@@ -86,6 +87,7 @@ function drawFloor(g, x, y, room) {
 function isFloor(x, y) { return y >= 0 && y < MH && x >= 0 && x < MW && !!GRID[y][x]; }
 function drawWall(g, x, y) {
   const px = x * TS, py = y * TS;
+  if (MAP.wall) { MAP.wall(g, x, y, px, py); return; }
   if (isFloor(x, y + 1)) {
     R(g, px, py, TS, TS, '#3d4466'); R(g, px, py, TS, 4, '#262a42'); R(g, px, py + 10, TS, 1, '#4b537a'); R(g, px, py + 14, TS, 2, '#22263a');
     const room = GRID[y + 1][x];
@@ -133,7 +135,7 @@ function drawFurn(g, f) {
 function drawMap() {
   const g = MAPC.getContext('2d'); g.clearRect(0, 0, MAPC.width, MAPC.height);
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { if (GRID[y][x]) drawFloor(g, x, y, GRID[y][x]); else drawWall(g, x, y); }
-  for (const [x, y] of DOORS) { const px = x * TS, py = y * TS; R(g, px, py, TS, TS, '#555b66'); R(g, px + 3, py + 3, 10, 10, '#4a4f59'); }
+  for (const [x, y, r] of DOORS) { const px = x * TS, py = y * TS; if (MAP.door) { MAP.door(g, x, y, r, px, py); continue; } R(g, px, py, TS, TS, '#555b66'); R(g, px + 3, py + 3, 10, 10, '#4a4f59'); }
   const sw = MAP.sideWindow;
   if (sw) {
     const n = sw.y1 - sw.y0 + 1;
@@ -253,11 +255,12 @@ const World = {
     if (Ship.red) { g.fillStyle = `rgba(255,0,20,${0.1 + 0.08 * Math.sin(this.t * 4)})`; g.fillRect(0, 0, W, H); }
     if (Ship.dark) {
       const p = this.player, px = p.x - cx, py = p.y - 8 - cy;
-      dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, W, H); dg.fillStyle = 'rgba(2,3,10,0.94)'; dg.fillRect(0, 0, W, H);
+      dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, W, H); dg.fillStyle = `rgba(2,3,10,${Ship.darkA || 0.94})`; dg.fillRect(0, 0, W, H);
       dg.globalCompositeOperation = 'destination-out';
-      const rad = 58 + Math.sin(this.t * 9) * 1.5, gr = dg.createRadialGradient(px, py, 6, px, py, rad);
-      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.85)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      dg.fillStyle = gr; dg.beginPath(); dg.arc(px, py, rad, 0, TAU); dg.fill(); dg.globalCompositeOperation = 'source-over';
+      const hole = (hx, hy, r) => { const gr = dg.createRadialGradient(hx, hy, Math.min(6, r / 3), hx, hy, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.85)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = gr; dg.beginPath(); dg.arc(hx, hy, r, 0, TAU); dg.fill(); };
+      hole(px, py, (Ship.darkR || 58) + Math.sin(this.t * 9) * 1.5);
+      for (const L of (MAP.lights ? MAP.lights() : [])) if (L.x - cx > -L.r && L.x - cx < W + L.r && L.y - cy > -L.r && L.y - cy < H + L.r) hole(L.x - cx, L.y - cy, L.r + Math.sin(this.t * 3 + L.x) * 2);
+      dg.globalCompositeOperation = 'source-over';
       g.drawImage(DARK, 0, 0);
     }
     Stealth.afterDark(g, cx, cy);

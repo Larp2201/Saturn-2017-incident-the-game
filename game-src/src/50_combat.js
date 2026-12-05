@@ -105,7 +105,7 @@ const Combat = {
     for (const e of this.en) list.push({ y: e.y, d: () => {
       const bob = Math.round(Math.abs(Math.sin(e.anim * 8)) * 2);
       g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(Math.round(e.x - cx - 5), Math.round(e.y - cy - 1), 10, 2);
-      blit(g, e.flash > 0 ? SPR.keyHit : SPR.key, e.x - cx - 8, e.y - cy - 17 - bob);
+      blit(g, e.flash > 0 ? SPR.keyHit : (e.img || SPR.key), e.x - cx - 8, e.y - cy - 17 - bob);
     } });
     for (const k of this.picks) list.push({ y: k.y, d: () => { if (k.t < 3 && Math.floor(k.t * 8) % 2) return; blit(g, k.ammo ? SPR.ammo : SPR.heart, k.x - cx - 3, k.y - cy - 9 + Math.sin(World.t * 5)); } });
     if (this.boss && this.boss.hp > 0 && this.cfg.bossType === 'meshach') { list.push({ y: this.boss.y, d: () => this.drawMeshach(g, cx, cy) }); }
@@ -120,7 +120,7 @@ const Combat = {
   drawTop(g, cx, cy) {
     if (!this.active) return;
     for (const q of this.pel) R(g, q.x - cx, q.y - cy, 2, 2, '#fff59d');
-    for (const q of this.ep) { if (q.bolt) { g.drawImage(SPR.bolt, Math.round(q.x - cx - 2), Math.round(q.y - cy - 2)); continue; } g.save(); g.translate(Math.round(q.x - cx), Math.round(q.y - cy)); g.rotate(q.a); g.drawImage(SPR.proj, -3, -2); g.restore(); }
+    for (const q of this.ep) { if (q.orb || q.crate || q.hidden) continue; if (q.bolt) { g.drawImage(SPR.bolt, Math.round(q.x - cx - 2), Math.round(q.y - cy - 2)); continue; } g.save(); g.translate(Math.round(q.x - cx), Math.round(q.y - cy)); g.rotate(q.a); g.drawImage(SPR.proj, -3, -2); g.restore(); }
     if (this.gunDrop) { const d = this.gunDrop; blit(g, SPR.blaster, d.x - cx - 5, d.y - cy - 8 + Math.sin(World.t * 4) * 2); if (Math.floor(World.t * 4) % 2) txt('GRAB IT!', d.x - cx, d.y - cy - 20, '#ffd54f', 6, 'center'); }
   },
   drawHUD() {

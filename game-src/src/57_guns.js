@@ -14,7 +14,7 @@ const GUNS = {
 };
 const Arms = {
   owned: ['shotgun'], cur: 'shotgun', rockets: 0,
-  pool() { return Story.ch === 2 ? C2 : Story.ch === 4 ? C3 : null; },
+  pool() { return Story.ch === 2 ? C2 : Story.ch === 4 ? C3 : Story.ch === 5 ? C4 : null; },
   set(list, cur) { this.owned = list.slice(); this.equip(cur || list[0]); this.sync(); },
   sync() { const pool = this.pool(); if (pool) { pool.guns = this.owned.slice(); pool.rockets = this.rockets; } },
   equip(g) { if (!GUNS[g]) return; this.cur = g; const p = World.player; if (p) p.gunImg = SPR[GUNS[g].spr]; },

@@ -495,7 +495,7 @@ function setupCity(day, px = 3, py = 4) {
   Combat.stop(); Stealth.stop(); Parts.list = []; World.reset();
   World.player = makeActor('player', 'zcallum', px, py, 'down'); C3.resetStatus();
   const spots = [[12, 10], [24, 11], [13, 5], [22, 5], [4, 15], [14, 18], [24, 18], [32, 12]];
-  spots.forEach((s, i) => { if (hash(i, day) < 0.75) prop('cit' + i, 'citizen', s[0], s[1], i % 3 ? SPR.citizen : SPR.citizen2, 'Talk', { reach: 18 }); });
+  spots.forEach((s, i) => { if (hash(i, day) < 0.75) prop('cit' + i, 'citizen', s[0], s[1], i % 3 ? SPR.citizen : SPR.citizen2, 'Talk', { reach: 18, wander: true }); });
   prop('keyth', 'keyth', 34, 13, SPR.lordKeyth, 'Lord Keyth', { reach: 22 });
   World.snapCam();
 }

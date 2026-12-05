@@ -12,9 +12,12 @@ One game, with every chapter on the **New Game** screen:
   - **Junior Tf.**, the new astronaut on the MASA Three's 7-day trip to Pluto (with Thommas, Marcus and Meshach). The route passes Saturn. Something taps on the window with a key. Beat Zombie Callum, then go after the Keys or fly on to Pluto.
   - **Zombie Callum**, the villain. Work the Key city on Saturn, give speeches, hand out gold, win elections, rise through the ranks and take revenge with super strength. Beat Lord Keyth to become King of Saturn, or end up a worker in the mines.
   - Four endings.
+- **2023: The Mercury Mission** - Thommas, Junior and two new recruits off the high street (Ollie and Blake) fly the MASA Four to Mercury, where the Keys have a secret base and have been sneaking Keys to Earth. Recruit your crew, survive three days on the ship, then fight through the caves under Mercury with your crew backing you up, stop the ritual, and face the Key Abomination.
 - **Endless Drift** - fly alone for as long as you can. Build your own astronaut first: name, suit, hair colour and style, skin tone and visor. The top 5 runs are saved with names.
 
 **Test mode** (on the New Game screen) lets you jump straight into any day, boss fight or ending path of any chapter. Test runs don't touch your saved games.
+
+On every ship, your crewmates walk around and do their own thing while you work.
 
 Every chapter has its own set of tasks, a gun wheel (tap **GUN**, or press C) when you have more than one gun, and close-up views when you inspect objects.
 
