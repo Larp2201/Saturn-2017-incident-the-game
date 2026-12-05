@@ -19,9 +19,9 @@ track('abom', 160, [
 // ---- people ----
 Object.assign(CREW_PAL, {
   ollie: { h: '#3b2a20', s: '#f2cfb3', c: '#26a69a' },
-  blake: { h: '#141012', s: '#5a3824', c: '#ff7043' },
+  blake: { h: '#141012', s: '#f4cdb0', c: '#ff7043' },
   ollie_civ: { h: '#3b2a20', s: '#f2cfb3', c: '#ffffff', w: '#4fc3f7', g: '#37474f', b: '#212121' },
-  blake_civ: { h: '#141012', s: '#5a3824', c: '#fdd835', w: '#424242', g: '#212121', b: '#eceff1' },
+  blake_civ: { h: '#141012', s: '#f4cdb0', c: '#fdd835', w: '#424242', g: '#212121', b: '#eceff1' },
   thommas_civ: { h: '#e0702a', s: '#f6cfb0', c: '#ffffff', w: '#6d4c41', g: '#3e2723', b: '#212121' },
   junior_civ: { h: '#b48a62', s: '#f2c9a5', c: '#ffffff', w: '#7e57c2', g: '#37474f', b: '#212121' },
   boss: { h: '#9e9e9e', s: '#e0ac85', c: '#ffffff', w: '#263238', g: '#37474f', b: '#111' },
