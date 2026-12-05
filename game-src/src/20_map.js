@@ -176,7 +176,7 @@ function drawActor(g, a, ox, oy) {
   if (a.dead) { g.save(); g.translate(x, y - 4); g.rotate(-Math.PI / 2); g.drawImage(s.side[0], -8, -8); g.restore(); return; }
   const fr = a.moving ? (Math.floor(a.anim * 8) % 2) : 0;
   const d = (a.dir === 'left' || a.dir === 'right') ? 'side' : a.dir;
-  blit(g, s[d][fr], x - 8, y - 16, a.dir === 'right');
+  const im = s[d][fr]; blit(g, im, x - 8, y - im.height, a.dir === 'right');
   if (a.who === 'keyahmed') blit(g, SPR.crown, x - 3, y - 21);
   if (a.gun) { const gi = a.gunImg || SPR.shotgun; blit(g, gi, a.dir === 'left' ? x - gi.width : x, y - 8, a.dir === 'left'); }
 }

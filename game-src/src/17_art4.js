@@ -31,18 +31,17 @@ Object.assign(CREW_PAL, {
   kev: { h: '#c8743a', s: '#f6cfb0', c: '#ffffff', w: '#2e7d32', g: '#1b5e20', b: '#eceff1' },
   tina: { h: '#e6c35c', s: '#c68e65', c: '#ffffff', w: '#ec407a', g: '#212121', b: '#eceff1' }
 });
-// a curly perm: extra rounded hair with curl texture
+// a perm: Junior-sized hair with curls, plus one extra pixel of curls on top
 function addPerm(o, hair) {
-  const dark = hair === '#141012' ? '#3a3437' : '#1e140f';
-  const curl = (c, d) => {
-    const g = c.getContext('2d'), px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-    if (d === 'down') { px(3, 0, 10, 1, hair); px(2, 1, 12, 2, hair); px(1, 2, 2, 5, hair); px(13, 2, 2, 5, hair); }
-    else if (d === 'up') { px(2, 0, 12, 7, hair); px(1, 2, 14, 4, hair); }
-    else { px(3, 0, 9, 2, hair); px(8, 1, 5, 6, hair); px(2, 1, 2, 2, hair); }
-    for (let y = 0; y < 7; y++) for (let x = 1; x < 15; x++) if ((x + y) % 3 === 0) { const d2 = g.getImageData(x, y, 1, 1).data; if (d2[3] && Math.abs(d2[0] - parseInt(hair.slice(1, 3), 16)) < 8) px(x, y, 1, 1, dark); }
-  };
-  for (const d of ['down', 'up', 'side']) for (const c of o[d]) curl(c, d);
-  curl(o.portrait, 'down');
+  const dark = hair === '#141012' ? '#3a3437' : '#1e140f', hr = parseInt(hair.slice(1, 3), 16);
+  const texture = (g, y0, y1) => { for (let y = y0; y <= y1; y++) for (let x = 2; x < 14; x++) if ((x + y) % 3 === 0) { const d = g.getImageData(x, y, 1, 1).data; if (d[3] && Math.abs(d[0] - hr) < 8) { g.fillStyle = dark; g.fillRect(x, y, 1, 1); } } };
+  const bumps = d => d === 'side' ? [5, 6, 8, 9] : [5, 6, 8, 9, 10];
+  for (const d of ['down', 'up', 'side']) o[d] = o[d].map(c => {
+    const n = document.createElement('canvas'); n.width = 16; n.height = 17; const g = n.getContext('2d');
+    g.drawImage(c, 0, 1); g.fillStyle = hair; for (const x of bumps(d)) g.fillRect(x, 0, 1, 1);
+    g.fillStyle = dark; g.fillRect(bumps(d)[1], 0, 1, 1); texture(g, 1, 4); return n;
+  });
+  { const g = o.portrait.getContext('2d'); g.fillStyle = hair; for (const x of bumps('down')) g.fillRect(x, 0, 1, 1); texture(g, 0, 3); }
   return o;
 }
 for (const id of ['ollie', 'blake', 'ollie_civ', 'blake_civ', 'thommas_civ', 'junior_civ', 'boss', 'gary', 'nan', 'dave', 'kev', 'tina']) SPR[id] = buildCrew(id);
@@ -87,7 +86,7 @@ Object.assign(Cut, {
     const bob = w => p.talker === w ? Math.round(Math.sin(t * 14)) : 0;
     blit(g, SPR.boss.down[0], 236, 84 + bob('boss'), false, 2);
     const crew = p.civ ? ['thommas', 'junior', 'ollie_civ', 'blake_civ'] : ['thommas', 'junior', 'ollie', 'blake'];
-    crew.forEach((id, i) => { const who = id.replace('_civ', ''); blit(g, SPR[id].down[0], 24 + i * 50, 90 + bob(who), false, 2); });
+    crew.forEach((id, i) => { const who = id.replace('_civ', ''); const im = SPR[id].down[0]; blit(g, im, 24 + i * 50, 122 - im.height * 2 + bob(who), false, 2); });
   },
   space4(g, t, p) {
     R(g, 0, 0, W, H, '#07040a'); drawStars(g, t * 30);
@@ -101,7 +100,7 @@ Object.assign(Cut, {
     g.fillStyle = 'rgba(255,140,40,0.12)'; g.fillRect(0, 0, W, H);
     R(g, 236, 120, 50, 22, '#1a1412'); g.fillStyle = '#0a0706'; g.beginPath(); g.ellipse(261, 124, 22, 12, 0, Math.PI, TAU); g.fill();
     drawShip4(g, p.shipX != null ? p.shipX : 40, p.shipY != null ? p.shipY : 98, t, { noFlame: !p.flying });
-    (p.crew || []).forEach((id, i) => blit(g, SPR[id].side[Math.floor(t * 6 + i) % 2], (p.cx != null ? p.cx : 140) + i * 18, 128));
+    (p.crew || []).forEach((id, i) => { const im = SPR[id].side[Math.floor(t * 6 + i) % 2]; blit(g, im, (p.cx != null ? p.cx : 140) + i * 18, 144 - im.height); });
   },
   mwindow(g, t, p) {
     R(g, 0, 0, W, H, '#11131f'); R(g, 50, 16, 220, 130, '#0b0503');
@@ -115,6 +114,6 @@ Object.assign(Cut, {
     }
     g.restore();
     R(g, 46, 12, 228, 4, '#26a69a'); R(g, 46, 146, 228, 4, '#26a69a'); R(g, 46, 12, 4, 138, '#26a69a'); R(g, 270, 12, 4, 138, '#26a69a');
-    if (p.crew) p.crew.forEach((id, i) => blit(g, SPR[id].up[0], 110 + i * 26, 158));
+    if (p.crew) p.crew.forEach((id, i) => { const im = SPR[id].up[0]; blit(g, im, 110 + i * 26, 174 - im.height); });
   }
 });
