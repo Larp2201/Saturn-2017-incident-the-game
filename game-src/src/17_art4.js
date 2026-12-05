@@ -31,21 +31,7 @@ Object.assign(CREW_PAL, {
   kev: { h: '#c8743a', s: '#f6cfb0', c: '#ffffff', w: '#2e7d32', g: '#1b5e20', b: '#eceff1' },
   tina: { h: '#e6c35c', s: '#c68e65', c: '#ffffff', w: '#ec407a', g: '#212121', b: '#eceff1' }
 });
-// a perm: Junior-sized hair with curls, plus one extra pixel of curls on top
-function addPerm(o, hair) {
-  const dark = hair === '#141012' ? '#3a3437' : '#1e140f', hr = parseInt(hair.slice(1, 3), 16);
-  const texture = (g, y0, y1) => { for (let y = y0; y <= y1; y++) for (let x = 2; x < 14; x++) if ((x + y) % 3 === 0) { const d = g.getImageData(x, y, 1, 1).data; if (d[3] && Math.abs(d[0] - hr) < 8) { g.fillStyle = dark; g.fillRect(x, y, 1, 1); } } };
-  const bumps = d => d === 'side' ? [5, 6, 8, 9] : [5, 6, 8, 9, 10];
-  for (const d of ['down', 'up', 'side']) o[d] = o[d].map(c => {
-    const n = document.createElement('canvas'); n.width = 16; n.height = 17; const g = n.getContext('2d');
-    g.drawImage(c, 0, 1); g.fillStyle = hair; for (const x of bumps(d)) g.fillRect(x, 0, 1, 1);
-    g.fillStyle = dark; g.fillRect(bumps(d)[1], 0, 1, 1); texture(g, 1, 4); return n;
-  });
-  { const g = o.portrait.getContext('2d'); g.fillStyle = hair; for (const x of bumps('down')) g.fillRect(x, 0, 1, 1); texture(g, 0, 3); }
-  return o;
-}
 for (const id of ['ollie', 'blake', 'ollie_civ', 'blake_civ', 'thommas_civ', 'junior_civ', 'boss', 'gary', 'nan', 'dave', 'kev', 'tina']) SPR[id] = buildCrew(id);
-addPerm(SPR.ollie, CREW_PAL.ollie.h); addPerm(SPR.ollie_civ, CREW_PAL.ollie.h); addPerm(SPR.blake, CREW_PAL.blake.h); addPerm(SPR.blake_civ, CREW_PAL.blake.h);
 { // Nan's bun and Gary's bald patch
   for (const c of [...SPR.nan.down, SPR.nan.portrait]) { const g = c.getContext('2d'); g.fillStyle = '#eeeeee'; g.fillRect(6, 0, 4, 1); g.fillStyle = '#bdbdbd'; g.fillRect(7, 0, 2, 1); }
   for (const c of [...SPR.gary.down, SPR.gary.portrait]) { const g = c.getContext('2d'); g.fillStyle = '#f1c6a0'; g.fillRect(5, 1, 6, 2); }
