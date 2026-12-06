@@ -14,7 +14,7 @@ The crew have their real faces, taken from the original 2017 Saturn Incident vid
 - **Chapter Select** on the title screen jumps straight into any day or any part of the last day. Playing from there doesn't change your saved game.
 - Crewmates walk around the ship and do their own thing while you work.
 
-This edition is just the 2017 story. The classic 2D edition (with the 2019, 2021 and 2023 chapters) is kept at the git tag `classic-edition`, and its apps are the releases up to build 12. The two editions have different app IDs, so both can be installed at the same time.
+This edition is just the 2017 story. The classic 2D edition (with the 2019, 2021 and 2023 chapters) is release build 12, and its code is commit `a3ce1e7` in this repo's history. The two editions have different app IDs, so both can be installed at the same time.
 
 ## Getting the APK and IPA
 
