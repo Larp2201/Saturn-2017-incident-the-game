@@ -53,9 +53,9 @@ void main() {
   if (uFC.a > 0.0) {
     vec3 L = uFP - vW; float dd = length(L); L /= dd;
     float cone = smoothstep(0.78, 0.95, dot(-L, uFD)) * 0.85 + smoothstep(0.6, 0.8, dot(-L, uFD)) * 0.15;
-    float att = clamp(1.0 - dd / uFC.a, 0.0, 1.0); att *= att;
+    float att = clamp(1.0 - dd / uFC.a, 0.0, 1.0); att *= att; att *= smoothstep(0.0, 9.0, dd) * 0.55 + 0.45;
     float nl = max(dot(N, L), 0.0); vec3 H = normalize(L + V); float sp = pow(max(dot(N, H), 0.0), 40.0) * spec * 1.5;
-    col += (base * nl + sp * nl) * uFC.rgb * att * cone;
+    vec3 fl = (base * nl + sp * nl) * uFC.rgb * att * cone; col += fl / (1.0 + fl * 0.5);
   }
   col += texture2D(uE, uv).rgb * vC * uEmitK;
   float dist = length(uEye - vW);

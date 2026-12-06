@@ -11,7 +11,7 @@ function canvasTex(w, h, paint) { const c = document.createElement('canvas'); c.
 
 const View3D = {
   on: false, yaw: 0, pitch: 0, bob: 0, bobT: 0, moving: false, keys: new Set(), look: null, locked: false, flash: false, flashUser: null,
-  muzzle: 0, kick: 0, swing: 0, hurtT: 0, eye: [0, 1.6, 0], VP: null, P: null, V: null, t: 0, res: 1,
+  muzzle: 0, kick: 0, swing: 0, hurtT: 0, fires: [], ghost: null, scare: null, eye: [0, 1.6, 0], VP: null, P: null, V: null, t: 0, res: 1,
   FL: { x: 300, y: 78, r: 11 },
   active() { return Story.ch === 1 && Game.mode === 'play' && (Scene.bg === 'ship' || !!SC3[Scene.bg]) && this.ready(); },
   ready() { if (this.failed) return false; if (!GL3.ok && !GL3.init()) { this.failed = true; return false; } if (!this.sky) this.initRes(); return true; },
@@ -84,6 +84,9 @@ const View3D = {
     this.t += dt; this.muzzle = Math.max(0, this.muzzle - dt); this.kick = Math.max(0, this.kick - dt * 6); this.swing = Math.max(0, this.swing - dt * 4); this.hurtT = Math.max(0, this.hurtT - dt);
     this.bob = this.moving ? Math.sin(this.bobT) * 0.035 : this.bob * 0.85;
     if (this.locked && (Mini.active || Game.paused || UI.board || (UI.dlg && UI.dlg.choices) || Scene.bg !== 'ship') && document.exitPointerLock) document.exitPointerLock();
+    if (this.ghost) { this.ghost.t -= dt; if (this.ghost.t <= 0) this.ghost = null; }
+    if (this.scare) this.scare.t += dt;
+    if (Ship.flicker > 0) Ship.flicker -= dt;
     if (Scene.bg !== 'ship') return;
     LV.build(); LV.updateDoors(dt);
     // during conversations, turn to look at whoever is talking
@@ -105,7 +108,7 @@ const View3D = {
       const s = SPOTS[id]; if (s.f.on === false) continue;
       if ((id === 'pod1' && !Ship.pod1) || (id === 'pod2' && !Ship.pod2)) continue;
       const f = s.f, nx = clamp(px, f.x, f.x + f.w), ny = clamp(py, f.y, f.y + f.h), dRect = f.kind === 'none' ? dist(px, py, s.x, s.y) : Math.hypot(px - nx, py - ny);
-      consider(f.kind === 'none' ? s.x : f.x + f.w / 2, f.kind === 'none' ? s.y - 10 : f.y + f.h / 2, Math.min(dRect, dist(p.x, p.y, s.x, s.y)), 20, { kind: 'spot', id, x: s.x, y: s.y, label: s.label });
+      consider(f.kind === 'none' ? s.x : f.x + f.w / 2, f.kind === 'none' ? s.y - 10 : f.y + f.h / 2, Math.min(dRect, dist(p.x, p.y, s.x, s.y)), f.kind === 'none' ? 28 : 20, { kind: 'spot', id, x: s.x, y: s.y, label: s.label });
     }
     for (const id in World.npcs) { const n = World.npcs[id]; if (!n.vis || n.noTalk) continue; const d = dist(px, py, n.x, n.y - 6); consider(n.x, n.y - 6, d, n.reach || 24, { kind: n.dead ? 'body' : 'npc', id, x: n.x, y: n.y, label: n.dead ? '...' : (n.label || 'Talk') }); }
     return best;
@@ -211,7 +214,7 @@ const View3D = {
     for (const L of LV.lights) {
       const d = Math.hypot(L.x - ex, L.z - ez); if (d > L.r + 14) continue;
       let c = L.c, k = 1;
-      if (L.flicker) k *= 0.6 + 0.4 * (hash(Math.floor(t * 12), L.x) > 0.2 ? 1 : 0.1);
+      if (L.flicker || Ship.flicker > 0) k *= hash(Math.floor(t * 14), L.x + L.z) > 0.45 ? 1 : 0.05;
       if (Ship.dark && !L.keep) { if ((Math.round(L.x + L.z) % 2) !== 0) continue; c = [0.35, 0.04, 0.03]; k = 0.8; }
       else if (Ship.red && !L.keep) { const s = 0.55 + 0.45 * Math.sin(t * 5 + L.x * 0.3); c = [c[0] * 0.3 + 1.1 * s, c[1] * 0.15, c[2] * 0.12]; }
       out.push({ x: L.x, y: L.y, z: L.z, c: [c[0] * k, c[1] * k, c[2] * k], r: L.r, s: (c[0] + c[1] + c[2]) * k / (1 + d * d * 0.05) });
@@ -223,7 +226,7 @@ const View3D = {
 
   render() {
     const gl = GL3.gl; this.setupFrame();
-    if (Scene.bg !== 'ship') { SC3[Scene.bg](Scene.t, Scene.p); return; }
+    if (Scene.bg !== 'ship') { if (SC3[Scene.bg]) SC3[Scene.bg](Scene.t, Scene.p); return; }
     const p = World.player; if (!p) return;
     const hh = LV.tileH(Math.floor(p.x / TS), Math.floor((p.y - 6) / TS)) || 3.2, eyeH = Math.min(1.62, hh - 0.32);
     this.camera([p.x * U3, eyeH + this.bob - (p.dead ? 1.3 : 0), (p.y - 6) * U3], this.yaw, this.pitch);
@@ -232,6 +235,7 @@ const View3D = {
     if (this.muzzle > 0) this.dyn.push({ x: this.eye[0] + Math.cos(this.yaw) * 0.6, y: this.eye[1] - 0.2, z: this.eye[2] + Math.sin(this.yaw) * 0.6, c: [2.2, 1.6, 0.8], r: 7 });
     if (Combat.active && Combat.boss) { const B = Combat.boss; this.dyn.push({ x: B.x * U3, y: 2.2, z: (B.y - 10) * U3, c: [1.6, 1.2, 0.3], r: 7 }); }
     for (const q of Combat.pel || []) if (q.rocket) this.dyn.push({ x: q.x * U3, y: 1.3, z: q.y * U3, c: [1.5, 0.8, 0.2], r: 4 });
+    for (const f of this.fires) this.dyn.push({ x: f.x * U3, y: 0.8, z: (f.y - 6) * U3, c: [2.2 * (0.8 + 0.2 * Math.sin(this.t * 23 + f.x)), 0.9, 0.2], r: 7 });
     if (this.boom > 0) { this.boom -= 1 / 60; this.dyn.push({ x: this.boomP[0], y: 1.5, z: this.boomP[1], c: [3, 1.8, 0.6], r: 9 }); }
     const lights = this.gatherLights();
     const dark = Ship.dark || this.roomDark(), fl = this.flashOn();
@@ -285,6 +289,10 @@ const View3D = {
       for (const q of Combat.ep) this.bb(q.x * U3, 1.3, q.y * U3, 0.22, q.bolt ? [1, 0.3, 0.3, 1] : [1, 0.75, 0.2, 1]);
       for (const r of Combat.rain || []) if (r.t > 0) this.bb(r.x * U3, 0.05, r.y * U3, 0.9, [1, 0.2, 0.1, 0.4 + 0.3 * Math.sin(this.t * 20)]); else this.bb(r.x * U3, 0.6, r.y * U3, 0.8, [1, 0.8, 0.2, 0.8]);
     }
+    if (this.ghost || this.scare) { this.useLit(lights, { flash, amb: dark ? [0.012, 0.012, 0.018] : [0.05, 0.055, 0.07], fog: dark ? [0, 0, 0] : [0.012, 0.014, 0.022], fogD: dark ? 0.09 : 0.04, emit: 1 });
+  if (this.ghost) { const g = this.ghost; this.drawPerson('keyahmed', g.x * U3, (g.y - 6) * U3, Math.atan2(p.y - g.y, p.x - g.x), { tint: [0, 0, 0, 0] }); }
+  if (this.scare) { const k = Math.min(1, this.scare.t / 0.45), fx = Math.cos(this.yaw), fz = Math.sin(this.yaw), d = 3.2 - k * 3; this.drawMesh(Models.key(), M4.chain(M4.T(this.eye[0] + fx * d, this.eye[1] - 0.1, this.eye[2] + fz * d), M4.RY(-this.yaw + Math.PI / 2), M4.RZ(Math.sin(this.t * 30) * 0.3), M4.S(2.5))); } }
+    for (const f of this.fires) for (let i = 0; i < 14; i++) { const k = (this.t * 1.6 + i / 14) % 1, x = f.x * U3 + Math.sin(i * 7.3 + this.t * 3) * 0.3 * (1 - k), z = (f.y - 6) * U3 + Math.cos(i * 3.1) * 0.3 * (1 - k); this.bb(x, 0.1 + k * 1.6, z, 0.35 * (1 - k * 0.6), k < 0.5 ? [1, 0.55 + k * 0.6, 0.15, 0.9] : [0.35, 0.33, 0.32, (1 - k) * 0.6]); }
     for (const q of Parts.list) { const c = hexRGB(q.col && q.col[0] === '#' ? q.col : '#ffffff'), a = clamp(q.life / q.max * 1.5, 0, 1); this.bb(q.x * U3, q.h3 != null ? q.h3 : 1.1, q.y * U3, 0.06 * (q.size || 1) + 0.04, [c[0], c[1], c[2], a]); }
     // the guide: glowing dots on the floor along the route to your next task
     const tp = Story.hud && Story.targetPos ? Story.targetPos() : null;
@@ -332,6 +340,7 @@ const View3D = {
       const n = World.near, label = n.label; setFont(7.5); const w = ctx.measureText(label).width + 26, x = W / 2 - w / 2, y = H / 2 + 18;
       box(x, y, w, 14, 'rgba(8,10,28,0.85)', '#ffd54f'); ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(x + 8, y + 7, 4.5, 0, TAU); ctx.fill(); txt('A', x + 8, y + 4, '#000', 6.5, 'center', null); txt(label, x + 16, y + 3.5, '#fff', 7.5);
     }
+    if (HOLD3.cur) { const h = HOLD3.cur; box(90, 120, 140, 26, 'rgba(8,10,28,0.88)', '#ffd54f'); txt(h.label, 160, 123, '#fff', 7, 'center'); R(ctx, 96, 135, 128, 6, '#333'); R(ctx, 96, 135, 128 * clamp(h.p, 0, 1), 6, '#69f0ae'); }
     if (World.roomT > 0 && World.room && !(Combat.active && Combat.boss)) { const ty = 36 + UI.toasts.length * 16; ctx.globalAlpha = clamp(World.roomT, 0, 1); txt(ROOMS[World.room][4], W / 2, ty, '#ffffff', 9, 'center'); ctx.globalAlpha = 1; }
     if (this.hurtT > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, 200); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,0,0,${this.hurtT})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     if (Input.touch && !Mini.active && !UI.board) { const on = this.flashOn(); ctx.globalAlpha = 0.85; ctx.fillStyle = on ? 'rgba(255,240,180,0.6)' : 'rgba(20,24,40,0.6)'; ctx.beginPath(); ctx.arc(this.FL.x, this.FL.y, this.FL.r, 0, TAU); ctx.fill(); txt('LIGHT', this.FL.x, this.FL.y - 2.5, on ? '#000' : '#fff', 5, 'center', null); ctx.globalAlpha = 1; }
@@ -417,6 +426,8 @@ const SC3 = {
     const ax = Input.axis; Input.axis = () => ({ x: 0, y: 0 }); const mv = p && p.moving;
     try { _upd.call(this, dt, free); } finally { Input.axis = ax; }
     if (p) p.moving = mv;
+    // in a fight, A still uses whatever you are looking at (breakers, valves)
+    if (free && p && !p.hidden && Combat.active && Combat.cfg.armed) { const n = View3D.findNear(); this.near = n && n.kind === 'spot' ? n : null; if (this.near && Input.pressed('a')) { const nn = this.near; this.near = null; Story.interact(nn); } }
   };
   const _near = World.findNear;
   World.findNear = function () { return View3D.on ? View3D.findNear() : _near.call(this); };

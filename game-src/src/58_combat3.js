@@ -36,7 +36,7 @@ SPR.crate = mk(['kkkkkkkk', 'kwwwwwwk', 'kwkwwkwk', 'kwwkkwwk', 'kwwkkwwk', 'kwk
   };
   Combat.drawHUD = function () {
     _hud.call(this); if (!this.active) return;
-    if (this.cfg.melee && !Input.touch) txt('A: SUPER PUNCH', 5, 40, '#c5e1a5', 7);
+    if (this.cfg.melee && !Input.touch) txt(Story.ch === 1 ? (View3D.on ? 'CLICK / A: SWING WRENCH' : 'A: SWING WRENCH') : 'A: SUPER PUNCH', 5, 40, '#c5e1a5', 7);
     const foes = (this.foes || []).filter(f => !f.flee);
     foes.forEach((f, i) => { const x = W - 76, y = 22 + i * 11; txt(NAME2[f.who] || f.who, x - 4, y, f.down ? '#666' : '#fff', 6, 'right'); R(ctx, x, y + 1, 60, 5, '#333'); R(ctx, x, y + 1, 60 * Math.max(0, f.hp) / f.max, 5, f.down ? '#555' : '#ff5252'); });
   };

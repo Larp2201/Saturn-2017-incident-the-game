@@ -5,7 +5,7 @@ const LV = {
   tileH(x, y) { const r = isFloor(x, y) ? GRID[y][x] : null; if (!r) return 0; const d = this.doorAt(x, y); return d ? Math.min(d.h, this.roomH(r)) : this.roomH(r); },
   doorAt(x, y) { return this.doorMap ? this.doorMap.get(x + ',' + y) : null; },
   build() {
-    const sig = [MAP.id, Ship.damaged, Ship.pod1, Ship.pod2, FURN.filter(f => f.on === false).map(f => f.id).join(','), FURN.filter(f => f.dead || f.empty).map(f => f.id).join(',')].join('|');
+    const sig = [MAP.id, Ship.damaged, Ship.pod1, Ship.pod2, FURN.filter(f => f.on === false).map(f => f.id).join(','), FURN.filter(f => f.dead || f.empty || f.turned || f.off).map(f => f.id + (f.off ? 'o' : '')).join(',')].join('|');
     if (sig === this.sig && this.mesh) return;
     this.sig = sig;
     // doors: group door tiles into doorways

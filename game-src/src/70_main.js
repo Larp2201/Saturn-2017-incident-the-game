@@ -151,7 +151,7 @@ const Game = {
     box(c.ry.x, c.ry.y, c.ry.w, c.ry.h, c.sel === 1 ? 'rgba(255,82,82,0.5)' : 'rgba(20,20,40,0.9)', '#ff5252'); txt('Yes', c.ry.x + 35, c.ry.y + 4.5, '#fff', 8, 'center');
   },
   draw() {
-    const v3 = this.mode === 'play' && View3D.on;
+    const v3 = this.mode === 'play' && (View3D.on = View3D.active());
     if (v3) View3D.render(); else if (this.mode === 'play') { if (Scene.bg === 'ship') World.draw(); else { Cut.draw(Scene.bg, Scene.t, Scene.p); Parts.draw(b, 0, 0); } }
     else this.drawTitleBG();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
