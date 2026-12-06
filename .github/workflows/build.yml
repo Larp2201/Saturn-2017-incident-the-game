@@ -25,11 +25,11 @@ jobs:
       - name: Build the APK
         run: gradle -p android assembleRelease --no-daemon
       - name: Name the APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk Saturn-Incident.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk Saturn-Incident-3D.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Saturn-Incident-APK
-          path: Saturn-Incident.apk
+          name: Saturn-Incident-3D-APK
+          path: Saturn-Incident-3D.apk
 
   ios:
     name: iOS IPA (unsigned, for Feather)
@@ -54,11 +54,11 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R ios/build/Build/Products/Release-iphoneos/Saturn2017.app Payload/
-          zip -qry Saturn-Incident.ipa Payload
+          zip -qry Saturn-Incident-3D.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: Saturn-Incident-IPA
-          path: Saturn-Incident.ipa
+          name: Saturn-Incident-3D-IPA
+          path: Saturn-Incident-3D.ipa
 
   release:
     name: Publish download links
@@ -73,10 +73,11 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Saturn Incident (build ${{ github.run_number }})
+          name: Saturn Incident 3D Edition (build ${{ github.run_number }})
           body: |
-            Android: download Saturn-Incident.apk on your phone and install it.
-            iPhone: open Saturn-Incident.ipa in Feather, sign it with your certificate, then install.
+            The 3D Edition: the 2017 story, rebuilt in first-person 3D. It installs next to the classic edition.
+            Android: download Saturn-Incident-3D.apk on your phone and install it.
+            iPhone: open Saturn-Incident-3D.ipa in Feather, sign it with your certificate, then install.
           files: |
-            out/Saturn-Incident-APK/Saturn-Incident.apk
-            out/Saturn-Incident-IPA/Saturn-Incident.ipa
+            out/Saturn-Incident-3D-APK/Saturn-Incident-3D.apk
+            out/Saturn-Incident-3D-IPA/Saturn-Incident-3D.ipa

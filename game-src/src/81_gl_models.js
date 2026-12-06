@@ -2,52 +2,76 @@
 // Models face +X. A person is ~1.75m tall with their feet at y = 0.
 const RGB3 = (h) => hexRGB(h);
 const PEOPLE = {
-  callum: { suit: '#e8ecf2', trim: '#a9b3c4', acc: '#e53935', skin: '#f1c6a0', hair: '#3b2a20', style: 'short', boots: '#4a505c' },
-  boyd: { suit: '#e8ecf2', trim: '#a9b3c4', acc: '#1e88e5', skin: '#f6cfb0', hair: '#c8743a', style: 'messy', boots: '#4a505c' },
-  chris: { suit: '#e8ecf2', trim: '#a9b3c4', acc: '#fdd835', skin: '#f3c9a8', hair: '#8a6a4a', style: 'side', glasses: true, boots: '#4a505c' },
-  anthony: { suit: '#e8ecf2', trim: '#a9b3c4', acc: '#fb8c00', skin: '#f4caa6', hair: '#e6c35c', style: 'slick', boots: '#4a505c' },
-  ahmed: { suit: '#e8ecf2', trim: '#a9b3c4', acc: '#43a047', skin: '#6b4428', hair: '#161112', style: 'short', beard: true, boots: '#4a505c' },
-  keyahmed: { suit: '#4a2a5e', trim: '#2e1a3e', acc: '#ffd54f', skin: '#c9a227', hair: '#161112', style: 'short', beard: true, boots: '#1a1020', eyes: 'glowR' }
+  callum: { cap: [1.66, 1.85, 0.135], boots: '#cfd3d8' },
+  boyd: { cap: [1.64, 1.87, 0.145], boots: '#cfd3d8' },
+  chris: { cap: [1.68, 1.84, 0.13], boots: '#cfd3d8' },
+  anthony: { cap: [1.68, 1.85, 0.135], boots: '#cfd3d8' },
+  ahmed: { cap: [1.64, 1.9, 0.15], boots: '#cfd3d8' },
+  keyahmed: { face: 'ahmed', cap: [1.64, 1.9, 0.15], suit: '#7a4a9a', boots: '#3a2050', glove: '#ffd54f' }
 };
+// low-res textures for the crew, painted from the original video (FACES in 79_faces.js)
+{
+  const px = (t, w, h, get) => { const bw = t.s / w, bh = t.s / h; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = get(x, y); if (c) t.C(Math.floor(x * bw), Math.floor(y * bh), Math.ceil(bw) + 1, Math.ceil(bh) + 1, c); } };
+  const face = (id, fn) => (t) => {
+    const F = FACES[id], b = atob(F.d); t.fill('#000', 0.12, 128);
+    px(t, F.w, F.h, (x, y) => { const i = (y * F.w + x) * 3; let r = b.charCodeAt(i), g = b.charCodeAt(i + 1), bl = b.charCodeAt(i + 2); if (fn) [r, g, bl] = fn(r, g, bl, x, y); return `rgb(${r},${g},${bl})`; });
+  };
+  const side = (id) => (t) => {
+    const F = FACES[id], H = hexRGB(F.hair), S = hexRGB(F.skin), c = (v, k) => `rgb(${Math.round(v[0] * 255 * k)},${Math.round(v[1] * 255 * k)},${Math.round(v[2] * 255 * k)})`;
+    t.fill(c(S, 1), 0.12, 128);
+    px(t, 12, 16, (x, y) => { const hair = y < 6 + (x > 8 ? 2 : 0) || (x > 9 && y < 10); if (hair) return c(H, 0.85 + 0.3 * hash(x, y)); if (x >= 4 && x <= 6 && y >= 7 && y <= 10) return c(S, 0.85); return c(S, 0.95 + 0.08 * hash(x + 3, y)); });
+  };
+  const suit = (fn) => (t) => { t.fill('#e9e9e5', 0.18, 128); px(t, 32, 32, (x, y) => { const f = fn(x, y); if (f) return f; const k = 0.9 + 0.1 * hash(x >> 1, y >> 1) - ((x * 7 + y * 3) % 11 === 0 ? 0.08 : 0); const v = Math.round(233 * k); return `rgb(${v},${v},${Math.round(v * 0.98)})`; }); };
+  const flag = (x, y, x0, y0) => { const fx = x - x0, fy = y - y0; if (fx < 0 || fy < 0 || fx > 8 || fy > 5) return null; if (fx < 4 && fy < 3) return (fx + fy) % 2 ? '#e8ecf5' : '#22336b'; return fy % 2 ? '#f2f2f2' : '#c62828'; };
+  const patch = (x, y, cx, cy) => { const d = Math.hypot(x - cx, y - cy); if (d > 3.6) return null; if (Math.abs((x - cx) - (y - cy) * -0.8) < 0.9 && d > 1) return '#d32f2f'; if (d < 1.4 && (x + y) % 2) return '#ffffff'; return '#1b3f9e'; };
+  const add = [];
+  for (const id of ['callum', 'boyd', 'chris', 'anthony', 'ahmed']) { add.push(['face_' + id, face(id)]); add.push(['side_' + id, side(id)]); }
+  add.push(['face_keyahmed', face('ahmed', (r, g, b, x, y) => { if (y === 21 && (x === 6 || x === 7 || x === 16 || x === 17)) return [255, 40, 40]; const l = (r * 0.3 + g * 0.59 + b * 0.11) / 255 * 1.6 + 0.15; return [Math.min(255, 255 * l), Math.min(255, 196 * l), Math.min(255, 60 * l)]; })]);
+  add.push(['side_keyahmed', (t) => { side('ahmed')(t); t.d.fillStyle = 'rgba(224,176,48,0.55)'; t.d.fillRect(t.x, t.y, t.s, t.s); }]);
+  add.push(['hair', (t) => { t.fill('#ffffff', 0.08, 128); px(t, 16, 16, (x, y) => { const v = Math.round(255 * (0.78 + 0.22 * hash(x, y * 3))); return `rgb(${v},${v},${v})`; }); }]);
+  add.push(['suitF', suit((x, y) => flag(x, y, 20, 5) || patch(x, y, 9, 9) || ((y === 26 || y === 27) && ((x >= 8 && x <= 11) || (x >= 20 && x <= 23)) ? '#1c2f66' : null) || (x === 15 && y > 2 && y < 24 ? '#c9c9c4' : null) || (y >= 30 ? '#b8bcc2' : null))]);
+  add.push(['suitB', suit((x, y) => (y >= 30 ? '#b8bcc2' : null))]);
+  add.push(['suitS', suit((x, y) => (y % 8 === 7 ? '#cfcfca' : null))]);
+  add.push(['suitLeg', suit((x, y) => (y === 13 || y === 15 ? '#c4c4bf' : y >= 29 ? '#d8d8d4' : null))]);
+  add.push(['boot', (t) => { t.fill('#d0d4d8', 0.3, 128); px(t, 16, 16, (x, y) => (y >= 13 ? '#3a3f47' : y === 6 ? '#9aa1aa' : null)); }]);
+  add.push(['glove', (t) => { t.fill('#dfe2e6', 0.2, 128); px(t, 16, 16, (x, y) => (y < 3 ? '#1c2f66' : (x + y) % 5 === 0 ? '#c7cbd0' : null)); }]);
+  Atlas.tiles.push(...add);
+}
+// a box whose every face shows its tile exactly once (faces: px = +X front of a person, nx back, pz/nz sides, py top, ny bottom)
+Mesh.prototype.tbox = function (x0, y0, z0, x1, y1, z1, T, col = [1, 1, 1]) {
+  const q = (a, b, c, d, tile, n) => { const t = TILE[tile] || TILE.plain; const U = 0.999; this.vert(a, n, [0, U], t, col); this.vert(b, n, [U, U], t, col); this.vert(c, n, [U, 0], t, col); this.vert(a, n, [0, U], t, col); this.vert(c, n, [U, 0], t, col); this.vert(d, n, [0, 0], t, col); };
+  q([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], T.px || T.all, [1, 0, 0]);
+  q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], T.nx || T.all, [-1, 0, 0]);
+  q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], T.pz || T.all, [0, 0, 1]);
+  q([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], T.nz || T.all, [0, 0, -1]);
+  q([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], T.py || T.all, [0, 1, 0]);
+  q([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], T.ny || T.all, [0, -1, 0]);
+  return this;
+};
+const SHOULDER3 = 0.3;
 const Models = {
   people: {}, cache: {},
+  // blocky crew: textured boxes with their real faces on the front of the head
   person(id) {
     if (this.people[id]) return this.people[id];
-    const P = PEOPLE[id] || PEOPLE.callum, suit = RGB3(P.suit), trim = RGB3(P.trim), acc = RGB3(P.acc), skin = RGB3(P.skin), hair = RGB3(P.hair), boots = RGB3(P.boots);
-    const part = () => new Mesh();
-    const torso = part(), head = part(), armL = part(), armR = part(), legL = part(), legR = part();
-    // torso: tapered, slightly flattened front-to-back
-    const tor = new Mesh().cyl(0, 0.86, 0, 0.17, 0.21, 0.56, 10, 'plain', suit, true);
-    torso.add(tor, M4.S(0.75, 1, 1));
-    torso.add(new Mesh().cyl(0, 0.86, 0, 0.175, 0.175, 0.07, 10, 'plain', trim, false), M4.S(0.76, 1, 1.01)); // belt
-    torso.box(0.13, 1.18, -0.05, 0.165, 1.34, 0.05, 'plain', acc); // chest stripe
-    torso.box(0.12, 1.30, 0.08, 0.16, 1.36, 0.15, 'plain', acc); // shoulder patch
-    torso.sphere(0, 1.42, 0, 0.14, 0.08, 0.2, 10, 4, 'plain', suit, 0, 0.5); // shoulders
-    torso.cyl(0, 1.42, 0, 0.055, 0.05, 0.1, 8, 'plain', skin, false); // neck
-    // head
-    head.sphere(0, 1.62, 0, 0.115, 0.135, 0.11, 12, 8, 'plain', skin);
-    head.sphere(0.105, 1.58, 0, 0.02, 0.025, 0.02, 6, 4, 'plain', skin); // nose
-    head.sphere(0, 1.61, 0.112, 0.02, 0.035, 0.02, 6, 4, 'plain', skin); head.sphere(0, 1.61, -0.112, 0.02, 0.035, 0.02, 6, 4, 'plain', skin); // ears
-    const eyeT = P.eyes || 'plain', eyeC = P.eyes ? [1, 1, 1] : [0.08, 0.08, 0.1];
-    head.sphere(0.1, 1.64, 0.04, 0.016, 0.018, 0.016, 6, 4, eyeT, eyeC); head.sphere(0.1, 1.64, -0.04, 0.016, 0.018, 0.016, 6, 4, eyeT, eyeC);
-    head.box(0.098, 1.535, -0.03, 0.112, 1.545, 0.03, 'plain', [0.45, 0.2, 0.18]); // mouth
-    const capTo = { short: 0.42, messy: 0.48, side: 0.45, slick: 0.4 }[P.style] || 0.42;
-    head.sphere(-0.008, 1.625, 0, 0.125, 0.145, 0.12, 12, 6, 'plain', hair, 0, capTo);
-    if (P.style === 'messy') for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; head.sphere(Math.cos(a) * 0.08 - 0.01, 1.74 + hash(i, 3) * 0.03, Math.sin(a) * 0.08, 0.04, 0.04, 0.04, 6, 4, 'plain', hair); }
-    if (P.style === 'side') head.box(0.04, 1.69, -0.11, 0.11, 1.73, 0.06, 'plain', hair);
-    if (P.style === 'slick') head.box(-0.12, 1.6, -0.11, -0.05, 1.7, 0.11, 'plain', hair);
-    if (P.beard) head.sphere(0.05, 1.53, 0, 0.07, 0.06, 0.1, 8, 4, 'plain', hair, 0.3, 1);
-    if (P.glasses) { const gC = [0.12, 0.12, 0.14]; head.box(0.115, 1.63, 0.015, 0.125, 1.66, 0.075, 'plain', gC); head.box(0.115, 1.63, -0.075, 0.125, 1.66, -0.015, 'plain', gC); head.box(0.115, 1.645, -0.015, 0.125, 1.652, 0.015, 'plain', gC); }
-    // arms hang from the shoulder pivot at (0, 1.4, ±0.2)
+    const P = PEOPLE[id] || PEOPLE.callum, fid = P.face || id, F = FACES[fid] || FACES.callum, hair = hexRGB(F.hair), suitC = P.suit ? hexRGB(P.suit) : [1, 1, 1];
+    const boots = hexRGB(P.boots || '#cfd3d8'), glove = P.glove ? hexRGB(P.glove) : [1, 1, 1], key = id === 'keyahmed';
+    const torso = new Mesh(), head = new Mesh(), armL = new Mesh(), armR = new Mesh(), legL = new Mesh(), legR = new Mesh();
+    torso.tbox(-0.13, 0.84, -0.23, 0.13, 1.44, 0.23, { px: 'suitF', nx: 'suitB', pz: 'suitS', nz: 'suitS', py: 'suitS', ny: 'suitS' }, suitC);
+    torso.tbox(-0.25, 0.96, -0.17, -0.13, 1.38, 0.17, { all: 'metal' }, key ? [0.5, 0.35, 0.2] : [0.85, 0.86, 0.9]); // life-support pack
+    torso.tbox(-0.12, 1.43, -0.135, 0.12, 1.5, 0.135, { all: 'plain' }, key ? [0.6, 0.45, 0.1] : [0.11, 0.17, 0.36]); // neck ring
+    const fT = 'face_' + (key ? 'keyahmed' : fid), sT = 'side_' + (key ? 'keyahmed' : fid);
+    head.tbox(-0.12, 1.49, -0.12, 0.13, 1.81, 0.12, { px: fT, nx: 'hair', pz: sT, nz: sT, py: 'hair', ny: 'plain' }, [1, 1, 1]);
+    const cap = P.cap || [1.66, 1.85, 0.135];
+    head.tbox(-0.145, cap[0], -cap[2], 0.1, cap[1], cap[2], { all: 'hair' }, hair);
+    head.tbox(-0.14, 1.52, -0.115, -0.125, cap[0], 0.115, { all: 'hair' }, hair); // back of the head
     for (const [m, s] of [[armL, -1], [armR, 1]]) {
-      m.cyl(0, 0.92, s * 0.215, 0.05, 0.065, 0.5, 8, 'plain', suit, true);
-      m.cyl(0, 0.9, s * 0.215, 0.052, 0.052, 0.06, 8, 'plain', acc, false);
-      m.sphere(0, 0.86, s * 0.215, 0.045, 0.055, 0.04, 8, 5, 'plain', skin);
+      m.tbox(-0.07, 0.92, s * SHOULDER3 - 0.07, 0.07, 1.44, s * SHOULDER3 + 0.07, { all: 'suitS' }, suitC);
+      m.tbox(-0.06, 0.8, s * SHOULDER3 - 0.06, 0.07, 0.93, s * SHOULDER3 + 0.06, { all: 'glove' }, glove);
     }
-    // legs from the hip pivot at (0, 0.88, ±0.09)
     for (const [m, s] of [[legL, -1], [legR, 1]]) {
-      m.cyl(0, 0.1, s * 0.09, 0.07, 0.09, 0.8, 8, 'plain', suit, true);
-      m.box(-0.08, 0, s * 0.09 - 0.065, 0.13, 0.12, s * 0.09 + 0.065, 'plain', boots);
+      m.tbox(-0.09, 0.12, s * 0.1 - 0.085, 0.09, 0.86, s * 0.1 + 0.085, { all: 'suitLeg' }, suitC);
+      m.tbox(-0.1, 0, s * 0.1 - 0.09, 0.15, 0.14, s * 0.1 + 0.09, { all: 'boot' }, boots);
     }
     const o = { torso: torso.upload(), head: head.upload(), armL: armL.upload(), armR: armR.upload(), legL: legL.upload(), legR: legR.upload() };
     return this.people[id] = o;
@@ -70,10 +94,9 @@ const Models = {
     else if (name === 'freeze') { m.box(-0.04, -0.04, -0.4, 0.04, 0.04, 0.05, 'metal', [0.4, 0.5, 0.6]); for (let i = 0; i < 3; i++) m.add(new Mesh().torus(0.05, 0.012, 10, 4, 'glowB', [1, 1, 1]), M4.T(0, 0, -0.15 - i * 0.08)); m.box(-0.03, -0.14, -0.02, 0.03, -0.04, 0.05, 'rubber', [0.3, 0.3, 0.3]); }
     else if (name === 'rocket') { m.add(new Mesh().cyl(0, -0.4, 0, 0.07, 0.07, 0.75, 10, 'metal', [0.35, 0.4, 0.3]), M4.chain(M4.T(0, 0, 0), M4.RX(-Math.PI / 2))); m.add(new Mesh().cyl(0, 0, 0, 0.06, 0.03, 0.08, 10, 'red', [1, 1, 1]), M4.chain(M4.T(0, 0, -0.45), M4.RX(-Math.PI / 2))); m.box(-0.025, -0.15, -0.05, 0.025, -0.05, 0.02, 'rubber', [0.3, 0.3, 0.3]); }
     else if (name === 'wrench') { m.box(-0.02, -0.02, -0.4, 0.02, 0.02, 0.05, 'metal', steel); m.box(-0.05, -0.02, -0.48, 0.05, 0.02, -0.4, 'metal', steel); m.box(-0.012, -0.03, -0.5, 0.012, 0.03, -0.44, 'metal', dark); m.box(-0.025, -0.025, -0.02, 0.025, 0.025, 0.08, 'rubber', [0.7, 0.15, 0.15]); }
-    else if (name === 'flashlight') { m.add(new Mesh().cyl(0, -0.2, 0, 0.025, 0.035, 0.24, 8, 'metal', dark), M4.RX(-Math.PI / 2)); m.add(new Mesh().cyl(0, 0, 0, 0.026, 0.026, 0.005, 8, 'glowW', [1, 1, 1]), M4.chain(M4.T(0, 0, -0.205), M4.RX(-Math.PI / 2))); }
-    const hand = RGB3('#f1c6a0'), sleeve = RGB3('#e8ecf2');
-    m.sphere(0.0, -0.06, 0.02, 0.05, 0.045, 0.06, 8, 5, 'plain', hand);
-    m.add(new Mesh().cyl(0, 0, 0, 0.06, 0.07, 0.35, 8, 'plain', sleeve), M4.chain(M4.T(0.0, -0.08, 0.05), M4.RX(Math.PI / 2 - 0.1)));
+    else if (name === 'flashlight') { m.tbox(-0.026, -0.026, -0.2, 0.026, 0.026, 0.03, { all: 'metal' }, dark); m.tbox(-0.038, -0.038, -0.26, 0.038, 0.038, -0.195, { all: 'metal' }, [0.4, 0.42, 0.46]); m.tbox(-0.03, -0.03, -0.264, 0.03, 0.03, -0.258, { all: 'glowW' }, [1, 1, 1]); m.tbox(-0.008, 0.026, -0.12, 0.008, 0.036, -0.06, { all: 'red' }, [1, 1, 1]); }
+    m.tbox(-0.045, -0.1, -0.03, 0.045, -0.01, 0.06, { all: 'glove' }, [1, 1, 1]);
+    m.add(new Mesh().tbox(-0.06, 0, -0.06, 0.06, 0.36, 0.06, { all: 'suitS' }, [1, 1, 1]), M4.chain(M4.T(0.0, -0.08, 0.05), M4.RX(Math.PI / 2 - 0.1)));
     return this.cache['gun_' + name] = m.upload();
   },
   // the MASA-1 seen from outside (nose towards +X), ~12m long

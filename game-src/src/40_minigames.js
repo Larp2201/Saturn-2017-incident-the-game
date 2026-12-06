@@ -285,7 +285,7 @@ MG.chess = {
     }
     if (!Input.touch && o.turn === 'you' && !o.over) { ctx.strokeStyle = '#2196f3'; ctx.lineWidth = 1.5; ctx.strokeRect(BX + (o.cur & 7) * SQ + 0.75, BY + (o.cur >> 3) * SQ + 0.75, SQ - 1.5, SQ - 1.5); }
     const px = 172;
-    R(ctx, px, 22, 36, 30, '#1a2050'); ctx.drawImage(SPR.boyd.portrait, px + 2, 25, 32, 24);
+    R(ctx, px, 22, 36, 30, '#1a2050'); drawPhoto('boyd', px + 1, 23, 34, 28);
     txt('Boyd O. Algo', px + 42, 24, NAME_COL.boyd, 8); txt('Chess champion', px + 42, 35, '#9fa8da', 6.5); txt('(black)', px + 42, 44, '#9fa8da', 6.5);
     box(px, 58, 138, 64, 'rgba(20,24,50,0.95)', '#4a5aa8');
     wrapText(o.msg, 128, 7.5).slice(0, 6).forEach((l, i) => txt(l, px + 5, 62 + i * 10, o.over === 'win' ? '#69f0ae' : '#fff', 7.5));

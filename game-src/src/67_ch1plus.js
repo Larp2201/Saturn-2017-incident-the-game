@@ -96,15 +96,15 @@ MG.weld = {
     if (o.prog >= 1) done(o);
   },
   draw(o) {
-    panel(o.title || 'Weld the crack', null); box(40, 26, 240, 128, '#37474f', '#90a4ae');
-    for (let i = 0; i < 6; i++) { R(ctx, 50 + i * 38, 34, 2, 2, '#78909c'); R(ctx, 50 + i * 38, 144, 2, 2, '#78909c'); }
+    panel(o.title || 'Weld the crack', null); box(40, 26, 224, 128, '#37474f', '#90a4ae');
+    for (let i = 0; i < 6; i++) { R(ctx, 50 + i * 40, 34, 2, 2, '#78909c'); R(ctx, 50 + i * 40, 144, 2, 2, '#78909c'); }
     ctx.lineWidth = 3; ctx.strokeStyle = '#111'; ctx.beginPath(); o.pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.stroke();
     const n = 40; ctx.strokeStyle = '#ff9800'; ctx.lineWidth = 3; ctx.beginPath();
     for (let i = 0; i <= n * o.prog; i++) { const q = this.at(o, i / n); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke();
     const q = this.at(o, o.prog); R(ctx, q.x - 2, q.y - 14, 4, 10, '#b0bec5'); R(ctx, q.x - 3, q.y - 18, 6, 5, '#455a64');
     if ((Input.held('a') || Input.ptr.down) && o.over <= 0) { ctx.fillStyle = 'rgba(255,240,180,0.8)'; ctx.beginPath(); ctx.arc(q.x, q.y, 4 + Math.random() * 2, 0, TAU); ctx.fill(); }
-    R(ctx, 290, 40, 10, 100, '#222'); const hc = o.heat > 0.8 ? '#ff5252' : o.heat > 0.5 ? '#ffa726' : '#4fc3f7'; R(ctx, 291, 40 + 100 * (1 - Math.min(1, o.heat)), 8, 100 * Math.min(1, o.heat), hc);
-    txt('HEAT', 295, 30, '#fff', 6, 'center');
+    R(ctx, 272, 40, 10, 100, '#222'); const hc = o.heat > 0.8 ? '#ff5252' : o.heat > 0.5 ? '#ffa726' : '#4fc3f7'; R(ctx, 273, 40 + 100 * (1 - Math.min(1, o.heat)), 8, 100 * Math.min(1, o.heat), hc);
+    txt('HEAT', 277, 30, '#fff', 6, 'center');
     txt(o.over > 0 ? 'TOO HOT! Wait for the torch to cool...' : 'HOLD to weld. Let go before the torch overheats!', 160, 158, o.over > 0 ? '#ff5252' : '#fff', 7, 'center');
     txt(`${Math.floor(o.prog * 100)}%`, 50, 40, '#ffd54f', 8);
   }

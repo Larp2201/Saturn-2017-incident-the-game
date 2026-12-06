@@ -111,10 +111,11 @@ addEventListener('blur', () => { Input.kb = {}; Input.vt = {}; Input.joy = null;
 
 // ---------- save ----------
 const Save = {
-  key: 'saturn2017_save_v1', d: null,
-  def() { return { settings: { music: 6, sfx: 8, text: 1, voices: true, shake: true, dayLen: 5 }, cp: null, endings: {}, chessWins: 0, cp2: null, endings2: {}, drift: [], lastCh: 1 }; },
+  key: 'saturn2017_3d_save_v1', d: null,
+  def() { return { settings: { music: 6, sfx: 8, text: 1, voices: true, shake: true, dayLen: 10, q3d: 1, look3d: 5, fov: 0, invY: false }, cp: null, endings: {}, chessWins: 0, lastCh: 1 }; },
   load() {
     let s = null; try { s = JSON.parse(localStorage.getItem(this.key) || 'null'); } catch (e) {}
+    if (!s) try { const old = JSON.parse(localStorage.getItem('saturn2017_save_v1') || 'null'); if (old && old.settings) { const k = {}; for (const n of ['music', 'sfx', 'text', 'voices', 'shake', 'q3d', 'look3d']) if (n in old.settings) k[n] = old.settings[n]; s = { settings: k }; } } catch (e) {}
     this.d = Object.assign(this.def(), s || {});
     this.d.settings = Object.assign(this.def().settings, (s && s.settings) || {});
   },

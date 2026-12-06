@@ -16,9 +16,10 @@ const Story = {
   current() { return this.tasks.find(t => !t.done && this.avail(t)); },
   objective() {
     if (this.obj) return this.obj;
-    if (this.mode !== 'day') return null;
-    const t = this.current(), done = this.tasks.filter(q => q.done).length;
-    return t ? `${t.text}  (${done}/${this.tasks.length})` : 'All done! Go to your bunk and sleep';
+    if (this.mode !== 'day' && this.mode !== 'tasks') return null;
+    const shown = this.tasks.filter(q => q.done || this.avail(q)), t = this.current(), done = this.tasks.filter(q => q.done).length;
+    if (this.mode === 'tasks') return t ? `${t.text}  (${done}/${this.tasks.length})` : null;
+    return t ? `${t.text}  (${done}/${Math.max(shown.length, done + 1)})` : 'All done! Go to your bunk and sleep';
   },
   posOf(ref) {
     if (!ref) return null;
@@ -28,11 +29,11 @@ const Story = {
   },
   targetPos() {
     if (this.target) return this.posOf(this.target);
-    if (this.mode !== 'day') return null;
-    const t = this.current(); return t ? this.posOf(t.spot) : this.posOf('bunk');
+    if (this.mode !== 'day' && this.mode !== 'tasks') return null;
+    const t = this.current(); return t ? this.posOf(t.spot) : this.mode === 'day' ? this.posOf('bunk') : null;
   },
   clockText() {
-    const hullTxt = this.ch === 2 && !Stealth.active ? `   HULL ${C2.hull}%` + (C2.hasBlaster ? `   AMMO ${Math.floor(C2.ammo)}` : '') : this.ch === 4 ? C3.hudText() : this.ch === 5 ? C4.hudText() : this.ch === 1 && typeof C1 !== 'undefined' ? C1.hudText() : '';
+    const hullTxt = typeof C1 !== 'undefined' ? C1.hudText() : '';
     if (this.clockLabel) return this.clockLabel + hullTxt;
     const m = Math.floor(this.clock), hh = Math.floor(m / 60), mm = m % 60;
     return `DAY ${this.day}  ${String(hh).padStart(2, '0')}:${String(Math.floor(mm / 10) * 10).padStart(2, '0')}` + hullTxt;
@@ -47,12 +48,12 @@ const Story = {
     if (this.clock >= 1320 && !this.dayDone) { this.clock = 1320; this.clockOn = false; Script.run(gPassOut); }
   },
   enterRoom(r) { const f = this.roomTrig[r]; if (f) { delete this.roomTrig[r]; Script.run(f); } },
-  interact(n) { if (this.ch === 2) { Script.run(gC2Interact, n); return; } if (this.ch === 4) { Script.run(gC3Interact, n); return; } if (this.ch === 5) { Script.run(gC4Interact, n); return; } if (n.kind === 'npc' || n.kind === 'body') Script.run(this.ch === 1 ? gC1Talk : gTalk, n.id); else Script.run(gSpot, n.id); },
+  interact(n) { if (n.kind === 'npc' || n.kind === 'body') Script.run(gC1Talk, n.id); else Script.run(gSpot, n.id); },
   taskDone(t) {
     t.done = true; UI.toast('Task complete: ' + t.text);
     if (this.mode === 'day' && this.tasks.every(q => q.done)) setTimeout(() => UI.toast('All tasks done! Head to your bunk.', '#ffd54f'), 900);
   },
-  checkpoint(stage, extra = {}) { if (this.ch === 5) { Save.d.cp4 = Object.assign({ stage, state: C4.snapshot() }, extra); Save.d.lastCh = 5; Save.write(); return; } if (this.ch === 4) { Save.d.cp3 = Object.assign({ stage, state: C3.snapshot() }, extra); Save.d.lastCh = 4; Save.write(); return; } if (this.ch === 2) { Save.d.cp2 = Object.assign({ stage, state: C2.snapshot() }, extra); Save.d.lastCh = 2; } else { Save.d.cp = Object.assign({ stage, state: C1.snapshot() }, extra); Save.d.lastCh = 1; } Save.write(); }
+  checkpoint(stage, extra = {}) { Save.d.cp = Object.assign({ stage, state: C1.snapshot() }, extra); Save.d.lastCh = 1; Save.write(); }
 };
 
 // ---------------- crew dialogue (per day) ----------------

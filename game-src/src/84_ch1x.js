@@ -76,7 +76,7 @@ defMap('masa1x', {
     F('fuel_pump', 'console', 24, 19, 2, 1, { label: 'Fuel pump' }); F('fuel_gauge', 'console', 30, 19, 2, 1, { label: 'Fuel gauge' });
     F('tank1', 'tank', 24, 24, 2, 3); F('tank2', 'tank', 27, 24, 2, 3); F('tank3', 'tank', 30, 24, 2, 3);
     // cargo hold
-    F('cont1', 'container', 33, 20, 3, 2, { color: '#b23a2a' }); F('cont2', 'container', 37, 20, 3, 2, { color: '#2a6ab2' }); F('cont3', 'container', 33, 27, 3, 2, { color: '#3a8a3a' });
+    F('cont1', 'container', 33, 20, 3, 2, { color: '#b23a2a' }); F('cont2', 'container', 40, 27, 3, 2, { color: '#2a6ab2' }); F('cont3', 'container', 33, 27, 3, 2, { color: '#3a8a3a' });
     F('cont4', 'container', 37, 27, 2, 2, { color: '#b28a2a' }); F('cargo_crates', 'crate', 41, 23, 2, 2, { label: 'Cargo crates' }); F('cargopc', 'console', 40, 19, 2, 1, { label: 'Cargo manifest' });
     // hangar
     F('shuttle', 'shuttle', 46, 24, 5, 6, { label: 'Shuttle' }); F('hangarpc', 'console', 52, 19, 2, 1, { label: 'Hangar controls' }); F('hcrate', 'crate', 44, 31, 2, 2); F('htools', 'toolbox', 52, 32, 1, 1);

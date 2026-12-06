@@ -12,7 +12,8 @@ function canvasTex(w, h, paint) { const c = document.createElement('canvas'); c.
 const View3D = {
   on: false, yaw: 0, pitch: 0, bob: 0, bobT: 0, moving: false, keys: new Set(), look: null, locked: false, flash: false, flashUser: null,
   muzzle: 0, kick: 0, swing: 0, hurtT: 0, fires: [], ghost: null, scare: null, eye: [0, 1.6, 0], VP: null, P: null, V: null, t: 0, res: 1,
-  FL: { x: 300, y: 78, r: 11 },
+  FL: { x: 300, y: 78, r: 11 }, RUN: { x: 256, y: 122, r: 11 },
+  stam: 1, restT: 0, exhausted: false, sprinting: false, runLock: false, ranThisFrame: false, fovK: 0, gapS: 2, hitT: 0, killT: 0, prevHits: 0, prevKills: 0, lock: null,
   active() { return Story.ch === 1 && Game.mode === 'play' && (Scene.bg === 'ship' || !!SC3[Scene.bg]) && this.ready(); },
   ready() { if (this.failed) return false; if (!GL3.ok && !GL3.init()) { this.failed = true; return false; } if (!this.sky) this.initRes(); return true; },
   initRes() {
@@ -39,20 +40,29 @@ const View3D = {
     cv.addEventListener('pointerdown', e => {
       if (!this.on || !this.canLook()) return;
       const p = toLogical(e.clientX, e.clientY);
-      if (e.pointerType === 'mouse') { if (!this.locked && cv.requestPointerLock && !Mini.active && !UI.dlg) { try { cv.requestPointerLock(); } catch (_) {} } return; }
+      if (e.pointerType === 'mouse') {
+        if (!this.locked && !this.noLock && cv.requestPointerLock && !Mini.active && !UI.dlg) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => { this.lockFailed(); }); } catch (_) { this.lockFailed(); } }
+        if (!this.locked) this.mdrag = { x: e.clientX, y: e.clientY, moved: 0, t: performance.now() };
+        return;
+      }
       if (inCirc(p, this.FL)) { this.toggleFlash(); return; }
-      if (p.x > W * 0.45 && !inCirc(p, Input.A) && !inCirc(p, Input.B) && !(Input.gunOn && inCirc(p, Input.G)) && !inRect(p, Input.P) && !this.look) this.look = { id: e.pointerId, x: p.x, y: p.y };
+      if (Scene.bg === 'ship' && inCirc(p, this.RUN)) { this.runLock = !this.runLock; sfx('select'); return; }
+      if (p.x > W * 0.45 && !inCirc(p, this.RUN) && !inCirc(p, Input.A) && !inCirc(p, Input.B) && !(Input.gunOn && inCirc(p, Input.G)) && !inRect(p, Input.P) && !this.look) this.look = { id: e.pointerId, x: p.x, y: p.y };
     });
     cv.addEventListener('pointermove', e => {
-      if (this.look && this.look.id === e.pointerId) { const p = toLogical(e.clientX, e.clientY); const k = (Save.d.settings.look3d || 5) / 5; this.yaw += (p.x - this.look.x) * 0.018 * k; this.pitch = clamp(this.pitch - (p.y - this.look.y) * 0.014 * k, -1.1, 1.1); this.look.x = p.x; this.look.y = p.y; }
+      // no mouse lock (some browsers and embedded pages): hold the button and drag to look
+      if (this.mdrag && e.pointerType === 'mouse' && !this.locked && (e.buttons & 1) && this.on && this.canLook()) { const dx = e.clientX - this.mdrag.x, dy = e.clientY - this.mdrag.y, s = 0.0045 * (Save.d.settings.look3d || 5) / 5; this.yaw += dx * s; this.pitch = clamp(this.pitch - dy * s * (Save.d.settings.invY ? -1 : 1), -1.1, 1.1); this.mdrag.x = e.clientX; this.mdrag.y = e.clientY; this.mdrag.moved += Math.abs(dx) + Math.abs(dy); }
+      if (this.look && this.look.id === e.pointerId) { const p = toLogical(e.clientX, e.clientY); const k = (Save.d.settings.look3d || 5) / 5; this.yaw += (p.x - this.look.x) * 0.018 * k; this.pitch = clamp(this.pitch - (p.y - this.look.y) * 0.014 * k * (Save.d.settings.invY ? -1 : 1), -1.1, 1.1); this.look.x = p.x; this.look.y = p.y; }
     });
-    const end = e => { if (this.look && this.look.id === e.pointerId) this.look = null; };
+    const end = e => { if (this.look && this.look.id === e.pointerId) this.look = null; if (e.pointerType === 'mouse' && this.mdrag) { if (this.noLock && this.on && this.mdrag.moved < 6 && performance.now() - this.mdrag.t < 450 && this.canLook()) Input.hit.a = true; this.mdrag = null; } };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    document.addEventListener('pointerlockerror', () => this.lockFailed());
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === cv; if (!this.locked) Input.kb.a = false; });
-    document.addEventListener('mousemove', e => { if (this.locked && this.on && this.canLook()) { const s = 0.0024 * (Save.d.settings.look3d || 5) / 5; this.yaw += (ROT ? -e.movementY : e.movementX) * s; this.pitch = clamp(this.pitch - (ROT ? -e.movementX : e.movementY) * s, -1.1, 1.1); } });
+    document.addEventListener('mousemove', e => { if (this.locked && this.on && this.canLook()) { const s = 0.0024 * (Save.d.settings.look3d || 5) / 5; this.yaw += (ROT ? -e.movementY : e.movementX) * s; this.pitch = clamp(this.pitch - (ROT ? -e.movementX : e.movementY) * s * (Save.d.settings.invY ? -1 : 1), -1.1, 1.1); } });
     document.addEventListener('mousedown', e => { if (this.locked && e.button === 0) Input.kb.a = Input.hit.a = true; });
     document.addEventListener('mouseup', e => { if (this.locked && e.button === 0) Input.kb.a = false; });
   },
+  lockFailed() { if (this.noLock) return; this.noLock = true; if (this.on) UI.toast('Hold the mouse button and drag to look. Click = use', '#ffd54f'); },
   canLook() { return Scene.bg === 'ship' && !Mini.active && !UI.board && !Game.paused; },
   toggleFlash() { this.flashUser = !this.flashOn(); sfx('select'); },
   flashOn() { if (this.flashUser != null) return this.flashUser; return Ship.dark || this.roomDark(); },
@@ -64,25 +74,63 @@ const View3D = {
     if (K.has('KeyW') || K.has('ArrowUp')) f += 1; if (K.has('KeyS') || K.has('ArrowDown')) f -= 1;
     if (K.has('KeyA')) s -= 1; if (K.has('KeyD')) s += 1;
     if (K.has('ArrowLeft')) turn -= 1; if (K.has('ArrowRight')) turn += 1;
+    const run = K.has('ShiftLeft') || K.has('ShiftRight') || this.runLock;
     if (Input.joy) { const dx = Input.joy.x - Input.joy.ox, dy = Input.joy.y - Input.joy.oy, m = Math.hypot(dx, dy); if (m > 3) { const k = Math.min(1, m / 20); s += dx / m * k; f -= dy / m * k; } }
-    return { f, s, turn };
+    return { f, s, turn, run };
+  },
+  // move with wall sliding: brushing a wall or a door frame keeps your speed along it instead of sticking
+  slide(p, dx, dy, sp) {
+    const okX = boxFree(p.x + dx, p.y, 4, 10); if (okX) p.x += dx;
+    const okY = boxFree(p.x, p.y + dy, 4, 10); if (okY) p.y += dy;
+    if (!okX && okY && Math.abs(dy) > sp * 0.15) { const e = Math.sign(dy) * Math.max(0, sp * 0.9 - Math.abs(dy)); if (e && boxFree(p.x, p.y + e, 4, 10)) p.y += e; }
+    else if (!okY && okX && Math.abs(dx) > sp * 0.15) { const e = Math.sign(dx) * Math.max(0, sp * 0.9 - Math.abs(dx)); if (e && boxFree(p.x + e, p.y, 4, 10)) p.x += e; }
+    else if (!okX && !okY) {
+      // walking into the edge of a doorway: nudge sideways into the gap
+      for (const k of [1, 2, 3, 4, 5, 6]) {
+        if (Math.abs(dy) >= Math.abs(dx)) { for (const sx of [k, -k]) if (boxFree(p.x + sx, p.y + dy, 4, 10)) { p.x += Math.sign(sx) * Math.min(Math.abs(sx), sp * 0.8); return; } }
+        else { for (const sy of [k, -k]) if (boxFree(p.x + dx, p.y + sy, 4, 10)) { p.y += Math.sign(sy) * Math.min(Math.abs(sy), sp * 0.8); return; } }
+      }
+    }
+    else if (!okX && Math.abs(dx) > Math.abs(dy)) { for (const sy of [1, 2, 3, 4, 5, 6]) for (const d of [sy, -sy]) if (boxFree(p.x + dx, p.y + d, 4, 10)) { p.y += Math.sign(d) * Math.min(Math.abs(d), sp * 0.8); return; } }
+    else if (!okY && Math.abs(dy) > Math.abs(dx)) { for (const sx of [1, 2, 3, 4, 5, 6]) for (const d of [sx, -sx]) if (boxFree(p.x + d, p.y + dy, 4, 10)) { p.x += Math.sign(d) * Math.min(Math.abs(d), sp * 0.8); return; } }
+  },
+  // if a cutscene or a spawn ever leaves you inside furniture, step out to the nearest clear spot
+  unstick(p) {
+    if (!p || boxFree(p.x, p.y, 4, 10)) return;
+    for (let r = 2; r <= 48; r += 2) for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; if (boxFree(x, y, 4, 10)) { p.x = x; p.y = y; return; } }
   },
   move(dt) {
-    const p = World.player, A = this.axes();
+    const p = World.player, A = this.axes(); this.unstick(p);
     this.yaw += A.turn * 2.4 * dt;
     let dx = Math.cos(this.yaw) * A.f - Math.sin(this.yaw) * A.s, dy = Math.sin(this.yaw) * A.f + Math.cos(this.yaw) * A.s;
     const m = Math.hypot(dx, dy); this.moving = m > 0.05;
     if (this.moving) {
-      const sp = (Combat.active ? 34 : 30) * Math.min(1, m) * dt; dx = dx / m * sp; dy = dy / m * sp;
-      if (boxFree(p.x + dx, p.y, 4, 10)) p.x += dx; if (boxFree(p.x, p.y + dy, 4, 10)) p.y += dy;
-      this.bobT += dt * 9; p.anim += dt;
+      // sprint: hold Shift (or tap RUN on a phone); it runs on stamina
+      this.sprinting = A.run && !this.exhausted && this.stam > 0 && A.f > -0.2;
+      if (this.sprinting) { this.ranThisFrame = true; this.stam = Math.max(0, this.stam - dt * 0.2); this.restT = 0.9; if (this.stam <= 0) { this.exhausted = true; this.sprinting = false; sfx('back'); } }
+      const sp = (Combat.active ? 34 : 30) * (this.sprinting ? 1.8 : 1) * Math.min(1, m) * dt; dx = dx / m * sp; dy = dy / m * sp;
+      this.slide(p, dx, dy, sp);
+      this.bobT += dt * (this.sprinting ? 13 : 9); p.anim += dt;
     }
     p.moving = this.moving;
     const a = ((this.yaw % TAU) + TAU) % TAU; p.dir = a < Math.PI / 4 || a > 7 * Math.PI / 4 ? 'right' : a < 3 * Math.PI / 4 ? 'down' : a < 5 * Math.PI / 4 ? 'left' : 'up';
   },
   update(dt) {
     this.t += dt; this.muzzle = Math.max(0, this.muzzle - dt); this.kick = Math.max(0, this.kick - dt * 6); this.swing = Math.max(0, this.swing - dt * 4); this.hurtT = Math.max(0, this.hurtT - dt);
-    this.bob = this.moving ? Math.sin(this.bobT) * 0.035 : this.bob * 0.85;
+    this.bob = this.moving ? Math.sin(this.bobT) * (this.sprinting ? 0.055 : 0.035) : this.bob * 0.85;
+    if (!this.ranThisFrame) { this.sprinting = false; this.restT -= dt; if (this.restT <= 0) this.stam = Math.min(1, this.stam + dt * 0.3); if (this.exhausted && this.stam > 0.35) this.exhausted = false; }
+    this.ranThisFrame = false;
+    this.fovK += ((this.sprinting && this.moving ? 1 : 0) - this.fovK) * Math.min(1, dt * 6);
+    // reticle: spreads while you move, run or shoot; flashes when you land a hit
+    const gap = 1.8 + (this.moving ? 0.9 : 0) + (this.sprinting ? 1.6 : 0) + this.kick * 2.4 + this.swing * 1.4;
+    this.gapS += (gap - this.gapS) * Math.min(1, dt * 14);
+    this.hitT = Math.max(0, this.hitT - dt); this.killT = Math.max(0, this.killT - dt);
+    if (Combat.active) {
+      const hits = Combat.en.reduce((n, e) => n + (e.flash > 0.07 ? 1 : 0), 0) + (Combat.boss && Combat.boss.flash > 0.05 ? 1 : 0);
+      if (hits > this.prevHits) this.hitT = 0.2; this.prevHits = hits;
+      if (Combat.kills > this.prevKills) this.killT = 0.3; this.prevKills = Combat.kills;
+      this.lock = Combat.cfg.armed && !Combat.over && World.player ? this.target(true) : null;
+    } else { this.prevHits = 0; this.prevKills = 0; this.lock = null; }
     if (this.locked && (Mini.active || Game.paused || UI.board || (UI.dlg && UI.dlg.choices) || Scene.bg !== 'ship') && document.exitPointerLock) document.exitPointerLock();
     if (this.ghost) { this.ghost.t -= dt; if (this.ghost.t <= 0) this.ghost = null; }
     if (this.scare) this.scare.t += dt;
@@ -113,11 +161,12 @@ const View3D = {
     for (const id in World.npcs) { const n = World.npcs[id]; if (!n.vis || n.noTalk) continue; const d = dist(px, py, n.x, n.y - 6); consider(n.x, n.y - 6, d, n.reach || 24, { kind: n.dead ? 'body' : 'npc', id, x: n.x, y: n.y, label: n.dead ? '...' : (n.label || 'Talk') }); }
     return best;
   },
-  target() { // aim where you look, with a little help
-    const p = World.player, px = p.x, py = p.y - 7; let best = null, ba = 0.2;
-    const check = (x, y, r) => { const d = dist(x, y, px, py); if (d > 190) return; const a = Math.abs(Math.atan2(Math.sin(Math.atan2(y - py, x - px) - this.yaw), Math.cos(Math.atan2(y - py, x - px) - this.yaw))); if (a < ba + r / Math.max(d, 1)) { ba = a; best = { x, y }; } };
-    for (const e of Combat.en) check(e.x, e.y - 7, 6);
-    if (Combat.boss) check(Combat.boss.x, Combat.boss.y - 14, 12);
+  target(lockOnly) { // aim where you look, with a little help
+    const p = World.player, px = p.x, py = p.y - 7, melee = Combat.cfg && Combat.cfg.melee; let best = null, ba = 0.2;
+    const check = (x, y, r, e, h) => { const d = dist(x, y, px, py); if (d > (melee ? 34 : 190)) return; const a = Math.abs(Math.atan2(Math.sin(Math.atan2(y - py, x - px) - this.yaw), Math.cos(Math.atan2(y - py, x - px) - this.yaw))); if (a < ba + r / Math.max(d, 1)) { ba = a; best = { x, y, e, h }; } };
+    for (const e of Combat.en) check(e.x, e.y - 7, 6, e, 1.15);
+    if (Combat.boss && Combat.boss.hp > 0 && Combat.boss.state !== 'blink') check(Combat.boss.x, Combat.boss.y - 14, 12, Combat.boss, 1.7);
+    if (lockOnly) return best;
     return best || { x: px + Math.cos(this.yaw) * 120, y: py + Math.sin(this.yaw) * 120 };
   },
 
@@ -205,7 +254,7 @@ const View3D = {
     const pivot = (px, py, pz, R) => M4.chain(base, M4.T(px, py, pz), R, M4.T(-px, -py, -pz));
     this.drawMesh(P.torso, base, tint);
     this.drawMesh(P.head, o.talk ? pivot(0, 1.45, 0, M4.RZ(Math.sin(this.t * 14) * 0.08)) : o.look ? pivot(0, 1.45, 0, M4.RY(o.look)) : base, tint);
-    this.drawMesh(P.armL, pivot(0, 1.4, -0.21, M4.RZ(sw + (o.armUp || 0))), tint); this.drawMesh(P.armR, pivot(0, 1.4, 0.21, M4.RZ(-sw + (o.armUp || 0))), tint);
+    this.drawMesh(P.armL, pivot(0, 1.4, -SHOULDER3, M4.RZ(sw + (o.armUp || 0))), tint); this.drawMesh(P.armR, pivot(0, 1.4, SHOULDER3, M4.RZ(-sw + (o.armUp || 0))), tint);
     this.drawMesh(P.legL, pivot(0, 0.88, -0.09, M4.RZ(-sw * 0.8)), tint); this.drawMesh(P.legR, pivot(0, 0.88, 0.09, M4.RZ(sw * 0.8)), tint);
   },
   dirYaw(d) { return { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[d] || 0; },
@@ -229,7 +278,7 @@ const View3D = {
     if (Scene.bg !== 'ship') { if (SC3[Scene.bg]) SC3[Scene.bg](Scene.t, Scene.p); return; }
     const p = World.player; if (!p) return;
     const hh = LV.tileH(Math.floor(p.x / TS), Math.floor((p.y - 6) / TS)) || 3.2, eyeH = Math.min(1.62, hh - 0.32);
-    this.camera([p.x * U3, eyeH + this.bob - (p.dead ? 1.3 : 0), (p.y - 6) * U3], this.yaw, this.pitch);
+    this.camera([p.x * U3, eyeH + this.bob - (p.dead ? 1.3 : 0), (p.y - 6) * U3], this.yaw, this.pitch, (Save.d.settings.fov ? 1.38 : 1.22) + this.fovK * 0.09);
     // dynamic lights
     this.dyn = [];
     if (this.muzzle > 0) this.dyn.push({ x: this.eye[0] + Math.cos(this.yaw) * 0.6, y: this.eye[1] - 0.2, z: this.eye[2] + Math.sin(this.yaw) * 0.6, c: [2.2, 1.6, 0.8], r: 7 });
@@ -279,7 +328,7 @@ const View3D = {
         this.bb(x, y + 0.42, z, 0.22, [1, 0.3, 0.2, 0.35]);
       }
       const B = Combat.boss;
-      if (B && B.hp > 0 && !this.bossHidden) {
+      if (B && B.hp > 0 && B.state !== 'blink') {
         const bx = B.x * U3, bz = (B.y - 8) * U3, face = Math.atan2(p.y - B.y, p.x - B.x);
         this.drawPerson('keyahmed', bx, bz, face, { scale: 1.35, swing: Math.sin(this.t * 6) * 0.3, armUp: B.state === 'tele' || B.state === 'spiral' ? -1.6 : 0, tint: B.flash > 0 ? [1, 1, 1, 0.5] : null });
         for (let i = 0; i < 6; i++) { const a = this.t * 1.5 + i / 6 * TAU; this.drawMesh(K, M4.chain(M4.T(bx + Math.cos(a) * 1.3, 1.6 + Math.sin(a * 2) * 0.3, bz + Math.sin(a) * 1.3), M4.RY(-a), M4.S(1.1))); }
@@ -293,7 +342,7 @@ const View3D = {
   if (this.ghost) { const g = this.ghost; this.drawPerson('keyahmed', g.x * U3, (g.y - 6) * U3, Math.atan2(p.y - g.y, p.x - g.x), { tint: [0, 0, 0, 0] }); }
   if (this.scare) { const k = Math.min(1, this.scare.t / 0.45), fx = Math.cos(this.yaw), fz = Math.sin(this.yaw), d = 3.2 - k * 3; this.drawMesh(Models.key(), M4.chain(M4.T(this.eye[0] + fx * d, this.eye[1] - 0.1, this.eye[2] + fz * d), M4.RY(-this.yaw + Math.PI / 2), M4.RZ(Math.sin(this.t * 30) * 0.3), M4.S(2.5))); } }
     for (const f of this.fires) for (let i = 0; i < 14; i++) { const k = (this.t * 1.6 + i / 14) % 1, x = f.x * U3 + Math.sin(i * 7.3 + this.t * 3) * 0.3 * (1 - k), z = (f.y - 6) * U3 + Math.cos(i * 3.1) * 0.3 * (1 - k); this.bb(x, 0.1 + k * 1.6, z, 0.35 * (1 - k * 0.6), k < 0.5 ? [1, 0.55 + k * 0.6, 0.15, 0.9] : [0.35, 0.33, 0.32, (1 - k) * 0.6]); }
-    for (const q of Parts.list) { const c = hexRGB(q.col && q.col[0] === '#' ? q.col : '#ffffff'), a = clamp(q.life / q.max * 1.5, 0, 1); this.bb(q.x * U3, q.h3 != null ? q.h3 : 1.1, q.y * U3, 0.06 * (q.size || 1) + 0.04, [c[0], c[1], c[2], a]); }
+    for (const q of Parts.list) { if (q.ui) continue; const c = hexRGB(q.col && q.col[0] === '#' ? q.col : '#ffffff'), a = clamp(q.life / q.max * 1.5, 0, 1); this.bb(q.x * U3, q.h3 != null ? q.h3 : 1.1, q.y * U3, 0.06 * (q.size || 1) + 0.04, [c[0], c[1], c[2], a]); }
     // the guide: glowing dots on the floor along the route to your next task
     const tp = Story.hud && Story.targetPos ? Story.targetPos() : null;
     if (tp && !Combat.active) {
@@ -333,24 +382,73 @@ const View3D = {
         else { let a = Math.atan2(v.y - H / 2, v.x - W / 2); if (v.z <= 0) a += Math.PI; const ex = W / 2 + Math.cos(a) * 70, ey = H / 2 + Math.sin(a) * 60; ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-4, -5); ctx.lineTo(-4, 5); ctx.fill(); ctx.restore(); }
       }
     }
-    // crosshair
-    if (!Mini.active && !UI.dlg) { const c = World.near ? '#ffd54f' : 'rgba(255,255,255,0.6)'; R(ctx, W / 2 - 0.5, H / 2 - 3, 1, 2, c); R(ctx, W / 2 - 0.5, H / 2 + 1, 1, 2, c); R(ctx, W / 2 - 3, H / 2 - 0.5, 2, 1, c); R(ctx, W / 2 + 1, H / 2 - 0.5, 2, 1, c); }
+    this.drawBubbles();
+    if (!Mini.active && !UI.dlg && !UI.board && p && !p.dead) this.drawReticle();
     // what you can use
     if (World.near && !UI.dlg && !Mini.active) {
       const n = World.near, label = n.label; setFont(7.5); const w = ctx.measureText(label).width + 26, x = W / 2 - w / 2, y = H / 2 + 18;
-      box(x, y, w, 14, 'rgba(8,10,28,0.85)', '#ffd54f'); ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(x + 8, y + 7, 4.5, 0, TAU); ctx.fill(); txt('A', x + 8, y + 4, '#000', 6.5, 'center', null); txt(label, x + 16, y + 3.5, '#fff', 7.5);
+      box(x, y, w, 14, 'rgba(8,10,28,0.85)', '#ffd54f'); ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(x + 8, y + 7, 4.5, 0, TAU); ctx.fill(); txt(Input.touch ? 'A' : 'E', x + 8, y + 4, '#000', 6.5, 'center', null); txt(label, x + 16, y + 3.5, '#fff', 7.5);
     }
-    if (HOLD3.cur) { const h = HOLD3.cur; box(90, 120, 140, 26, 'rgba(8,10,28,0.88)', '#ffd54f'); txt(h.label, 160, 123, '#fff', 7, 'center'); R(ctx, 96, 135, 128, 6, '#333'); R(ctx, 96, 135, 128 * clamp(h.p, 0, 1), 6, '#69f0ae'); }
+    if (HOLD3.cur) { const h = HOLD3.cur; box(90, 120, 140, 26, 'rgba(8,10,28,0.88)', '#ffd54f'); txt(Input.touch ? h.label : h.label.replace('hold A', 'hold E'), 160, 123, '#fff', 7, 'center'); R(ctx, 96, 135, 128, 6, '#333'); R(ctx, 96, 135, 128 * clamp(h.p, 0, 1), 6, '#69f0ae'); }
     if (World.roomT > 0 && World.room && !(Combat.active && Combat.boss)) { const ty = 36 + UI.toasts.length * 16; ctx.globalAlpha = clamp(World.roomT, 0, 1); txt(ROOMS[World.room][4], W / 2, ty, '#ffffff', 9, 'center'); ctx.globalAlpha = 1; }
     if (this.hurtT > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, 200); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,0,0,${this.hurtT})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    if (Input.touch && !Mini.active && !UI.board) { const on = this.flashOn(); ctx.globalAlpha = 0.85; ctx.fillStyle = on ? 'rgba(255,240,180,0.6)' : 'rgba(20,24,40,0.6)'; ctx.beginPath(); ctx.arc(this.FL.x, this.FL.y, this.FL.r, 0, TAU); ctx.fill(); txt('LIGHT', this.FL.x, this.FL.y - 2.5, on ? '#000' : '#fff', 5, 'center', null); ctx.globalAlpha = 1; }
-    else if (!Input.touch && this.firstHint !== true && Scene.bg === 'ship' && Story.hud) { this.firstHint = true; UI.toast('Click to look. WASD to move. F = flashlight', '#ffd54f'); }
+    if (this.stam < 0.999 && Scene.bg === 'ship' && !UI.dlg) { const w = 52, x = W / 2 - w / 2, y = H - 9; R(ctx, x - 1, y - 1, w + 2, 4, 'rgba(0,0,0,0.55)'); R(ctx, x, y, w * this.stam, 2, this.exhausted ? '#ff8a80' : '#80deea'); txt(this.exhausted ? 'OUT OF BREATH' : 'STAMINA', W / 2, y - 8, this.exhausted ? '#ff8a80' : 'rgba(200,230,240,0.8)', 5, 'center', null); }
+    if (Input.touch && Input.pad && !Mini.active && !UI.board && Scene.bg === 'ship') { const R2 = this.RUN, on = this.runLock; ctx.globalAlpha = 0.85; ctx.fillStyle = on ? 'rgba(128,222,234,0.65)' : 'rgba(20,24,40,0.6)'; ctx.beginPath(); ctx.arc(R2.x, R2.y, R2.r, 0, TAU); ctx.fill(); ctx.strokeStyle = on ? '#80deea' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 0.8; ctx.stroke(); txt('RUN', R2.x, R2.y - 2.5, on ? '#000' : '#fff', 5, 'center', null); ctx.globalAlpha = 1; }
+    if (Input.touch && Input.pad && !Mini.active && !UI.board) { const on = this.flashOn(); ctx.globalAlpha = 0.85; ctx.fillStyle = on ? 'rgba(255,240,180,0.6)' : 'rgba(20,24,40,0.6)'; ctx.beginPath(); ctx.arc(this.FL.x, this.FL.y, this.FL.r, 0, TAU); ctx.fill(); txt('LIGHT', this.FL.x, this.FL.y - 2.5, on ? '#000' : '#fff', 5, 'center', null); ctx.globalAlpha = 1; }
+    else if (!Input.touch && this.firstHint !== true && Scene.bg === 'ship' && Story.hud) { this.firstHint = true; UI.toast('Click to look. WASD to move. Shift = sprint. F = flashlight', '#ffd54f'); }
   },
+  drawReticle() {
+    const cx = W / 2, cy = H / 2, lock = this.lock, use = World.near && !lock, g = this.gapS, L = 2.6;
+    const col = lock ? '#ff5252' : use ? '#ffd54f' : '#ffffff';
+    ctx.save(); ctx.lineCap = 'butt';
+    const seg = (a, b, c, d) => { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); };
+    const cross = () => { seg(cx - g - L, cy, cx - g, cy); seg(cx + g, cy, cx + g + L, cy); seg(cx, cy - g - L, cx, cy - g); seg(cx, cy + g, cx, cy + g + L); };
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.4; cross(); ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(cx - 0.75, cy - 0.75, 1.5, 1.5);
+    ctx.strokeStyle = col; ctx.lineWidth = 0.6; cross(); ctx.fillStyle = col; ctx.fillRect(cx - 0.4, cy - 0.4, 0.8, 0.8);
+    // hit marker
+    if (this.hitT > 0 || this.killT > 0) { const k = Math.max(this.hitT / 0.2, this.killT / 0.3), r0 = 3.2, r1 = 6.2; ctx.strokeStyle = this.killT > 0 ? `rgba(255,82,82,${k})` : `rgba(255,255,255,${k})`; ctx.lineWidth = 0.8; for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) seg(cx + sx * r0, cy + sy * r0, cx + sx * r1, cy + sy * r1); }
+    // brackets round whatever your shots will hit
+    if (lock && this.VP) { const boss = lock.e === Combat.boss, v = boss ? this.project(lock.e.x * U3, 2.0, (lock.e.y - 8) * U3) : this.project(lock.x * U3, 1.38, lock.y * U3); if (v.z > 0.2) { const s = clamp(26 / v.z, 4, 18), q = s * 0.45; ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 0.8; for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { seg(v.x + sx * s, v.y + sy * s, v.x + sx * (s - q), v.y + sy * s); seg(v.x + sx * s, v.y + sy * s, v.x + sx * s, v.y + sy * (s - q)); } } }
+    ctx.restore();
+  },
+  // speech bubbles over the crew, and the Keys' shouting, placed in the 3D world
+  drawBubbles() {
+    const p = World.player; if (!p || !this.VP || Scene.bg !== 'ship') return;
+    for (const id in World.npcs) {
+      const n = World.npcs[id], b = n.bubble; if (!b || !n.vis || n.dead) continue; const d = dist(n.x, n.y, p.x, p.y) * U3; if (d > 9) continue;
+      const v = this.project(n.x * U3, 2.12, (n.y - 6) * U3); if (v.z < 0.3) continue;
+      setFont(6); const w = ctx.measureText(b.text).width + 6; ctx.globalAlpha = clamp(b.t * 2, 0, 1) * clamp(1.5 - d / 9, 0, 1);
+      box(v.x - w / 2, v.y - 9, w, 9, 'rgba(255,255,255,0.88)', '#90a4ae'); txt(b.text, v.x, v.y - 7.5, '#263238', 6, 'center', null); ctx.globalAlpha = 1;
+    }
+    for (const f of Combat.floaters || []) {
+      if (f.x3 == null) { const B = Combat.boss; f.x3 = f.x; f.z3 = f.y + (B && Math.abs(f.x - B.x) < 3 ? 44 : 22); f.t0 = f.t; }
+      const v = this.project(f.x3 * U3, 2.0 + (f.t0 - f.t) * 0.35, (f.z3 - 7) * U3); if (v.z < 0.3) continue;
+      ctx.globalAlpha = clamp(f.t * 1.5, 0, 1); txt(f.text, v.x, v.y, '#ffd54f', fitSize(f.text, 150, 7.5, 5), 'center'); ctx.globalAlpha = 1;
+    }
+  },
+  // render a 3D scene for the menus (title, chapter select, endings, credits)
+  renderScene(name, t, p) { this.setupFrame(); SC3[name](t, p || {}); },
   project(x, y, z) { const v = this.VP, cx = v[0] * x + v[4] * y + v[8] * z + v[12], cy = v[1] * x + v[5] * y + v[9] * z + v[13], cw = v[3] * x + v[7] * y + v[11] * z + v[15]; return { x: (cx / cw * 0.5 + 0.5) * W, y: (0.5 - cy / cw * 0.5) * H, z: cw }; }
 };
 
 // ---------------- 3D cutscenes for the 2017 chapter ----------------
 const SC3 = {
+  // title screen: the MASA-1 drifting towards a huge Saturn, a few Keys tumbling past
+  title(t) {
+    const V = View3D, a = 2.3 + Math.sin(t * 0.05) * 0.25, R0 = 13;
+    const eye = [Math.cos(a) * R0 + 1, 1.6 + Math.sin(t * 0.13) * 0.6, Math.sin(a) * R0], look = Math.atan2(-eye[2], 1 - eye[0]) - 0.42;
+    V.camera(eye, look, -0.04, 0.95);
+    const fx = Math.cos(look), fz = Math.sin(look), at = (fw, side, up, r, o) => Object.assign({ x: fx * fw - fz * side, y: up, z: fz * fw + fx * side, r }, o);
+    V.drawSky(null, [at(300, 110, 30, 95, { tex: V.satTex, rings: true, tilt: 0.38, spin: t * 0.01 })]);
+    V.useLit([{ x: 60, y: 30, z: -40, c: [1.45, 1.35, 1.2], r: 400 }, { x: -30, y: -10, z: 30, c: [0.12, 0.16, 0.32], r: 400 }, { x: -6, y: 0.6, z: 0, c: [2.2, 1.1, 0.4], r: 6 }], { amb: [0.1, 0.1, 0.14], fogD: 0 });
+    const M = M4.chain(M4.T(Math.sin(t * 0.3) * 0.15, Math.sin(t * 0.7) * 0.2, 0), M4.RY(0.15 + Math.sin(t * 0.1) * 0.05), M4.RX(Math.sin(t * 0.4) * 0.04));
+    V.drawMesh(Models.ship(), M); V.drawMesh(Models.pod(), M4.chain(M, M4.T(-1, 1.7, 0.8), M4.S(0.5)));
+    const K = Models.key();
+    for (let i = 0; i < 5; i++) { const k = ((t * 0.035 + i / 5) % 1), x = 18 - k * 34, z = -4 + hash(i, 2) * 10 - 3, y = (hash(i, 3) - 0.5) * 6; V.drawMesh(K, M4.chain(M4.T(x, y, z), M4.RY(t * (0.4 + hash(i, 4))), M4.RZ(t * 0.7 + i), M4.S(2.2))); }
+    V.beginBB(); for (const [y, z] of [[0.6, 0.6], [0.6, -0.6], [-0.6, 0.6], [-0.6, -0.6]]) for (let i = 0; i < 4; i++) V.bb(-5.2 - i * 0.6, y + Math.sin(t * 30 + i) * 0.05, z, 0.5 - i * 0.08, [1, 0.6, 0.2, 0.7 - i * 0.15]);
+    for (let i = 0; i < 60; i++) { const x = ((hash(i, 1) * 200 - t * 8) % 200 + 200) % 200 - 100; V.bb(x, (hash(i, 2) - 0.5) * 60, (hash(i, 3) - 0.5) * 60, 0.12, [0.8, 0.85, 1, 0.45]); }
+    V.flushBB();
+  },
   space(t, p) {
     const V = View3D, gl = GL3.gl, d = p.day || 1, a = t * 0.12 + 0.6;
     V.camera([Math.cos(a) * 22, 4 + Math.sin(t * 0.2) * 2, Math.sin(a) * 22], Math.atan2(-Math.sin(a) * 22, -Math.cos(a) * 22), -0.15, 1.0);
@@ -440,7 +538,12 @@ const SC3 = {
   const _boom = Combat.boom;
   if (_boom) Combat.boom = function (x, y) { if (View3D.on) { View3D.boom = 0.25; View3D.boomP = [x * U3, y * U3]; } return _boom.call(this, x, y); };
   const _pa = Parts.add;
-  Parts.add = function (...a) { const n0 = this.list.length; _pa.apply(this, a); for (let i = n0; i < this.list.length; i++) { const q = this.list[i]; q.h3 = rnd(0.9, 1.6); q.vh3 = rnd(-0.5, 2.5); } };
+  Parts.add = function (...a) { const n0 = this.list.length; _pa.apply(this, a); const ui = Mini.active; for (let i = n0; i < this.list.length; i++) { const q = this.list[i]; if (ui) { q.ui = true; continue; } q.h3 = rnd(0.9, 1.6); q.vh3 = rnd(-0.5, 2.5); } };
+  // in 3D, the flat sparks belong to the minigames only
+  const _pd = Parts.draw;
+  Parts.draw = function (g, ox, oy) { if (!View3D.on) return _pd.call(this, g, ox, oy); const all = this.list; this.list = all.filter(q => q.ui); try { _pd.call(this, g, ox, oy); } finally { this.list = all; } };
+  const _md = Mini.draw;
+  Mini.draw = function () { _md.call(this); if (View3D.on && this.active && this.type !== 'trace' && Parts.list.some(q => q.ui)) Parts.draw(ctx, 0, 0); };
   const _pu = Parts.update;
   Parts.update = function (dt) { _pu.call(this, dt); for (const q of this.list) if (q.h3 != null) { q.h3 = Math.max(0.02, q.h3 + q.vh3 * dt); q.vh3 -= 5 * dt; } };
   const _gu = Game.updPlay;

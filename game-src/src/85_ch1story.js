@@ -37,7 +37,7 @@ const NPCPOS3 = {
   6: { boyd: [16, 25, 'up'], chris: [41, 9, 'right'], anthony: [57, 16, 'right'], ahmed: [29, 9, 'up'] },
   7: { boyd: [20, 24, 'left'], chris: [37, 9, 'up'], anthony: [9, 24, 'left'], ahmed: [36, 24, 'up'] },
   8: { boyd: [16, 25, 'up'], chris: [36, 9, 'up'], anthony: [8, 12, 'up'] },
-  9: { boyd: [56, 5, 'up'], chris: [57, 5, 'up'], anthony: [59, 5, 'up'], ahmed: [50, 22, 'left'] },
+  9: { boyd: [55, 5, 'up'], chris: [59, 5, 'up'], anthony: [60, 4, 'up'], ahmed: [50, 22, 'left'] },
   10: { boyd: [57, 13, 'down'], chris: [56, 17, 'right'], anthony: [59, 15, 'left'], ahmed: [56, 13, 'right'] }
 };
 const SUB3 = ['Launch day!', 'Something is tapping...', 'Who ate the food?', 'In the vents', 'Comms are down', 'Oxygen leak!', 'The reactor', 'Blackout', 'Saturn in sight', 'The last day'];
@@ -403,7 +403,7 @@ function* hMeeting() {
 }
 function* hCrash() {
   const p = World.player; Story.obj = null; Story.target = null; Story.hud = false;
-  yield moveTo(p, at(58, 4).x, at(58, 4).y, 50); View3D.yaw = -Math.PI / 2;
+  yield moveTo(p, at(57, 7).x, at(57, 7).y, 50); yield moveTo(p, at(57, 6).x, at(57, 6).y, 50); View3D.yaw = -Math.PI / 2; View3D.pitch = 0.05;
   yield fadeOut(0.6);
   Music.play('danger');
   Scene.set('crash', { podVisible: true, podx: 120, pody: 72, hole: false }); yield fadeIn(0.5);
@@ -420,7 +420,7 @@ function* hCrash() {
   yield board('first pod exploding, letting keys in', 'ahmed');
   Parts.list = [];
   Ship.pod1 = false; Ship.damaged = true; Ship.red = true;
-  Scene.set('ship'); p.x = at(58, 5).x; p.y = at(58, 5).y; View3D.yaw = Math.PI / 2; World.snapCam();
+  Scene.set('ship'); p.x = at(57, 6).x; p.y = at(57, 6).y; View3D.yaw = Math.PI / 2; View3D.pitch = 0; World.snapCam();
   yield fadeIn(0.3);
   sfx('alarm'); yield say('ship', 'HULL BREACH IN THE POD BAY. HULL BREACH IN THE POD BAY.');
   yield say('anthony', "(radio) Something's coming through the pod bay! Everybody split up! HIDE!");
@@ -442,7 +442,7 @@ function setup10(stage) {
   if (stage !== 'anthony') body('anthony', 8, 12);
 }
 function* hAfterCrash(fromSave) {
-  if (fromSave) { setup10('crash'); const N = World.npcs; for (const id of ['boyd', 'chris']) N[id].dead = false; N.anthony = makeActor('anthony', 'anthony', 8, 12, 'down'); Story.status = { boyd: 'alive', chris: 'alive', anthony: 'alive', ahmed: 'unknown', callum: 'alive' }; World.player.x = at(58, 5).x; World.player.y = at(58, 5).y; Scene.set('ship'); FX.fadeTo(0, 0.5); }
+  if (fromSave) { setup10('crash'); const N = World.npcs; for (const id of ['boyd', 'chris']) N[id].dead = false; N.anthony = makeActor('anthony', 'anthony', 8, 12, 'down'); Story.status = { boyd: 'alive', chris: 'alive', anthony: 'alive', ahmed: 'unknown', callum: 'alive' }; World.player.x = at(57, 6).x; World.player.y = at(57, 6).y; View3D.yaw = Math.PI / 2; Scene.set('ship'); FX.fadeTo(0, 0.5); }
   Story.checkpoint('crash10');
   Story.tasks = []; Story.hud = true; Story.clockLabel = 'DAY 10  RED ALERT'; Ship.red = true;
   Combat.start({ armed: false, noDamage: true, ambient: true, spawns: [[46, 8], [50, 8], [48, 12]], max: 6, rate: 3, initial: [[at(48, 9).x, at(48, 9).y]] });
@@ -607,8 +607,9 @@ function* hReactor10(fromSave) {
     { id: 'v2', spot: 'valve2', text: 'Turn coolant valve B', kind: 'valve10', done: false },
     { id: 'v3', spot: 'valve3', text: 'Turn coolant valve C', kind: 'valve10', done: false },
     { id: 'r', spot: 'core', text: 'Restart the reactor core', kind: 'timing', opt: { speed: 0.9 }, after: ['v1', 'v2', 'v3'], done: false }];
-  Story.mode = null; Story.obj = null;
+  Story.mode = 'tasks'; Story.obj = null; Story.target = null; Story.hud = true;
   yield freeRoam(() => Story.tasks.every(t => t.done));
+  Story.mode = null;
   if (core) core.off = false; LV.sig = ''; sfx('confirm'); FX.doFlash('#69f0ae', 0.5);
   Ship.blocked.delete('54,16'); Ship.blocked.delete('54,17');
   yield say('ship', 'REACTOR ONLINE. BRIDGE OVERRIDE: ACCEPTED.');
@@ -765,6 +766,6 @@ TEST_PARTS[1] = [['Opening (news + launch)', { stage: 'intro' }]].concat(Array.f
   ['Day 10: after the crash', { stage: 'crash10' }], ["Anthony's last stand", { stage: 'anthony10' }], ['Callum in the vents', { stage: 'vents10' }], ['Ahmed in the pod bay', { stage: 'find10' }],
   ["Get Anthony's gun", { stage: 'gun10' }], ['Restart the reactor', { stage: 'reactor10' }], ['The corridor nest', { stage: 'nest10' }], ['BOSS: Keys Ahmed', { stage: 'boss10' }]]);
 
-// the 2017 chapter now starts and continues in 3D
-gStart = function* () { C1.reset(); C1.wrench = false; yield fadeOut(0.5); yield* hIntro(); };
-gContinue = hContinue;
+// the story starts and continues here
+function* gStart() { C1.reset(); C1.wrench = false; yield fadeOut(0.5); yield* hIntro(); }
+function* gContinue(cp) { yield* hContinue(cp); }

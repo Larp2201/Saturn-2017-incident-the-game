@@ -41,8 +41,8 @@ const UI = {
     box(bx, by, bw, bh, d.who === 'keys' || d.who === 'keyahmed' ? 'rgba(40,6,6,0.94)' : undefined, d.who === 'keys' || d.who === 'keyahmed' ? '#ff5252' : undefined);
     let tx = bx + 7;
     if (por) {
-      const img = por === 'key' ? SPR.keyPortrait : SPR[por].portrait;
-      R(ctx, bx + 4, by + 4, 36, 39, '#1a2050'); ctx.drawImage(img, bx + 6, by + 12, 32, 24); tx = bx + 46;
+      R(ctx, bx + 4, by + 4, 36, 39, '#1a2050');
+      if (por !== 'key' && photoOf(d.who === 'keyahmed' ? 'keyahmed' : por)) drawPhoto(d.who === 'keyahmed' ? 'keyahmed' : por, bx + 5, by + 5, 34, 37); else ctx.drawImage(por === 'key' ? SPR.keyPortrait : SPR[por].portrait, bx + 6, by + 12, 32, 24); tx = bx + 46;
     }
     if (name) txt(name, tx, by + 4, NAME_COL[d.who] || '#ffd54f', 7.5);
     const lines = wrapText(d.text, bw - (tx - bx) - 8, 8);
@@ -70,8 +70,8 @@ const UI = {
     const st = Story.status;
     CREW_ORDER.forEach((id, i) => {
       const y = 4 + i * 33, s = st[id] || 'alive';
-      ctx.drawImage(SPR[id].portrait, 8, y + 2, 32, 24);
-      if (s === 'dead') { ctx.fillStyle = 'rgba(255,0,0,0.45)'; ctx.fillRect(8, y + 2, 32, 24); }
+      if (photoOf(id)) drawPhoto(id, 8, y + 1, 32, 26); else ctx.drawImage(SPR[id].portrait, 8, y + 2, 32, 24);
+      if (s === 'dead') { ctx.fillStyle = 'rgba(255,0,0,0.45)'; ctx.fillRect(8, y + 1, 32, 26); }
       R(ctx, 8, y + 26, 32, 1, '#333');
       const lab = { alive: 'Status: alive', sleeping: 'Status: sleeping', unknown: 'Status: Unknown', dead: 'Status: dead', fighting: 'Status: fighting' }[s] || 'Status: ' + s;
       const col = { alive: '#5cff5c', sleeping: '#5cff5c', unknown: '#ffffff', dead: '#ff6b6b', fighting: '#ffb74d' }[s] || '#fff';
@@ -85,6 +85,22 @@ const UI = {
     if (B.t > 0.8 && Math.floor(B.t * 2) % 2) txt('tap / A', W / 2, H - 11, '#777', 6.5, 'center');
   }
 };
+// the crew's real faces from the original video, as low-res photos (FACES in 79_faces.js)
+const PHOTOS = {};
+function photoOf(id) {
+  if (PHOTOS[id] !== undefined) return PHOTOS[id];
+  const src = typeof FACES !== 'undefined' && FACES[id === 'keyahmed' ? 'ahmed' : id]; if (!src) return PHOTOS[id] = null;
+  const c = document.createElement('canvas'); c.width = src.w; c.height = src.h; const g = c.getContext('2d'), im = g.createImageData(src.w, src.h), b = atob(src.d);
+  for (let i = 0; i < src.w * src.h; i++) { let r = b.charCodeAt(i * 3), gg = b.charCodeAt(i * 3 + 1), bl = b.charCodeAt(i * 3 + 2); if (id === 'keyahmed') { const l = (r * 0.3 + gg * 0.59 + bl * 0.11) / 255 * 1.6 + 0.15; r = Math.min(255, 255 * l); gg = Math.min(255, 196 * l); bl = Math.min(255, 60 * l); } im.data.set([r, gg, bl, 255], i * 4); }
+  if (id === 'keyahmed') for (const x of [6, 7, 16, 17]) im.data.set([255, 40, 40, 255], (21 * src.w + x) * 4);
+  g.putImageData(im, 0, 0); return PHOTOS[id] = c;
+}
+// a photo on the blue studio backdrop, like the status screen in the video
+function drawPhoto(id, x, y, w, h) {
+  const c = photoOf(id); R(ctx, x, y, w, h, '#4b6585');
+  const k = Math.min(w / c.width, h / c.height), dw = c.width * k, dh = c.height * k;
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(c, x + (w - dw) / 2, y + h - dh, dw, dh);
+}
 function say(who, text) { return { start() { UI.open(who, text); }, update() { if (UI.dlg && UI.dlg.done) { UI.dlg = null; return true; } return !UI.dlg; } }; }
 function ask(who, text, choices) { return { start() { UI.open(who, text, { choices }); }, update() { if (UI.dlg && UI.dlg.done) { this.value = UI.dlg.value; UI.dlg = null; return true; } return false; } }; }
 function* T(who, ...lines) { for (const l of lines) yield say(who, l); }
@@ -211,16 +227,19 @@ function menuUpdate(m) {
   const tp = Input.eatTap();
   if (tp) for (let i = 0; i < m.rects.length; i++) if (inRect(tp, m.rects[i]) && !m.items[i].dis) {
     m.sel = i; const q = m.items[i];
-    if (q.adj) { const r = m.rects[i]; q.adj(tp.x < r.x + r.w - 62 && tp.x > r.x + r.w - 100 ? -1 : 1); sfx('select'); } else { sfx('confirm'); q.fn(); }
+    if (q.adj) { const r = m.rects[i]; q.adj(tp.x < r.x + r.w - 52 && tp.x > r.x + r.w - 90 ? -1 : 1); sfx('select'); } else { sfx('confirm'); q.fn(); }
     return;
   }
 }
+// one menu row in the 3D edition style: gold bar and fade on the selected row, values in cyan
+function menuRow(it, r, sel, sz) {
+  const ty = r.y + (r.h - sz) / 2;
+  if (sel) { const g = ctx.createLinearGradient(r.x, 0, r.x + r.w, 0); g.addColorStop(0, 'rgba(255,213,79,0.3)'); g.addColorStop(1, 'rgba(255,213,79,0)'); ctx.fillStyle = g; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.fillStyle = '#ffd54f'; ctx.fillRect(r.x, r.y, 1.5, r.h); }
+  txt(it.label, r.x + 6, ty, it.dis ? '#4f5566' : sel ? '#ffd54f' : '#e8ecf5', sz);
+  if (it.sub) txt(it.sub, r.x + r.w - 3, r.y + (r.h - 5.5) / 2, it.dis ? '#3f4556' : sel ? '#80deea' : '#6f86a8', 5.5, 'right', null);
+  if (it.val) { const v = it.val(); txt('<', r.x + r.w - 72, ty, '#80deea', sz); txt(v, r.x + r.w - 40, ty, '#fff', sz, 'center'); txt('>', r.x + r.w - 12, ty, '#80deea', sz); }
+}
 function menuDraw(m, x, y, w, rh = 15, sz = 8.5) {
   m.rects = [];
-  m.items.forEach((it, i) => {
-    const r = { x, y: y + i * rh, w, h: rh - 2 }; m.rects.push(r); const sel = i === m.sel;
-    if (sel) R(ctx, r.x, r.y, r.w, r.h, 'rgba(127,147,255,0.28)');
-    txt((sel ? '> ' : '  ') + it.label, x + 4, r.y + (rh - 2 - sz) / 2, it.dis ? '#5a5a6a' : (sel ? '#ffd54f' : '#ffffff'), sz);
-    if (it.val) { const v = it.val(); txt('<', x + w - 92, r.y + (rh - 2 - sz) / 2, '#7f93ff', sz); txt(v, x + w - 52, r.y + (rh - 2 - sz) / 2, '#fff', sz, 'center'); txt('>', x + w - 14, r.y + (rh - 2 - sz) / 2, '#7f93ff', sz); }
-  });
+  m.items.forEach((it, i) => { const r = { x, y: y + i * rh, w, h: rh - 1.5 }; m.rects.push(r); menuRow(it, r, i === m.sel, sz); });
 }
