@@ -1,5 +1,5 @@
 // ================= SHIPS: maps, furniture, collision, world drawing =================
-const TS = 16, MW = 40, MH = 22;
+const TS = 16; let MW = 40, MH = 22;
 // The current map lives in these shared objects; loadMap() refills them in place.
 const ROOMS = {}, DOORS = [], GRID = [], FURN = [], SPOTS = {}, MAPDEF = {};
 let MAP = null;
@@ -16,6 +16,7 @@ function loadMap(id) {
   const d = MAPDEF[id]; MAP = d;
   for (const k in ROOMS) delete ROOMS[k]; Object.assign(ROOMS, d.rooms);
   DOORS.length = 0; for (const x of d.doors) DOORS.push(x);
+  MW = d.w || 40; MH = d.h || 22; if (MAPC.width !== MW * TS || MAPC.height !== MH * TS) { MAPC.width = MW * TS; MAPC.height = MH * TS; }
   GRID.length = 0; for (let y = 0; y < MH; y++) GRID.push(new Array(MW).fill(null));
   for (const k in ROOMS) { const [x1, y1, x2, y2] = ROOMS[k]; for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) GRID[y][x] = k; }
   for (const [x, y, r] of DOORS) GRID[y][x] = r;

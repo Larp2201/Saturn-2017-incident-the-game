@@ -59,7 +59,9 @@ const Game = {
       { label: 'Text speed', val: () => ['Slow', 'Normal', 'Fast', 'Instant'][SET().text], adj: d => { SET().text = (SET().text + d + 4) % 4; Save.write(); } },
       { label: 'Monster voices', val: () => SET().voices ? 'On' : 'Off', adj: () => { SET().voices = !SET().voices; Save.write(); if (SET().voices) speak('keys keys keys'); } },
       { label: 'Screen shake', val: () => SET().shake ? 'On' : 'Off', adj: () => { SET().shake = !SET().shake; Save.write(); } },
-      { label: 'Day length', val: () => SET().dayLen + ' min', adj: d => { const o = [5, 10, 20]; let i = o.indexOf(SET().dayLen); i = ((i < 0 ? 0 : i) + d + 3) % 3; SET().dayLen = o[i]; Save.write(); } }
+      { label: 'Day length', val: () => SET().dayLen + ' min', adj: d => { const o = [5, 10, 20]; let i = o.indexOf(SET().dayLen); i = ((i < 0 ? 0 : i) + d + 3) % 3; SET().dayLen = o[i]; Save.write(); } },
+      { label: '3D quality', val: () => ['Low', 'Medium', 'High'][SET().q3d != null ? SET().q3d : 1], adj: d => { SET().q3d = ((SET().q3d != null ? SET().q3d : 1) + d + 3) % 3; Save.write(); } },
+      { label: 'Look speed', val: () => String(SET().look3d || 5), adj: d => { SET().look3d = clamp((SET().look3d || 5) + d, 1, 10); Save.write(); } }
     ];
     if (from === 'title') items.push({ label: 'Erase save data', fn: () => { this.confirm = { text: 'Erase your saved game and endings? This cannot be undone.', sel: 0, yes: () => { const s = SET(); Save.d = Save.def(); Save.d.settings = s; Save.write(); this.buildTitle(); UI.toast('Save data erased', '#ff8a80'); } }; } });
     items.push({ label: 'Back', fn: () => this.closeSettings() });
@@ -149,14 +151,15 @@ const Game = {
     box(c.ry.x, c.ry.y, c.ry.w, c.ry.h, c.sel === 1 ? 'rgba(255,82,82,0.5)' : 'rgba(20,20,40,0.9)', '#ff5252'); txt('Yes', c.ry.x + 35, c.ry.y + 4.5, '#fff', 8, 'center');
   },
   draw() {
-    if (this.mode === 'play') { if (Scene.bg === 'ship') World.draw(); else { Cut.draw(Scene.bg, Scene.t, Scene.p); Parts.draw(b, 0, 0); } }
+    const v3 = this.mode === 'play' && View3D.on;
+    if (v3) View3D.render(); else if (this.mode === 'play') { if (Scene.bg === 'ship') World.draw(); else { Cut.draw(Scene.bg, Scene.t, Scene.p); Parts.draw(b, 0, 0); } }
     else this.drawTitleBG();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
     baseTransform(); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
     const sx = FX.shake ? rnd(-FX.shake, FX.shake) : 0, sy = FX.shake ? rnd(-FX.shake, FX.shake) : 0;
-    ctx.drawImage(BUF, sx, sy, W, H);
+    if (v3) { ctx.imageSmoothingEnabled = true; ctx.drawImage(GL3.cv, sx, sy, W, H); ctx.imageSmoothingEnabled = false; } else ctx.drawImage(BUF, sx, sy, W, H);
     if (this.mode === 'play') {
-      if (Scene.bg === 'ship') { Combat.drawHUD(); Stealth.drawHUD(); drawHUD(); } else this.drawSceneText();
+      if (Scene.bg === 'ship') { if (v3) View3D.drawHUD(); else { Combat.drawHUD(); Stealth.drawHUD(); drawHUD(); } } else this.drawSceneText();
       if (Story.banner) { const B = Story.banner; ctx.globalAlpha = clamp(B.t * 2, 0, 1); box(40, 58, 240, 48, 'rgba(8,10,28,0.9)', '#ffd54f'); txt(B.text, 160, 64, '#ffd54f', 16, 'center'); txt(B.sub, 160, 88, '#fff', 8.5, 'center'); ctx.globalAlpha = 1; }
       if (FX.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${FX.fade})`; ctx.fillRect(0, 0, W, H); }
       if (FX.flash > 0) { ctx.globalAlpha = Math.min(1, FX.flash); ctx.fillStyle = FX.flashC; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
