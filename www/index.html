@@ -949,6 +949,219 @@ Object.assign(Cut, {
   }
 });
 
+// ================= ART for 2027: The Venus Mission =================
+track('venus', 96, [
+  ['square', 0.06, 'A4 - C5 E5 - C5 A4 - G4 - B4 D5 - B4 G4 - F4 - A4 C5 - A4 F4 - E4 - G#4 B4 - - - -'],
+  ['triangle', 0.19, 'A2 - E2 - A2 - E2 - G2 - D2 - G2 - D2 - F2 - C2 - F2 - C2 - E2 - B1 - E2 - - -'],
+  ['drum', 0.14, 'k . . h s . h . k . k h s . h .']]);
+track('regent', 84, [
+  ['sawtooth', 0.08, 'D2 - - - D2 - - - D#2 - - - D2 - - - C2 - - - C2 - - - A#1 - - - A1 - - -'],
+  ['square', 0.05, 'D5 - - - F5 - - - A5 - - - G#5 - - - G5 - - - F5 - - - E5 - - - C#5 - - -'],
+  ['drum', 0.24, 'k . . . s . . . k . k . s . . .']]);
+
+// ---- people ----
+Object.assign(CREW_PAL, {
+  dj: { h: '#d2601a', s: '#f7d3b8', c: '#5c6bc0' },
+  dj_civ: { h: '#d2601a', s: '#f7d3b8', c: '#ffffff', w: '#5c6bc0', g: '#283593', b: '#212121' }
+});
+CREW_PAL.shadow = { h: '#0a0604', s: '#140c08', c: '#0a0604', w: '#140c08', g: '#0a0604', b: '#0a0604', m: '#140c08', e: '#ffd54f' };
+for (const id of ['dj', 'dj_civ', 'shadow']) SPR[id] = buildCrew(id);
+SPR.regent = { portrait: (() => { const c = document.createElement('canvas'); c.width = 16; c.height = 12; const g = c.getContext('2d'); g.drawImage(SPR.ahmed.portrait, 0, 0); g.fillStyle = '#e0a830'; g.fillRect(4, 0, 8, 1); g.fillRect(4, 0, 1, 2); g.fillRect(7, 0, 2, 2); g.fillRect(11, 0, 1, 2); g.fillStyle = '#ffd54f'; g.fillRect(5, 5, 1, 1); g.fillRect(10, 5, 1, 1); g.fillStyle = '#e6e9ef'; g.fillRect(2, 10, 12, 2); return c; })() };
+{ // DJ's freckles
+  for (const c of [...SPR.dj.down, SPR.dj.portrait, ...SPR.dj_civ.down, SPR.dj_civ.portrait]) { const g = c.getContext('2d'); g.fillStyle = '#c8784a'; g.fillRect(5, 6, 1, 1); g.fillRect(10, 6, 1, 1); }
+}
+// royal guard Keys: still yellow Keys, with a red helmet and a spear
+SPR.guardkey = (() => { const c = document.createElement('canvas'); c.width = 16; c.height = 16; const g = c.getContext('2d'); g.drawImage(SPR.key, 0, 0); g.fillStyle = '#b71c1c'; g.fillRect(4, 0, 8, 2); g.fillRect(3, 1, 10, 1); g.fillStyle = '#ffd54f'; g.fillRect(7, -1, 2, 1); g.fillStyle = '#5d4037'; g.fillRect(14, 2, 1, 13); g.fillStyle = '#cfd8dc'; g.fillRect(13, 0, 3, 2); return c; })();
+// the Key Emperor: a giant Key with a crown and a red robe
+SPR.emperor = (() => { const c = document.createElement('canvas'); c.width = 20; c.height = 26; const g = c.getContext('2d'); g.fillStyle = '#8e1b1b'; g.fillRect(1, 9, 18, 17); g.fillStyle = '#c62828'; g.fillRect(3, 9, 14, 16); g.drawImage(SPR.key, 2, 6); g.drawImage(SPR.crown, 7, 1); g.drawImage(SPR.crown, 8, 2); return c; })();
+
+// Grand Regent Ahmed: black and gold armour, a crown, and the old white MASA suit worn as a cape (sleeves knotted at his chest)
+function drawRegent(g, x, y, s, t, o = {}) {
+  if (o.flip) { g.save(); g.translate(x, 0); g.scale(-1, 1); g.translate(-x, 0); drawRegent(g, x, y, s, t, Object.assign({}, o, { flip: false })); g.restore(); return; }
+  const u = s, Rr = (ax, ay, aw, ah, c) => R(g, x + ax * u, y + ay * u, aw * u, ah * u, c);
+  let skin = '#7a4c30', skinD = '#5e3922', dark = '#18181e', dark2 = '#2c2c36', gold = '#e0a830', goldL = '#ffd66e', white = '#e6e9ef', fold = '#a9b0bb';
+  if (o.shadow) { skin = skinD = dark = dark2 = gold = goldL = white = fold = '#0a0604'; }
+  const sit = !!o.sit, top = sit ? -30 : -34;
+  // cape
+  if (!o.noCape) {
+    g.fillStyle = white; g.beginPath(); g.moveTo(x - 8 * u, y + (top + 8) * u); g.lineTo(x + 8 * u, y + (top + 8) * u); g.lineTo(x + 14 * u, y); g.lineTo(x - 14 * u, y); g.closePath(); g.fill();
+    for (let i = -3; i <= 3; i++) { g.strokeStyle = fold; g.lineWidth = Math.max(1, u * 0.6); g.beginPath(); g.moveTo(x + i * 2 * u, y + (top + 10) * u); g.lineTo(x + i * 4 * u, y - u); g.stroke(); }
+    Rr(-14, -1, 28, 1, fold);
+    if (!o.shadow) { Rr(-12, -9, 5, 3, '#c62828'); Rr(-11.5, -8, 4, 1, white); }
+  }
+  // legs / lap
+  if (sit) { Rr(-6, -12, 12, 4, dark); Rr(-6, -8, 4, 7, dark2); Rr(2, -8, 4, 7, dark2); Rr(-7, -2, 5, 2, gold); Rr(2, -2, 5, 2, gold); }
+  else { Rr(-5, -12, 4, 10, dark2); Rr(1, -12, 4, 10, dark2); Rr(-5, -12, 1, 10, '#3d3d4a'); Rr(-6, -3, 5, 3, gold); Rr(1, -3, 5, 3, gold); Rr(-6, -3, 5, 0.6, goldL); Rr(1, -3, 5, 0.6, goldL); }
+  // torso
+  const ty = top + 8;
+  Rr(-6, ty, 12, (sit ? -12 : -12) - ty, dark); Rr(-6, ty, 1.5, -12 - ty, dark2);
+  Rr(-6, -16, 12, 1.5, gold); Rr(-6, -16, 12, 0.5, goldL);
+  if (!o.shadow) { Rr(-1.5, ty + 5, 3, 2.5, '#ffd54f'); Rr(-0.5, ty + 7.5, 1, 3, '#ffd54f'); }
+  // knotted sleeves of the MASA suit
+  g.fillStyle = white; g.beginPath(); g.moveTo(x - 8 * u, y + (ty - 1) * u); g.lineTo(x - 5 * u, y + (ty - 1) * u); g.lineTo(x + 1 * u, y + (ty + 4) * u); g.lineTo(x - 1 * u, y + (ty + 5.5) * u); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(x + 8 * u, y + (ty - 1) * u); g.lineTo(x + 5 * u, y + (ty - 1) * u); g.lineTo(x - 1 * u, y + (ty + 4) * u); g.lineTo(x + 1 * u, y + (ty + 5.5) * u); g.closePath(); g.fill();
+  Rr(-1.5, ty + 3, 3, 2.5, o.shadow ? '#0a0604' : '#d7dbe3');
+  Rr(-9, ty - 1.5, 18, 2, o.shadow ? '#0a0604' : '#d7dbe3');
+  // arms
+  if (o.punch) { Rr(6, ty + 1, 4, 3, dark); Rr(10, ty + 1, 7 * o.punch + 1, 3, dark); Rr(10 + 7 * o.punch, ty + 0.5, 3, 4, skin); }
+  else if (o.grab) { Rr(6, ty - 6, 3, 8, dark); Rr(6, ty - 9, 3, 3, skin); }
+  else { Rr(6, ty, 3, -16 - ty + 6, dark); Rr(6, -12, 3, 2, skin); }
+  if (sit && !o.punch && !o.grab) { Rr(6, -13, 3, 2, skin); }
+  Rr(-9, ty, 3, -16 - ty + 6, dark); Rr(-9, -12, 3, 2, skin);
+  // head
+  const hy = top;
+  Rr(-3, hy, 6, 7, skin); Rr(-3, hy, 1, 7, skinD); Rr(-3.3, hy - 1, 6.6, 1.6, '#120e0e');
+  const eye = o.eyeCol || '#ffd54f';
+  Rr(-2, hy + 2.5, 1.4, 0.8, eye); Rr(0.8, hy + 2.5, 1.4, 0.8, eye);
+  Rr(-1.5, hy + 5, 3, 0.6, '#3a2216');
+  // crown
+  g.fillStyle = gold; g.beginPath(); g.moveTo(x - 3.4 * u, y + (hy - 1) * u); g.lineTo(x - 3 * u, y + (hy - 4) * u); g.lineTo(x - 1.6 * u, y + (hy - 2) * u); g.lineTo(x, y + (hy - 5) * u); g.lineTo(x + 1.6 * u, y + (hy - 2) * u); g.lineTo(x + 3 * u, y + (hy - 4) * u); g.lineTo(x + 3.4 * u, y + (hy - 1) * u); g.closePath(); g.fill();
+  if (!o.shadow) Rr(-0.5, hy - 2.6, 1, 1, '#e53935');
+  if (o.flash) { g.globalAlpha = 0.5; Rr(-9, hy - 4, 18, -hy + 4, '#fff'); g.globalAlpha = 1; }
+}
+// a golden throne built out of Keys
+function drawKeyThrone(g, cx, base, s, t) {
+  const glow = g.createRadialGradient(cx, base - 30 * s, 4, cx, base - 30 * s, 46 * s); glow.addColorStop(0, 'rgba(255,214,90,0.35)'); glow.addColorStop(1, 'rgba(255,214,90,0)');
+  g.fillStyle = glow; g.fillRect(cx - 50 * s, base - 80 * s, 100 * s, 90 * s);
+  R(g, cx - 16 * s, base - 14 * s, 32 * s, 14 * s, '#b8860b'); R(g, cx - 16 * s, base - 14 * s, 32 * s, 2 * s, '#ffd66e'); R(g, cx - 18 * s, base - 2 * s, 36 * s, 3 * s, '#8a6408');
+  for (let i = 0; i < 15; i++) {
+    const a = Math.PI + i / 14 * Math.PI, r = 20 * s + (i % 2) * 3 * s, kx = cx + Math.cos(a) * r, ky = base - 18 * s + Math.sin(a) * r * 1.25;
+    g.save(); g.translate(kx, ky); g.rotate(a + Math.PI / 2 + Math.sin(i * 1.7) * 0.25); g.drawImage(SPR.key, -8 * s * 0.7, -8 * s * 0.7, 16 * s * 0.7, 16 * s * 0.7); g.restore();
+  }
+  for (let i = 0; i < 6; i++) { const kx = cx - 14 * s + i * 5.5 * s; g.save(); g.translate(kx, base - 6 * s); g.rotate(Math.PI / 2 + (i % 2 ? 0.3 : -0.3)); g.drawImage(SPR.key, -5 * s, -5 * s, 10 * s, 10 * s); g.restore(); }
+  for (const sx of [-1, 1]) { g.save(); g.translate(cx + sx * 24 * s, base - 46 * s); g.drawImage(SPR.key, -6 * s, -6 * s, 12 * s, 12 * s); g.restore(); }
+  if (Math.floor(t * 3) % 2) R(g, cx - 1 * s, base - 50 * s, 2 * s, 2 * s, '#fffde7');
+}
+function drawShip5(g, x, y, t, o = {}) { // MASA Five: gold stripes and an acid shield
+  drawShip(g, x, y, t, Object.assign({ pod1: false, pod2: false }, o));
+  x = Math.round(x); y = Math.round(y);
+  poly(g, '#ffb300', [x + 54, y + 8, x + 74, y + 15, x + 54, y + 22]);
+  R(g, x + 8, y + 12, 10, 2, '#ffe082'); R(g, x, y + 17, 54, 1, '#ffb300'); R(g, x + 2, y + 3, 50, 1, '#9ccc65');
+}
+function drawVenus(g, cx, cy, r, t = 0) {
+  g.fillStyle = '#e8c56a'; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill();
+  g.save(); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.clip();
+  for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? 'rgba(255,236,170,0.55)' : 'rgba(196,140,50,0.45)'; g.beginPath(); g.ellipse(cx + Math.sin(t * 0.2 + i) * r * 0.2, cy - r + i * r * 0.32, r * 1.2, r * 0.1, 0.15, 0, TAU); g.fill(); }
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(cx + r * 0.38, cy + r * 0.2, r, 0, TAU); g.fill();
+  g.restore();
+}
+function drawMoon(g, cx, cy, r) {
+  g.fillStyle = '#cfd2d6'; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill();
+  g.fillStyle = '#a7abb1'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(cx + (hash(i, 81) - 0.5) * r * 1.2, cy + (hash(i, 82) - 0.5) * r * 1.2, r * (0.1 + hash(i, 83) * 0.12), 0, TAU); g.fill(); }
+}
+function drawEarth(g, cx, cy, r) {
+  g.fillStyle = '#1e66c8'; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill();
+  g.save(); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.clip(); g.fillStyle = '#43a047';
+  for (const [ox, oy, rr] of [[-0.3, -0.2, 0.35], [0.3, 0.25, 0.3], [0.1, -0.5, 0.2]]) { g.beginPath(); g.arc(cx + ox * r, cy + oy * r, rr * r, 0, TAU); g.fill(); }
+  g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.arc(cx + r * 0.35, cy + r * 0.15, r, 0, TAU); g.fill(); g.restore();
+}
+function venusSky(g, t) {
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#5a2a08'); gr.addColorStop(0.6, '#c07a24'); gr.addColorStop(1, '#e8b050'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 8; i++) { const cx = ((i * 61 + t * (6 + i % 3 * 4)) % (W + 80)) - 40; g.fillStyle = 'rgba(255,210,120,0.35)'; g.beginPath(); g.ellipse(cx, 20 + i * 9, 40, 6, 0, 0, TAU); g.fill(); }
+}
+const C5CREW = ['dj', 'thommas', 'junior', 'ollie', 'blake'];
+
+Object.assign(Cut, {
+  c5title(g, t, p) {
+    R(g, 0, 0, W, H, '#0a0603'); drawStars(g, t * 4); drawVenus(g, 240, 100, 44, t); drawMoon(g, 60, 40, 10);
+    g.drawImage(SPR.dj.down[Math.floor(t * 2) % 2], 110, 96, 48, 48);
+  },
+  // 2025: Ahmed arrives on Venus and kneels to the Key Emperor
+  c5prologue(g, t, p) {
+    R(g, 0, 0, W, H, '#1a0c04'); for (let i = 0; i < 6; i++) R(g, 20 + i * 52, 10, 10, 130, '#3a2410');
+    R(g, 0, 130, W, 50, '#2a1608'); R(g, 120, 130, 80, 50, '#7a1010');
+    const gl = g.createRadialGradient(160, 70, 4, 160, 70, 90); gl.addColorStop(0, 'rgba(255,200,80,0.25)'); gl.addColorStop(1, 'rgba(255,200,80,0)'); g.fillStyle = gl; g.fillRect(0, 0, W, H);
+    R(g, 138, 82, 44, 50, '#6d4c1a'); R(g, 134, 78, 52, 6, '#a07020');
+    if (!p.emperorGone) g.drawImage(SPR.emperor, 140, 60 + Math.round(Math.sin(t * 2)), 40, 52);
+    for (let i = 0; i < 6; i++) { const side = i < 3 ? -1 : 1, k = i % 3; blit(g, SPR.guardkey, 160 + side * (50 + k * 30) - 8, 116 - k * 4, side > 0, 2); }
+    const ax = p.ax != null ? p.ax : 150;
+    if (p.kneel) blit(g, SPR.shadow.up[0], ax, 136, false, 2); else blit(g, SPR.shadow.up[Math.floor(t * 4) % 2], ax, 132, false, 2);
+    if (p.medal) { R(g, ax + 13, 146, 6, 6, '#ffd54f'); }
+  },
+  // 2027: Ahmed kills the Emperor and takes the crown
+  c5coup(g, t, p) {
+    Cut.c5prologue(g, t, Object.assign({}, p, { emperorGone: p.k > 0.5, kneel: false, ax: p.seated ? -99 : p.ax }));
+    if (p.k > 0 && p.k <= 0.5) { g.fillStyle = `rgba(255,255,255,${p.k})`; g.fillRect(0, 0, W, H); }
+    if (p.k > 0.5) { for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; R(g, 160 + Math.cos(a) * (p.k - 0.5) * 140, 90 + Math.sin(a) * (p.k - 0.5) * 80, 3, 3, '#e0b030'); } }
+    if (p.seated) drawRegent(g, 160, 128, 2.2, t, { sit: true, shadow: true });
+  },
+  hq5(g, t, p) {
+    Cut.briefing(g, t, Object.assign({}, p, { suitcase: false }));
+    R(g, 96, 14, 128, 70, '#f5f5f5'); drawVenus(g, 134, 46, 18, t); drawMoon(g, 196, 46, 12);
+    txtOn(g, 'VENUS', 134, 68, '#b26a00'); txtOn(g, 'MOON', 196, 62, '#455a64');
+    g.strokeStyle = '#e53935'; g.lineWidth = 2; g.beginPath(); g.arc(196, 46, 16, 0, TAU); g.stroke(); txtOn(g, 'AHMED?', 196, 72, '#e53935');
+    R(g, 30, 84, 190, 40, '#2a2f44'); R(g, 20, 118, 280, 10, '#5d4037');
+    const bob = w => p.talker === w ? Math.round(Math.sin(t * 14)) : 0;
+    blit(g, SPR.boss.down[0], 250, 84 + bob('boss'), false, 2);
+    (p.civ ? ['dj_civ', 'thommas', 'junior', 'ollie', 'blake'] : C5CREW).forEach((id, i) => { const who = id.replace('_civ', ''); const im = SPR[id].down[0]; blit(g, im, 14 + i * 44, 122 - im.height * 2 + bob(who), false, 2); });
+  },
+  space5(g, t, p) {
+    R(g, 0, 0, W, H, '#07040a'); drawStars(g, t * 30);
+    const day = p.day || 1; drawVenus(g, 262, 60, 6 + day * 7, t);
+    drawShip5(g, 90 + Math.sin(t * 0.8) * 4, 92 + Math.sin(t * 1.3) * 3, t, p);
+  },
+  venus(g, t, p) {
+    venusSky(g, t);
+    R(g, 0, 118, W, 62, '#9a6a2a'); for (let i = 0; i < 14; i++) { g.fillStyle = '#7a5020'; g.beginPath(); g.ellipse(hash(i, 91) * W, 126 + hash(i, 92) * 50, 5 + hash(i, 93) * 10, 2 + hash(i, 94) * 2, 0, 0, TAU); g.fill(); }
+    for (let i = 0; i < 4; i++) { g.fillStyle = '#b5e03a'; g.beginPath(); g.ellipse(40 + i * 80, 160 - (i % 2) * 12, 16, 4, 0, 0, TAU); g.fill(); }
+    // the Key palace on the horizon
+    R(g, 220, 70, 70, 50, '#6d4c1a'); R(g, 230, 50, 12, 70, '#8a6408'); R(g, 268, 50, 12, 70, '#8a6408'); poly(g, '#ffd54f', [228, 50, 236, 36, 244, 50]); poly(g, '#ffd54f', [266, 50, 274, 36, 282, 50]); R(g, 246, 96, 18, 24, '#2a1608');
+    drawShip5(g, p.shipX != null ? p.shipX : 40, p.shipY != null ? p.shipY : 98, t, { noFlame: !p.flying });
+    (p.crew || []).forEach((id, i) => { const im = SPR[id].side[Math.floor(t * 6 + i) % 2]; blit(g, im, (p.cx != null ? p.cx : 120) + i * 18, 144 - im.height, true); });
+  },
+  // the great door, the crew in front of it, and what's behind it
+  throne(g, t, p) {
+    R(g, 0, 0, W, H, '#1a1006'); for (let i = 0; i < 3; i++) R(g, 10 + i * 56, 0, 12, 150, '#3a2810');
+    R(g, 0, 150, W, 30, '#3a2610'); for (let x = 0; x < W; x += 20) R(g, x, 150, 1, 30, '#2a1a08'); R(g, 0, 150, 170, 30, '#6b5320');
+    // the doorway (x 170..310)
+    R(g, 166, 20, 148, 132, '#5a3c10'); R(g, 170, 24, 140, 128, '#120804');
+    if (p.doorGone) {
+      g.save(); g.beginPath(); g.rect(170, 24, 140, 128); g.clip();
+      R(g, 170, 24, 140, 128, '#2a0c06'); R(g, 214, 120, 52, 32, '#7a1010');
+      for (const sx of [186, 294]) { R(g, sx - 2, 70, 4, 26, '#5d4037'); g.fillStyle = Math.floor(t * 8) % 2 ? '#ff9800' : '#ffd54f'; g.beginPath(); g.ellipse(sx, 68, 4, 6, 0, 0, TAU); g.fill(); }
+      drawKeyThrone(g, 240, 148, 1.2, t);
+      if (p.ahmedOn !== false && !p.ax) drawRegent(g, 240, 144, 1.3, t, { sit: true, eyeCol: p.eyes });
+      g.restore();
+    } else if (!p.door) {
+      R(g, 172, 26, 136, 124, '#8a6408'); R(g, 176, 30, 62, 116, '#a07020'); R(g, 242, 30, 62, 116, '#a07020'); R(g, 238, 26, 4, 124, '#4e342e');
+      g.drawImage(SPR.key, 216, 70, 48, 48);
+      for (let i = 0; i < (p.tries || 0); i++) R(g, 180 + i * 8, 136, 5, 5, '#ff5252');
+      if (p.rumble) FX.doShake(1);
+    }
+    if (p.ax) drawRegent(g, p.ax, p.ay || 156, 1.3, t, { sit: false, grab: p.grab, punch: p.punch, flip: p.aflip !== false, eyeCol: p.eyes });
+    const crew = p.crew || C5CREW;
+    crew.forEach((id, i) => {
+      const c = (p.pos && p.pos[id]) || {}, x = c.x != null ? c.x : 30 + i * 26, y = c.y != null ? c.y : 158;
+      if (c.gone) return;
+      const im = SPR[id].side[c.walk ? Math.floor(t * 6 + i) % 2 : 0];
+      g.save(); g.translate(Math.round(x), Math.round(y)); if (c.rot) g.rotate(c.rot); if (c.down) g.rotate(-Math.PI / 2); g.scale(-1, 1);
+      g.drawImage(im, -16, -32, 32, 32);
+      if (c.noArm) { R(g, -10, -16, 6, 10, '#1a1006'); R(g, -6, -16, 2, 2, '#b71c1c'); }
+      if (c.hole) { R(g, -4, -14, 7, 5, '#1a1006'); R(g, -5, -15, 1, 7, '#b71c1c'); R(g, 3, -15, 1, 7, '#b71c1c'); }
+      g.restore();
+    });
+    if (p.door) { const d = p.door; g.save(); g.translate(d.x, d.y); g.rotate(d.r || 0); R(g, -68, -62, 136, 124, '#8a6408'); R(g, -64, -58, 128, 116, '#a07020'); R(g, -2, -62, 4, 124, '#4e342e'); g.drawImage(SPR.key, -24, -24, 48, 48); g.restore(); }
+    if (p.smoke) { g.fillStyle = `rgba(90,80,70,${p.smoke})`; g.fillRect(0, 0, W, H); }
+  },
+  // the volley: the crew thrown off Venus, all the way home
+  volley(g, t, p) {
+    const k = p.k || 0;
+    if (k < 0.5) { venusSky(g, t); R(g, 0, 150 + k * 200, W, 40, '#9a6a2a'); }
+    else { R(g, 0, 0, W, H, '#05060f'); drawStars(g, t * 80); drawEarth(g, 160 + (1 - k) * 200, 90, 10 + (k - 0.5) * 120); }
+    (p.who || ['dj', 'thommas', 'junior', 'ollie']).forEach((id, i) => {
+      const x = 60 + i * 60 + Math.sin(t * 3 + i) * 10, y = 90 + Math.cos(t * 2 + i * 1.3) * 20;
+      g.save(); g.translate(x, y); g.rotate(t * (4 + i)); g.drawImage(SPR[id].down[0], -16, -16, 32, 32); g.restore();
+    });
+  },
+  earth5(g, t, p) {
+    R(g, 0, 0, W, H, '#0b1026'); drawStars(g, 0); drawMoon(g, 270, 30, 12);
+    R(g, 0, 120, W, 60, '#2e4a1e'); for (let i = 0; i < 30; i++) R(g, hash(i, 101) * W, 122 + hash(i, 102) * 56, 1, 3, '#3d6a24');
+    g.fillStyle = '#1a1208'; g.beginPath(); g.ellipse(160, 140, 90, 18, 0, 0, TAU); g.fill(); g.fillStyle = '#2a1e10'; g.beginPath(); g.ellipse(160, 138, 80, 14, 0, 0, TAU); g.fill();
+    for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(120,120,120,${0.25 - i * 0.03})`; g.beginPath(); g.arc(160 + Math.sin(t + i) * 10, 120 - i * 14 - (t * 8) % 14, 10 + i * 3, 0, TAU); g.fill(); }
+    (p.crew || ['dj', 'thommas', 'junior', 'ollie']).forEach((id, i) => { const im = SPR[id].side[0]; g.save(); g.translate(100 + i * 36, 142); g.rotate(p.up && p.up.includes(id) ? 0 : Math.PI / 2); g.drawImage(im, -16, -32, 32, 32); g.restore(); });
+  }
+});
+
 // ================= SHIPS: maps, furniture, collision, world drawing =================
 const TS = 16, MW = 40, MH = 22;
 // The current map lives in these shared objects; loadMap() refills them in place.
@@ -1432,6 +1645,64 @@ defMap('caves', {
     F('circle', 'circle', 32, 9, 5, 5, { solid: false }); F('altar', 'altar', 33, 4, 3, 1, { label: 'Altar' });
     F('cand1', 'candles', 31, 4, 1, 1, { solid: false }); F('cand2', 'candles', 37, 4, 1, 1, { solid: false }); F('cand3', 'candles', 31, 16, 1, 1, { solid: false }); F('cand4', 'candles', 37, 16, 1, 1, { solid: false });
     F('crys6', 'crystal', 30, 19, 1, 1, { solid: false }); F('crys7', 'crystal', 38, 19, 1, 1, { solid: false });
+  }
+});
+
+// ================= 2027 MAPS: the MASA Five, and the Key palace on Venus =================
+Object.assign(FURN_EXTRA, {
+  acid(g, f) { const { x, y, w, h } = f; g.fillStyle = '#6a7a10'; g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, TAU); g.fill(); g.fillStyle = '#b5e03a'; g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w / 2 - 3, h / 2 - 3, 0, 0, TAU); g.fill(); R(g, x + w / 3, y + h / 3, 3, 2, '#eaff9a'); },
+  keyhut(g, f) { const { x, y, w, h } = f; R(g, x + 2, y + 8, w - 4, h - 8, '#8a6408'); poly(g, '#e0b030', [x, y + 10, x + w / 2, y - 4, x + w, y + 10]); R(g, x + w / 2 - 4, y + h - 10, 8, 10, '#2a1608'); blit(g, SPR.key, x + w / 2 - 8, y - 6); },
+  pillar(g, f) { const { x, y, w, h } = f; R(g, x + 3, y - 8, w - 6, h + 8, '#b8860b'); R(g, x + 3, y - 8, 3, h + 8, '#ffd66e'); R(g, x + 1, y - 10, w - 2, 4, '#ffd54f'); R(g, x + 1, y + h - 4, w - 2, 4, '#8a6408'); },
+  banner(g, f) { const { x, y } = f; R(g, x + 3, y - 6, 10, 18, '#b71c1c'); poly(g, '#b71c1c', [x + 3, y + 12, x + 8, y + 16, x + 13, y + 12]); blit(g, SPR.key, x, y - 4); },
+  brazier(g, f) { const { x, y } = f; R(g, x + 4, y + 6, 8, 8, '#5d4037'); g.fillStyle = Math.floor(World.t * 8 + x) % 2 ? '#ff9800' : '#ffd54f'; g.beginPath(); g.ellipse(x + 8, y + 4, 4, 6, 0, 0, TAU); g.fill(); },
+  bigdoor(g, f) { if (f.on === false) { R(g, f.x, f.y, f.w, f.h, '#120a04'); return; } const { x, y, w, h } = f; R(g, x, y - 4, w, h + 4, '#4e342e'); R(g, x + 2, y - 2, w - 4, h, '#a07020'); R(g, x + w / 2 - 1, y, 2, h - 2, '#4e342e'); blit(g, SPR.key, x + w / 2 - 8, y + h / 2 - 8); for (let i = 0; i < (f.tries || 0); i++) R(g, x + 2 + (i % 3) * 4, y + 2 + Math.floor(i / 3) * 4, 2, 2, '#ff5252'); },
+  keythrone(g, f) { drawKeyThrone(g, f.x + f.w / 2, f.y + f.h, 0.75, World.t); },
+  spears(g, f) { const { x, y, w } = f; for (let i = 0; i < w / 6; i++) { R(g, x + 2 + i * 6, y, 1, 14, '#5d4037'); R(g, x + 1 + i * 6, y - 2, 3, 3, '#cfd8dc'); } }
+});
+
+// the MASA Five is the same model again, in gold
+defMap('masa5', Object.assign({}, MAPDEF.masa4, {
+  id: 'masa5',
+  rooms: Object.fromEntries(Object.entries(MAPDEF.masa2.rooms).map(([k, v]) => [k, v.slice(0, 5).concat([{ quarters: '#5a4a1f', mess: '#6a4a3a', armory: '#4a4430', airlock: '#55513f', bridge: '#3a3014', corridor: '#605a48', cargo: '#5a4a36', systems: '#4f4a30', washroom: '#a8a084', engine: '#403c2e' }[k] || v[5]])])),
+  planetSize() { return 4 + Story.day * 3; }
+}));
+
+// Venus: the landing site, the acid fields, the Key barracks, and the palace
+defMap('venus', {
+  rooms: {
+    pad: [1, 1, 8, 8, 'LANDING SITE', '#a8742c'], swamp: [9, 3, 20, 6, 'ACID FIELDS', '#8a6a1e'], barracks: [21, 1, 30, 8, 'KEY BARRACKS', '#5a3a14'],
+    steps: [24, 9, 26, 12, 'PALACE STEPS', '#b8902e'], hall: [10, 13, 31, 20, 'PALACE HALL', '#6b5320'], throne: [1, 10, 8, 20, 'THRONE ROOM', '#4a1a10']
+  },
+  doors: [[9, 15, 'hall'], [9, 16, 'hall'], [9, 17, 'hall']],
+  planetSize() { return 0; },
+  floor(g, x, y, room, px, py, base) {
+    R(g, px, py, TS, TS, base);
+    if (room === 'pad' || room === 'swamp') { const k = hash(x, y); if (k > 0.6) R(g, px + 2 + k * 8, py + 4, 4, 2, 'rgba(0,0,0,0.15)'); if (k < 0.15) R(g, px + 6, py + 9, 2, 2, '#c8e04a'); }
+    else if (room === 'hall' || room === 'steps') { if ((x + y) % 2) R(g, px, py, TS, TS, 'rgba(255,214,110,0.12)'); R(g, px, py, TS, 1, 'rgba(0,0,0,0.2)'); R(g, px, py, 1, TS, 'rgba(0,0,0,0.2)'); if (room === 'hall' && y >= 16 && y <= 17) R(g, px, py, TS, TS, '#8e1b1b'); }
+    else if (room === 'throne') { if (x >= 3 && x <= 6) R(g, px, py, TS, TS, '#7a1010'); if ((x + y) % 2) R(g, px, py, TS, TS, 'rgba(255,200,80,0.06)'); }
+    else { R(g, px, py, TS, 1, 'rgba(0,0,0,0.25)'); if (y % 2) R(g, px + 8, py, 1, TS, 'rgba(0,0,0,0.25)'); else R(g, px, py, 1, TS, 'rgba(0,0,0,0.25)'); }
+  },
+  wall(g, x, y, px, py) {
+    const below = y + 1 < MH ? GRID[y + 1][x] : null;
+    if (below === 'hall' || below === 'throne' || below === 'steps') { R(g, px, py, TS, TS, '#5a3c10'); R(g, px, py + 2, TS, 1, '#8a6408'); R(g, px, py + 12, TS, 4, '#3a2608'); if (x % 3 === 0) R(g, px + 6, py + 4, 4, 6, '#ffd54f'); return; }
+    if (below === 'barracks') { R(g, px, py, TS, TS, '#3a2410'); R(g, px, py + 12, TS, 4, '#2a1608'); return; }
+    R(g, px, py, TS, TS, '#c07a24'); const k = hash(x * 3, y * 7); g.fillStyle = 'rgba(255,220,140,0.35)'; g.beginPath(); g.ellipse(px + 4 + k * 8, py + 6, 6, 2, 0, 0, TAU); g.fill();
+    if (below) { R(g, px, py + 12, TS, 4, '#7a4a14'); }
+  },
+  door(g, x, y, r, px, py) { R(g, px, py, TS, TS, '#6b5320'); },
+  furn() {
+    F('ship5', 'crate', 2, 1, 3, 2, { label: 'The MASA Five' });
+    F('acid1', 'acid', 11, 3, 2, 1); F('acid2', 'acid', 15, 5, 3, 1); F('acid3', 'acid', 18, 3, 1, 1); F('acid4', 'acid', 5, 6, 2, 1);
+    F('hut1', 'keyhut', 22, 1, 2, 2); F('hut2', 'keyhut', 28, 1, 2, 2); F('hut3', 'keyhut', 22, 6, 2, 2); F('hut4', 'keyhut', 28, 6, 2, 2);
+    F('spears1', 'spears', 25, 1, 2, 1, { label: 'Spear rack' }); F('brz1', 'brazier', 26, 4, 1, 1, { solid: false });
+    F('pil1', 'pillar', 12, 13, 1, 1); F('pil2', 'pillar', 17, 13, 1, 1); F('pil3', 'pillar', 22, 13, 1, 1); F('pil4', 'pillar', 28, 13, 1, 1);
+    F('pil5', 'pillar', 12, 20, 1, 1); F('pil6', 'pillar', 17, 20, 1, 1); F('pil7', 'pillar', 22, 20, 1, 1); F('pil8', 'pillar', 28, 20, 1, 1);
+    F('ban1', 'banner', 14, 13, 1, 1, { solid: false }); F('ban2', 'banner', 20, 13, 1, 1, { solid: false }); F('ban3', 'banner', 26, 13, 1, 1, { solid: false });
+    F('brz2', 'brazier', 10, 14, 1, 1, { solid: false }); F('brz3', 'brazier', 10, 19, 1, 1, { solid: false });
+    const bd = F('bigdoor', 'bigdoor', 9, 15, 1, 3, { label: 'The great door' }); SPOTS.bigdoor = { id: 'bigdoor', x: 10 * TS + 8, y: 16 * TS + 10, label: 'The great door', f: bd };
+    F('throneseat', 'keythrone', 3, 11, 3, 3, { solid: true });
+    F('brz4', 'brazier', 1, 11, 1, 1, { solid: false }); F('brz5', 'brazier', 7, 11, 1, 1, { solid: false });
+    F('ban4', 'banner', 2, 10, 1, 1, { solid: false }); F('ban5', 'banner', 6, 10, 1, 1, { solid: false });
   }
 });
 
@@ -2940,7 +3211,7 @@ const GUNS = {
 };
 const Arms = {
   owned: ['shotgun'], cur: 'shotgun', rockets: 0,
-  pool() { return Story.ch === 2 ? C2 : Story.ch === 4 ? C3 : Story.ch === 5 ? C4 : null; },
+  pool() { return Story.ch === 2 ? C2 : Story.ch === 4 ? C3 : Story.ch === 5 ? C4 : Story.ch === 6 ? C5 : null; },
   set(list, cur) { this.owned = list.slice(); this.equip(cur || list[0]); this.sync(); },
   sync() { const pool = this.pool(); if (pool) { pool.guns = this.owned.slice(); pool.rockets = this.rockets; } },
   equip(g) { if (!GUNS[g]) return; this.cur = g; const p = World.player; if (p) p.gunImg = SPR[GUNS[g].spr]; },
@@ -3269,7 +3540,7 @@ const Story = {
     const t = this.current(); return t ? this.posOf(t.spot) : this.posOf('bunk');
   },
   clockText() {
-    const hullTxt = this.ch === 2 && !Stealth.active ? `   HULL ${C2.hull}%` + (C2.hasBlaster ? `   AMMO ${Math.floor(C2.ammo)}` : '') : this.ch === 4 ? C3.hudText() : this.ch === 5 ? C4.hudText() : this.ch === 1 && typeof C1 !== 'undefined' ? C1.hudText() : '';
+    const hullTxt = this.ch === 2 && !Stealth.active ? `   HULL ${C2.hull}%` + (C2.hasBlaster ? `   AMMO ${Math.floor(C2.ammo)}` : '') : this.ch === 4 ? C3.hudText() : this.ch === 5 ? C4.hudText() : this.ch === 6 ? C5.hudText() : this.ch === 1 && typeof C1 !== 'undefined' ? C1.hudText() : '';
     if (this.clockLabel) return this.clockLabel + hullTxt;
     const m = Math.floor(this.clock), hh = Math.floor(m / 60), mm = m % 60;
     return `DAY ${this.day}  ${String(hh).padStart(2, '0')}:${String(Math.floor(mm / 10) * 10).padStart(2, '0')}` + hullTxt;
@@ -3284,12 +3555,12 @@ const Story = {
     if (this.clock >= 1320 && !this.dayDone) { this.clock = 1320; this.clockOn = false; Script.run(gPassOut); }
   },
   enterRoom(r) { const f = this.roomTrig[r]; if (f) { delete this.roomTrig[r]; Script.run(f); } },
-  interact(n) { if (this.ch === 2) { Script.run(gC2Interact, n); return; } if (this.ch === 4) { Script.run(gC3Interact, n); return; } if (this.ch === 5) { Script.run(gC4Interact, n); return; } if (n.kind === 'npc' || n.kind === 'body') Script.run(this.ch === 1 ? gC1Talk : gTalk, n.id); else Script.run(gSpot, n.id); },
+  interact(n) { if (this.ch === 6) { Script.run(gC5Interact, n); return; } if (this.ch === 2) { Script.run(gC2Interact, n); return; } if (this.ch === 4) { Script.run(gC3Interact, n); return; } if (this.ch === 5) { Script.run(gC4Interact, n); return; } if (n.kind === 'npc' || n.kind === 'body') Script.run(this.ch === 1 ? gC1Talk : gTalk, n.id); else Script.run(gSpot, n.id); },
   taskDone(t) {
     t.done = true; UI.toast('Task complete: ' + t.text);
     if (this.mode === 'day' && this.tasks.every(q => q.done)) setTimeout(() => UI.toast('All tasks done! Head to your bunk.', '#ffd54f'), 900);
   },
-  checkpoint(stage, extra = {}) { if (this.ch === 5) { Save.d.cp4 = Object.assign({ stage, state: C4.snapshot() }, extra); Save.d.lastCh = 5; Save.write(); return; } if (this.ch === 4) { Save.d.cp3 = Object.assign({ stage, state: C3.snapshot() }, extra); Save.d.lastCh = 4; Save.write(); return; } if (this.ch === 2) { Save.d.cp2 = Object.assign({ stage, state: C2.snapshot() }, extra); Save.d.lastCh = 2; } else { Save.d.cp = Object.assign({ stage, state: C1.snapshot() }, extra); Save.d.lastCh = 1; } Save.write(); }
+  checkpoint(stage, extra = {}) { if (this.ch === 6) { Save.d.cp5 = Object.assign({ stage, state: C5.snapshot() }, extra); Save.d.lastCh = 6; Save.write(); return; } if (this.ch === 5) { Save.d.cp4 = Object.assign({ stage, state: C4.snapshot() }, extra); Save.d.lastCh = 5; Save.write(); return; } if (this.ch === 4) { Save.d.cp3 = Object.assign({ stage, state: C3.snapshot() }, extra); Save.d.lastCh = 4; Save.write(); return; } if (this.ch === 2) { Save.d.cp2 = Object.assign({ stage, state: C2.snapshot() }, extra); Save.d.lastCh = 2; } else { Save.d.cp = Object.assign({ stage, state: C1.snapshot() }, extra); Save.d.lastCh = 1; } Save.write(); }
 };
 
 // ---------------- crew dialogue (per day) ----------------
@@ -3444,7 +3715,7 @@ function* gTalk(id) {
   }
   if (Story.mode === 'day') n.dir = old;
 }
-const meNow = () => Story.ch === 5 ? 'thommas' : Story.ch === 4 ? me3() : 'callum';
+const meNow = () => Story.ch === 6 ? 'dj' : Story.ch === 5 ? 'thommas' : Story.ch === 4 ? me3() : 'callum';
 function* gBunk() {
   if (Story.mode !== 'day') { yield say(meNow(), 'No time to sleep!'); return; }
   const left = Story.tasks.filter(t => !t.done).length;
@@ -5749,8 +6020,11 @@ const CREDITS3 = ['CALLUM RESURRECTION', '2021', '', 'STARRING', 'Zombie Callum 
 const ENDINGS4 = [['ahmed', 'THE END?', 'Ahmed walks again', '#ce93d8']];
 const CREDITS4 = ['THE MERCURY MISSION', '2023', '', 'STARRING', 'Thommas M.', 'Junior Tf.', 'Ollie', 'Blake', '', 'AND', 'The Boss', 'Gary, Nan, Kev, Tina', 'Dave (and his keys)', '', 'SPECIAL APPEARANCE', 'The Key Abomination', 'Ahmed A. Alamin', '',
   'IN MEMORY OF', 'Marcus K.', 'Callum B. Cheese (some of him)', '', 'STORY', 'The Saturn Incident crew', '', 'GAME BUILT WITH', 'Claude', '', 'THANKS FOR PLAYING!'];
-const ENDINGS_ALL = ENDINGS.length + ENDINGS2.length + ENDINGS3.length + ENDINGS4.length;
-const endFound = () => ENDINGS.filter(e => Save.d.endings[e[0]]).length + ENDINGS2.filter(e => (Save.d.endings2 || {})[e[0]]).length + ENDINGS3.filter(e => (Save.d.endings3 || {})[e[0]]).length + ENDINGS4.filter(e => (Save.d.endings4 || {})[e[0]]).length;
+const ENDINGS5 = [['regent', 'THE END?', 'All hail the Grand Regent', '#ffd54f']];
+const CREDITS5 = ['THE VENUS MISSION', '2027', '', 'STARRING', 'Derek "DJ" Burke', 'Thommas M.', 'Junior Tf.', 'Ollie', 'Blake', '', 'AND', 'The Boss', 'Emperor Keyzar', 'The Royal Key Guard', '',
+  'INTRODUCING', 'Grand Regent Ahmed', 'Protector of Keys', '', 'IN MEMORY OF', "Ollie's arm", '', 'STORY', 'The Saturn Incident crew', '', 'GAME BUILT WITH', 'Claude', '', 'THANKS FOR PLAYING!'];
+const ENDINGS_ALL = ENDINGS.length + ENDINGS2.length + ENDINGS3.length + ENDINGS4.length + ENDINGS5.length;
+const endFound = () => ENDINGS.filter(e => Save.d.endings[e[0]]).length + ENDINGS2.filter(e => (Save.d.endings2 || {})[e[0]]).length + ENDINGS3.filter(e => (Save.d.endings3 || {})[e[0]]).length + ENDINGS4.filter(e => (Save.d.endings4 || {})[e[0]]).length + ENDINGS5.filter(e => (Save.d.endings5 || {})[e[0]]).length;
 function* gStart() { C1.reset(); yield fadeOut(0.5); yield* gIntro(); }
 function* gContinue(cp) {
   C1.restore(cp && cp.state); yield fadeOut(0.5);
@@ -5765,9 +6039,9 @@ const Game = {
   clearPlay() { Script.clear(); Combat.stop(); Stealth.stop(); Story.zeroG = false; UI.dlg = null; UI.board = null; Mini.active = false; Story.hud = false; Story.clockOn = false; Story.banner = null; this.paused = false; Input.pad = false; Parts.list = []; },
   toTitle(now) { const f = () => { this.clearPlay(); this.mode = 'title'; this.buildTitle(); Music.play('title'); FX.fadeTo(0, 0.8); Scene.set('black'); }; if (now) f(); else this.pending = f; },
   restart(fn, ...a) { this.pending = () => { this.clearPlay(); this.mode = 'play'; Script.run(fn, ...a); }; },
-  openCredits(fromEnd, ch = 1) { this.pending = () => { this.clearPlay(); this.mode = 'credits'; this.credits = { y: H + 6, lines: ch === 4 ? CREDITS4 : ch === 3 ? CREDITS3 : ch === 2 ? CREDITS2 : CREDITS }; Music.play(fromEnd ? 'victory' : 'title'); FX.fadeTo(0, 0.6); }; },
+  openCredits(fromEnd, ch = 1) { this.pending = () => { this.clearPlay(); this.mode = 'credits'; this.credits = { y: H + 6, lines: ch === 5 ? CREDITS5 : ch === 4 ? CREDITS4 : ch === 3 ? CREDITS3 : ch === 2 ? CREDITS2 : CREDITS }; Music.play(fromEnd ? 'victory' : 'title'); FX.fadeTo(0, 0.6); }; },
   buildTitle() {
-    const has = !!(Save.d.cp || Save.d.cp2 || Save.d.cp3 || Save.d.cp4);
+    const has = !!(Save.d.cp || Save.d.cp2 || Save.d.cp3 || Save.d.cp4 || Save.d.cp5);
     this.menu = makeMenu([
       { label: 'New Game', fn: () => this.openChapters() }, { label: 'Continue', dis: !has, fn: () => this.cont() },
       { label: 'Settings', fn: () => this.openSettings('title') }, { label: 'Endings', fn: () => { this.mode = 'endings'; } },
@@ -5778,14 +6052,15 @@ const Game = {
     this.mode = 'chapters';
     this.cmenu = makeMenu([
       { label: '2017: The Saturn Incident', fn: () => this.newGame(1) }, { label: '2019: The Retrieval Mission', fn: () => this.newGame(2) },
-      { label: '2021: Callum Resurrection', fn: () => this.newGame(4) }, { label: '2023: The Mercury Mission', fn: () => this.newGame(5) },
+      { label: '2021: Callum Resurrection', fn: () => this.newGame(4) }, { label: '2023: The Mercury Mission', fn: () => this.newGame(5) }, { label: '2027: The Venus Mission', fn: () => this.newGame(6) },
       { label: 'Endless Drift (solo)', fn: () => { this.clearPlay(); this.mode = 'play'; Script.run(gDrift); } }, { label: 'Test mode: play any day', fn: () => this.openTest() }, { label: 'Back', fn: () => { this.mode = 'title'; } }]);
   },
-  newGame(ch = 1) { const cp = ch === 5 ? Save.d.cp4 : ch === 4 ? Save.d.cp3 : ch === 2 ? Save.d.cp2 : Save.d.cp; if (cp) this.confirm = { text: `Start ${ch === 5 ? '2023' : ch === 4 ? '2021' : ch === 2 ? '2019' : '2017'} from the beginning? Your saved progress in it will be replaced.`, yes: () => this.startNew(ch), sel: 0 }; else this.startNew(ch); },
-  startNew(ch = 1) { this.clearPlay(); this.mode = 'play'; if (ch === 5) { Save.d.cp4 = null; Save.d.lastCh = 5; Save.write(); Story.ch = 5; Script.run(gC4Start); } else if (ch === 4) { Save.d.cp3 = null; Save.d.lastCh = 4; Save.write(); Story.ch = 4; Script.run(gC3Start); } else if (ch === 2) { Save.d.cp2 = null; Save.d.lastCh = 2; Save.write(); Story.ch = 2; Script.run(gC2Start); } else { Save.d.cp = null; Save.d.lastCh = 1; Save.write(); Story.ch = 1; Script.run(gStart); } },
+  newGame(ch = 1) { const cp = ch === 6 ? Save.d.cp5 : ch === 5 ? Save.d.cp4 : ch === 4 ? Save.d.cp3 : ch === 2 ? Save.d.cp2 : Save.d.cp; if (cp) this.confirm = { text: `Start ${ch === 6 ? '2027' : ch === 5 ? '2023' : ch === 4 ? '2021' : ch === 2 ? '2019' : '2017'} from the beginning? Your saved progress in it will be replaced.`, yes: () => this.startNew(ch), sel: 0 }; else this.startNew(ch); },
+  startNew(ch = 1) { this.clearPlay(); this.mode = 'play'; if (ch === 6) { Save.d.cp5 = null; Save.d.lastCh = 6; Save.write(); Story.ch = 6; Script.run(gC5Start); } else if (ch === 5) { Save.d.cp4 = null; Save.d.lastCh = 5; Save.write(); Story.ch = 5; Script.run(gC4Start); } else if (ch === 4) { Save.d.cp3 = null; Save.d.lastCh = 4; Save.write(); Story.ch = 4; Script.run(gC3Start); } else if (ch === 2) { Save.d.cp2 = null; Save.d.lastCh = 2; Save.write(); Story.ch = 2; Script.run(gC2Start); } else { Save.d.cp = null; Save.d.lastCh = 1; Save.write(); Story.ch = 1; Script.run(gStart); } },
   cont() {
-    const L = Save.d.lastCh, pickCh = (L === 5 && Save.d.cp4) ? 5 : (L === 4 && Save.d.cp3) ? 4 : (L === 2 && Save.d.cp2) ? 2 : (L === 1 && Save.d.cp) ? 1 : Save.d.cp ? 1 : Save.d.cp2 ? 2 : Save.d.cp3 ? 4 : 5;
-    if (pickCh === 5) { this.cont4(true); return; } if (pickCh === 4) { this.cont3(true); return; } if (pickCh === 2) { this.cont2(true); return; } const cp = Save.d.cp; this.clearPlay(); this.mode = 'play'; Story.ch = 1; Script.run(gContinue, cp); },
+    const L = Save.d.lastCh, pickCh = (L === 6 && Save.d.cp5) ? 6 : (L === 5 && Save.d.cp4) ? 5 : (L === 4 && Save.d.cp3) ? 4 : (L === 2 && Save.d.cp2) ? 2 : (L === 1 && Save.d.cp) ? 1 : Save.d.cp ? 1 : Save.d.cp2 ? 2 : Save.d.cp3 ? 4 : Save.d.cp4 ? 5 : 6;
+    if (pickCh === 6) { this.cont5(true); return; } if (pickCh === 5) { this.cont4(true); return; } if (pickCh === 4) { this.cont3(true); return; } if (pickCh === 2) { this.cont2(true); return; } const cp = Save.d.cp; this.clearPlay(); this.mode = 'play'; Story.ch = 1; Script.run(gContinue, cp); },
+  cont5(now) { const f = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 6; Script.run(gC5Continue, Save.d.cp5); }; if (now) f(); else this.pending = f; },
   cont4(now) { const f = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 5; Script.run(gC4Continue, Save.d.cp4); }; if (now) f(); else this.pending = f; },
   cont3(now) { const f = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 4; Script.run(gC3Continue, Save.d.cp3); }; if (now) f(); else this.pending = f; },
   cont2(now) { const f = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 2; Script.run(gC2Continue, Save.d.cp2); }; if (now) f(); else this.pending = f; },
@@ -5806,7 +6081,7 @@ const Game = {
   closeSettings() { this.showSettings = false; if (this.settingsFrom === 'title') this.buildTitle(); },
   pause() {
     if (this.mode !== 'play' || this.paused) return; this.paused = true; sfx('select'); Input.pad = false; Input.vt = {};
-    const crew = (Story.ch === 2 || Story.ch === 4 || Story.ch === 1 || Story.ch === 5) && Scene.bg === 'ship' && !Stealth.active && !Combat.active ? [{ label: 'Crew status', fn: () => { this.paused = false; Script.run(function* () { yield board(null, null, 'CREW STATUS'); }); } }] : [];
+    const crew = (Story.ch === 2 || Story.ch === 4 || Story.ch === 1 || Story.ch === 5 || Story.ch === 6) && Scene.bg === 'ship' && !Stealth.active && !Combat.active ? [{ label: 'Crew status', fn: () => { this.paused = false; Script.run(function* () { yield board(null, null, 'CREW STATUS'); }); } }] : [];
     this.pmenu = makeMenu([{ label: 'Resume', fn: () => { this.paused = false; } }, ...crew, { label: 'Settings', fn: () => this.openSettings('pause') },
       { label: 'Quit to title', fn: () => { this.confirm = { text: 'Quit to the title screen? Continue will start you from your last checkpoint.', sel: 0, yes: () => this.toTitle(true) }; } }]);
   },
@@ -5903,19 +6178,19 @@ const Game = {
       if (this.paused) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(0, 0, W, H); box(90, 46, 140, 72); txt('PAUSED', 160, 51, '#ffd54f', 10, 'center'); menuDraw(this.pmenu, 96, 66, 128, 16, 8.5); }
     } else if (this.mode === 'title') {
       txt('THE 2017', 18, 12, '#ff8a80', 10); txt('SATURN', 16, 24, '#ffd54f', 28, 'left', '#7a3b00'); txt('INCIDENT', 16, 52, '#ffd54f', 28, 'left', '#7a3b00');
-      txt('+ 2019 RETRIEVAL MISSION', 18, 82, '#80deea', 6.5); txt('+ 2021 CALLUM RESURRECTION', 18, 89, '#c5e1a5', 6.5); txt('+ 2023 THE MERCURY MISSION', 18, 96, '#ce93d8', 6.5);
+      txt('+ 2019 RETRIEVAL MISSION', 18, 82, '#80deea', 6.5); txt('+ 2021 CALLUM RESURRECTION', 18, 89, '#c5e1a5', 6.5); txt('+ 2023 THE MERCURY MISSION', 18, 96, '#ce93d8', 6.5); txt('+ 2027 VENUS', 120, 96, '#ffd54f', 6.5);
       box(14, 105, 112, 72, 'rgba(8,10,28,0.75)', '#4a5aa8'); menuDraw(this.menu, 16, 107, 108, 14, 8.5);
       txt(`Endings found: ${endFound()}/${ENDINGS_ALL}`, W - 6, H - 11, '#9fa8da', 7, 'right');
       if (!Snd.ac) txt('Tap anywhere for sound', W - 6, H - 22, '#ffd54f', 7, 'right');
     } else if (this.mode === 'chapters') {
       txt('NEW GAME', 160, 14, '#ffd54f', 16, 'center'); txt('Pick a mission', 160, 36, '#9fa8da', 8, 'center');
-      box(50, 47, 220, 116, 'rgba(8,10,28,0.85)', '#4a5aa8'); menuDraw(this.cmenu, 54, 50, 212, 16, 8.5);
-      txt('Play them in order: 2017, 2019, 2021, then 2023.', 160, 167, '#9fa8da', 6.5, 'center');
+      box(50, 44, 220, 122, 'rgba(8,10,28,0.85)', '#4a5aa8'); menuDraw(this.cmenu, 54, 46, 212, 14.5, 8.5);
+      txt('Play them in order: 2017, 2019, 2021, 2023, then 2027.', 160, 169, '#9fa8da', 6.5, 'center');
     } else if (this.mode === 'endings') {
       box(12, 6, 296, 168); txt('ENDINGS', 160, 10, '#ffd54f', 10, 'center');
-      [['2017', '#ff8a80', ENDINGS, Save.d.endings || {}], ['2019', '#80deea', ENDINGS2, Save.d.endings2 || {}], ['2021', '#c5e1a5', ENDINGS3, Save.d.endings3 || {}], ['2023', '#ce93d8', ENDINGS4, Save.d.endings4 || {}]].forEach(([yr, col, list, got], c) => {
-        const x = 18 + c * 72; txt(yr, x, 24, col, 8);
-        list.forEach((e, i) => { const y = 36 + i * 24, g = got[e[0]], a = g ? e[1] : '??????', b = g ? e[2] : 'Not found yet'; txt(a, x, y, g ? e[3] : '#555', fitSize(a, 68, 6.5, 5)); txt(b, x, y + 9, g ? '#ddd' : '#555', fitSize(b, 68, 6, 5)); });
+      [['2017', '#ff8a80', ENDINGS, Save.d.endings || {}], ['2019', '#80deea', ENDINGS2, Save.d.endings2 || {}], ['2021', '#c5e1a5', ENDINGS3, Save.d.endings3 || {}], ['2023', '#ce93d8', ENDINGS4, Save.d.endings4 || {}], ['2027', '#ffd54f', ENDINGS5, Save.d.endings5 || {}]].forEach(([yr, col, list, got], c) => {
+        const x = 18 + c * 58; txt(yr, x, 24, col, 8);
+        list.forEach((e, i) => { const y = 36 + i * 24, g = got[e[0]], a = g ? e[1] : '??????', b = g ? e[2] : 'Not found yet'; txt(a, x, y, g ? e[3] : '#555', fitSize(a, 55, 6.5, 4.5)); txt(b, x, y + 9, g ? '#ddd' : '#555', fitSize(b, 55, 6, 4.5)); });
       });
       const best = (Save.d.drift || [])[0]; txt(`Chess wins vs Boyd: ${Save.d.chessWins || 0}`, 20, 136, '#64b5f6', 7); txt(`Endless Drift best: ${best ? (best.days != null ? best.days : best) : 0} days`, 166, 136, '#ffd54f', 7);
       txt('tap / B to go back', 160, 156, '#777', 7, 'center');
@@ -6002,16 +6277,17 @@ Object.assign(Game, {
     this.mode = 'test'; this.tch = null;
     this.tmenu = makeMenu([
       { label: '2017: The Saturn Incident', fn: () => this.openTestParts(1) }, { label: '2019: The Retrieval Mission', fn: () => this.openTestParts(2) },
-      { label: '2021: Callum Resurrection', fn: () => this.openTestParts(4) }, { label: '2023: The Mercury Mission', fn: () => this.openTestParts(5) }, { label: 'Back', fn: () => this.openChapters() }]);
+      { label: '2021: Callum Resurrection', fn: () => this.openTestParts(4) }, { label: '2023: The Mercury Mission', fn: () => this.openTestParts(5) }, { label: '2027: The Venus Mission', fn: () => this.openTestParts(6) }, { label: 'Back', fn: () => this.openChapters() }]);
   },
   openTestParts(ch) {
     this.tch = ch;
     this.tmenu = makeMenu(TEST_PARTS[ch].map(([label, cp]) => ({ label, fn: () => this.startTest(ch, cp) })).concat([{ label: 'Back', fn: () => this.openTest() }]));
   },
   startTest(ch, cp) {
-    if (!this.testing) { this.testBak = { cp: Save.d.cp, cp2: Save.d.cp2, cp3: Save.d.cp3, cp4: Save.d.cp4, lastCh: Save.d.lastCh }; this.testing = true; }
+    if (!this.testing) { this.testBak = { cp: Save.d.cp, cp2: Save.d.cp2, cp3: Save.d.cp3, cp4: Save.d.cp4, cp5: Save.d.cp5, lastCh: Save.d.lastCh }; this.testing = true; }
     this.clearPlay(); this.mode = 'play'; Story.ch = ch;
-    if (ch === 5) { const c = Object.assign({ state: testState4(cp) }, cp); Save.d.cp4 = c; Save.d.lastCh = 5; Script.run(gC4Continue, c); }
+    if (ch === 6) { const c = Object.assign({ state: testState5(cp) }, cp); Save.d.cp5 = c; Save.d.lastCh = 6; Script.run(gC5Continue, c); }
+    else if (ch === 5) { const c = Object.assign({ state: testState4(cp) }, cp); Save.d.cp4 = c; Save.d.lastCh = 5; Script.run(gC4Continue, c); }
     else if (ch === 1) { Save.d.cp = cp; Save.d.lastCh = 1; Script.run(gContinue, cp); }
     else if (ch === 2) {
       const st = testState2(cp);
@@ -6917,6 +7193,553 @@ Combat.drawAbom = function (g, cx, cy) {
   if (B.exposed > 0 && Math.floor(t * 8) % 2) { g.strokeStyle = '#69f0ae'; g.lineWidth = 1; g.beginPath(); g.ellipse(x, by, 26, 20, 0, 0, TAU); g.stroke(); }
   g.restore();
 };
+
+// ================= STORY: 2027 - The Venus Mission =================
+Object.assign(SPK, { dj: ['DJ', 'dj'], regent: ['Grand Regent Ahmed', 'regent'], general: ['The General', 'shadow'], emperor: ['Emperor Keyzar', 'key'], guard: ['Key guard', 'key'] });
+Object.assign(NAME_COL, { dj: '#ff8a50', regent: '#ffd54f', general: '#ffd54f', emperor: '#ff5252', guard: '#ffd54f' });
+Object.assign(NAME2, { dj: 'DJ', junior: 'Junior', ollie: 'Ollie', blake: 'Blake', thommas: 'Thommas' });
+const C5 = {
+  hull: 100, anger: {}, credits: 20, ammo: 30, snacks: 0, flags: {}, apol: {}, status: {}, guns: [], rockets: 0,
+  reset() { Object.assign(this, { hull: 100, anger: { thommas: 0, junior: 0, ollie: 0, blake: 0 }, credits: 20, ammo: 30, snacks: 1, flags: {}, apol: {}, guns: [], rockets: 0 }); this.resetStatus(); },
+  resetStatus() { this.status = { dj: 'alive', thommas: 'alive', junior: 'alive', ollie: 'alive', blake: 'alive' }; },
+  snapshot() { const { hull, anger, credits, ammo, snacks, flags, guns, rockets } = this; return JSON.parse(JSON.stringify({ hull, anger, credits, ammo, snacks, flags, guns, rockets })); },
+  restore(s) { this.reset(); if (s) Object.assign(this, JSON.parse(JSON.stringify(s))); this.resetStatus(); },
+  damage(n, why) { if (n <= 0) return; this.hull = Math.max(0, this.hull - n); UI.toast(`Hull -${n}%` + (why ? ` (${why})` : ''), '#ff8a80'); },
+  credit(n) { this.credits += n; UI.toast(`+${n} credits`, '#ffd54f'); },
+  hudText() { return Story.mode === 'day' ? `   HULL ${this.hull}%   AMMO ${Math.floor(this.ammo)}` : ''; }
+};
+const C5MATES = ['thommas', 'junior', 'ollie', 'blake'];
+function addAnger5(id, n) { if (C5.anger[id] == null || !n) return; C5.anger[id] = clamp(C5.anger[id] + n, 0, 100); UI.toast(`${NAME2[id]} anger ${n > 0 ? '+' : ''}${n}  (${C5.anger[id]}/100)`, n > 0 ? '#ff8a80' : '#a5ff8a'); }
+function unlock5(id) { Save.d.endings5 = Save.d.endings5 || {}; Save.d.endings5[id] = true; Save.d.cp5 = null; Save.write(); }
+
+// ---- the 2027 status screen ----
+{
+  const _db = UI.drawBoard;
+  UI.drawBoard = function () {
+    if (Story.ch !== 6) return _db.call(this);
+    const B = this.board; if (!B) return;
+    R(ctx, 0, 0, W, H, '#000');
+    C5CREW.forEach((id, i) => {
+      const y = 3 + i * 31, s = C5.status[id] || 'alive';
+      ctx.drawImage(SPR[id].portrait, 8, y + 2, 32, 24);
+      const flash = B.hl === id && B.t < 1.2 && Math.floor(B.t * 8) % 2;
+      if (!flash) txt('Status: ' + s, 48, y + 3, STATUS_COL[s] || '#5cff5c', 10, 'left', '#000');
+      txt(SPK[id][0], W - 8, y + 4, '#fff', 7, 'right');
+      if (C5.anger[id] != null) { const a = C5.anger[id], col = a > 60 ? '#ff5252' : a > 30 ? '#ffd54f' : '#69f0ae'; txt('Anger', W - 96, y + 16, '#9fa8da', 6.5); R(ctx, W - 70, y + 17, 62, 5, '#333'); R(ctx, W - 70, y + 17, 62 * a / 100, 5, col); }
+      if (B.caption && B.hl === id) txt(B.caption, 56, y + 17, '#fff', 8);
+    });
+    const hc = C5.hull > 60 ? '#fff' : C5.hull > 30 ? '#ffa726' : '#ff5252';
+    txt(`MASA Five: hull ${C5.hull}%`, 8, H - 20, hc, 7);
+    txt('2027 the venus mission', W - 8, H - 11, '#fff', 7, 'right');
+    if (B.title) txt(B.title, 8, H - 11, '#ffd54f', 7);
+    if (B.t > 0.8 && Math.floor(B.t * 2) % 2) txt('tap / A', W / 2, H - 11, '#777', 6.5, 'center');
+  };
+}
+Object.assign(STATUS_COL, { 'one arm': '#ffa726', 'left on Venus': '#ff6b6b' });
+
+// ======================================================================
+// PROLOGUE (2025) AND THE BRIEFING
+// ======================================================================
+function* gC5Start() {
+  Story.ch = 6; C5.reset(); yield fadeOut(0.5);
+  Scene.set('c5title', { caption: 'THE VENUS MISSION', sub: '2027' }); Music.play('venus'); yield fadeIn(0.8); yield wait(2.6); yield fadeOut(0.8);
+  yield* gC5Prologue();
+}
+function* gC5Prologue() {
+  Story.ch = 6; Story.checkpoint('prologue');
+  Scene.set('c5prologue', { ax: 150 }); Scene.p.ax = 150; Music.play('ritual'); yield fadeIn(1);
+  yield say('none', '2025. Venus. Under the acid clouds, the last Keys have built a palace.');
+  yield say('none', 'A figure walks in from the storm. Nobody can see his face.');
+  yield say('emperor', 'You. The one they brought back on Mercury.');
+  yield say('emperor', 'The Keys tell me you were a man once. An ASTRONAUT.');
+  Scene.p.kneel = true; sfx('door');
+  yield say('general', 'I was. Now I serve.');
+  yield say('emperor', 'Good. Then serve as my General. Lead my armies. Grow my Keys.');
+  Scene.p.medal = true; sfx('pickup');
+  yield say('emperor', 'Venus will be our home. And one day... Earth.');
+  yield say('general', '...Yes, my Emperor.');
+  yield fadeOut(1.2);
+  yield* gC5Brief();
+}
+function* gC5Brief() {
+  Story.ch = 6; Story.checkpoint('brief');
+  Scene.set('hq5', { civ: true }); Music.play('tense'); yield fadeIn(1);
+  yield banner('2027', 'MASA HQ', 2);
+  yield* T2('boss', "Everyone, this is Derek Burke. Top of his class. Best pilot we've had in years.");
+  yield* T2('dj', "Everyone calls me DJ.");
+  yield* T2('thommas', 'Ginger.');
+  yield* T2('dj', '...Yeah. And?');
+  yield* T2('thommas', "Nothing. Just noticing.");
+  yield* T2('ollie', 'Hi DJ! I went to Mercury. I was VERY brave.');
+  yield* T2('blake', 'He screamed the whole launch.');
+  yield* T2('boss', "Listen up. Two pieces of news. Both bad.");
+  yield* T2('boss', "One: our telescope picked something up on the Moon. A man in a crown. Walking about. No suit.");
+  yield* T2('junior', '...Ahmed.');
+  yield* T2('boss', "We think so. The army's sending their own team up there. Not your problem.");
+  yield* T2('boss', "Two: the last Keys have run off to Venus. Thousands of them. They're breeding again.");
+  yield* T2('boss', "Your job. The MASA Five. Fly to Venus. Find their nest. Finish them off. For good.");
+  yield* T2('junior', "So while the army deals with Ahmed on the Moon, we deal with the leftovers.");
+  yield* T2('boss', "Exactly. Easy job. Three days there. Three days back.");
+  yield* T2('thommas', "Every time someone says 'easy job'...");
+  yield fadeOut(1);
+  Music.stop(); Scene.set('launch', { h: 0, ry: 0, label: 'MASA FIVE' }); yield fadeIn(0.8);
+  yield say('boss', 'MASA Five, you are GO for launch.');
+  for (const n of ['3', '2', '1']) { Scene.p.big = n; Snd.tone(440, 0.2, 'square', 0.15); yield wait(0.7); }
+  Scene.p.big = 'LIFTOFF!'; Scene.p.fire = true; Scene.p.shake = true; sfx('rumble'); FX.doShake(4);
+  yield say('ollie', 'AAAAAAAAAAAAAAAAAA');
+  yield say('blake', 'Every. Single. Time.');
+  yield wait(0.6); Scene.p.big = null; Music.play('title'); yield tween(Scene.p, { h: 520, ry: -40 }, 3.2); yield fadeOut(0.8);
+  yield* gC5Day(1);
+}
+
+// ======================================================================
+// THE MASA FIVE
+// ======================================================================
+const DLG5 = {
+  thommas: ["You're the pilot, ginger. I just punch things.", "I miss Callum. I've still got some of him. In a jar.", "If anyone sees a man in a crown, run.", "I've got a bad feeling about Venus. It smells like eggs."],
+  junior: ["Third mission. Still the only one who reads the manual.", "The army's got Ahmed. We've got Keys. Fine by me.", "Venus spins backwards. Did you know that? Nothing's right there.", "Stick together down there, DJ."],
+  ollie: ["Do you think the Keys remember me? I shot loads of them.", "I've got a new space helmet. It's got a cup holder.", "Is it true Venus rains ACID? Like, actual acid?", "I'm braver now. I've decided."],
+  blake: ["Push-ups on Venus count double. I checked.", "You fly, I'll punch. Deal?", "If Ahmed shows up, I'm hitting him first.", "Ollie cried at the launch again. Don't tell him I told you."]
+};
+const REACT5 = {
+  thommas: { punch: ['...You just made an enemy, ginger.', "Do that again and you're walking to Venus.", 'RIGHT.'], insult: ['Says the carrot.', 'Wow. Bold.'], sorry: ['Hm. Fine.'], snack: ['Ta.'], angry: ['Go away, ginger.'] },
+  junior: { punch: ['Ow! DJ!', "I'm telling the boss.", 'Seriously?!'], insult: ['Cheers.', "Charming."], sorry: ['Fine.'], snack: ['Thanks.'], angry: ['Not now.'] },
+  ollie: { punch: ['OW! Why does EVERYONE punch me?', "I'm not crying.", 'Okay that one hurt.'], insult: ['...Rude.', "That's mean."], sorry: ["S'alright."], snack: ['SNACKS!'], angry: ['Leave me alone, DJ.'] },
+  blake: { punch: ['...Did you just punch me?', 'Do that again.', "Right. After the mission."], insult: ['Weak.', 'Says the new guy.'], sorry: ['Yeah, alright.'], snack: ['Protein? No? Fine.'], angry: ['Walk away, DJ.'] }
+};
+const INSULTS5 = ["You fly like a fridge.", "You've got the brains of a wet sock.", "Did MASA find you in a bin?", "My nan's got bigger muscles."];
+function* gC5Talk(id) {
+  const n = World.npcs[id], p = World.player; if (!n) return;
+  const old = n.dir; faceTo(n, p); faceTo(p, n);
+  const task = Story.tasks.find(t => !t.done && t.spot === 'npc:' + id && Story.avail(t));
+  if (task) { yield* task.run(); Story.taskDone(task); C5.credit(5); return; }
+  const opts = ['Talk', 'Punch', 'Insult', 'Apologise']; if (C5.snacks > 0) opts.push(`Give snacks (${C5.snacks})`); opts.push('Leave');
+  const c = yield ask('dj', `${NAME2[id]}  (anger ${C5.anger[id]}/100)`, opts), o = opts[c] || 'Leave', R5 = REACT5[id];
+  if (o === 'Talk') { if (C5.anger[id] > 60) yield say(id, pick(R5.angry)); else { const L = DLG5[id]; yield say(id, L[Math.min(L.length - 1, Story.day - 1 + (Story.talkIdx[id] || 0) % 2)]); Story.talkIdx[id] = (Story.talkIdx[id] || 0) + 1; } }
+  else if (o === 'Punch') { sfx('hurt'); FX.doShake(4); Parts.add(n.x, n.y - 10, 8, ['#fff', '#ffd54f'], 50, 0.3); const dx = n.x - p.x, dy = n.y - p.y, d = Math.hypot(dx, dy) || 1; for (let i = 0; i < 4; i++) moveActor(n, dx / d * 3, dy / d * 3); yield wait(0.2); yield say(id, R5.punch[Math.min(2, Math.floor(C5.anger[id] / 35))]); addAnger5(id, 20); }
+  else if (o === 'Insult') { yield say('dj', pick(INSULTS5)); yield say(id, pick(R5.insult)); addAnger5(id, 10); }
+  else if (o === 'Apologise') { if (C5.apol[id] === Story.day) yield say(id, 'You already said sorry today.'); else { C5.apol[id] = Story.day; yield say('dj', 'Sorry.'); yield say(id, pick(R5.sorry)); addAnger5(id, -10); } }
+  else if (o.startsWith('Give snacks')) { C5.snacks--; yield say(id, R5.snack[0]); addAnger5(id, -15); }
+  n.dir = old;
+  if (C5.anger[id] >= 100) {
+    sfx('hurt'); FX.doShake(8); FX.doFlash('#ff0000', 0.6);
+    yield say('none', `${NAME2[id]} has had ENOUGH. DJ gets knocked out cold.`); C5.anger[id] = 60;
+    yield fadeOut(0.8); yield say('none', 'DJ is out for the rest of the day. Anything left unfixed stays broken.'); Story.dayDone = true;
+  }
+}
+function* gC5GetGuns() { const p = World.player; p.gun = true; Arms.rockets = 0; Arms.set(['blaster', 'shotgun']); sfx('pickup'); UI.toast('Got a blaster and a shotgun!', '#ffd54f'); yield say('dj', 'Blaster. Shotgun. Okay. Okay okay okay.'); yield say('thommas', 'Point the shiny end at the Keys, ginger.'); }
+function* gC5Kit() { yield say('dj', 'The Venus kit. Acid-proof. Probably.'); Arms.give('minigun'); Arms.give('laser'); Arms.give('rocket', 3); }
+function* gC5Cook() { yield say('dj', "Mum's chilli. Eat up."); yield say('blake', '...Okay, the new guy can cook.'); for (const id of C5MATES) addAnger5(id, -15); }
+const C5DAYS = {
+  1: { sub: 'Next stop: Venus', npcs: { thommas: [34, 12, 'up'], junior: [13, 16, 'up'], ollie: [20, 4, 'down'], blake: [24, 16, 'up'] },
+    tasks: [{ id: 'a', spot: 'weapons', text: 'Get your guns (Weapons Locker)', kind: 'story', run: gC5GetGuns },
+      { id: 'b', spot: 'nav', text: 'Enter the Venus course code (Bridge)', kind: 'keypad', opt: { len: 5 } },
+      { id: 'c', spot: 'o2_scrub', text: 'Fit the acid filters (Systems Room)', kind: 'pipes' },
+      { id: 'd', spot: 'kitchen', text: 'Cook dinner for the crew (Kitchen)', kind: 'catch', post: gC5Cook }],
+    intro: function* () { yield say('ship', 'Welcome aboard the MASA Five. Tip: open the crew status screen from the pause menu.'); yield say('dj', "My first real mission. Don't mess it up, Derek."); } },
+  2: { sub: 'The clouds get thicker', npcs: { thommas: [13, 4, 'down'], junior: [3, 14, 'down'], ollie: [24, 16, 'up'], blake: [35, 15, 'left'] },
+    tasks: [{ id: 'a', spot: 'comms', text: 'Call MASA HQ (Bridge)', kind: 'wires' },
+      { id: 'b', spot: 'nav', text: 'Scan Venus for Key signals (Bridge)', kind: 'scan' },
+      { id: 'c', spot: 'fuel_pump', text: 'Top up the coolant (Systems Room)', kind: 'pump', opt: { col: '#c6ff00' } },
+      { id: 'p', spot: 'breakers', text: 'PROBLEM: Stamp out the sparking breakers (Systems Room)', kind: 'whack', opt: { what: 'spark' }, problem: true }],
+    events: [{ at: 0.4, fn: function* () { yield say('junior', '(radio) DJ, HQ says the army team landed on the Moon.'); yield say('junior', "(radio) They haven't found Ahmed yet. Just footprints."); yield say('thommas', "(radio) Footprints. On the Moon. That's not creepy at all."); } }] },
+  3: { sub: 'Venus', npcs: { thommas: [6, 16, 'left'], junior: [35, 15, 'left'], ollie: [20, 4, 'down'], blake: [13, 16, 'up'] },
+    tasks: [{ id: 'a', spot: 'weapons', text: 'Unlock the Venus kit (Weapons Locker)', kind: 'dial', post: gC5Kit },
+      { id: 'b', spot: 'heat_vent', text: 'Keep the heat shield steady (Engine Room)', kind: 'balance' },
+      { id: 'c', spot: 'comms', text: 'Lock onto the Key palace (Bridge)', kind: 'align' },
+      { id: 'p', spot: 'crate_a', text: 'PROBLEM: Weld the acid-eaten hull (Cargo Hold)', kind: 'weld', problem: true }],
+    intro: function* () { yield say('junior', "There it is. Venus. Hotter than Mercury, somehow."); yield say('ollie', "Why is it YELLOW? Planets shouldn't be yellow."); } }
+};
+function setupC5Ship(day, px = 10, py = 3) {
+  const S = Story; S.day = day; S.clock = 480; S.dayDone = false; S.tasks = []; S.events = []; S.roomTrig = {}; S.talkIdx = {}; S.obj = null; S.target = null; S.flags = {}; S.clockLabel = null; S.mode = null; S.zeroG = false; S.wander = false;
+  useMap('masa5'); Ship.dark = false; Ship.red = false; Ship.frost = false; Ship.damaged = false; Ship.blocked.clear(); Ship.dirty = true;
+  const br = FURN.find(q => q.id === 'hull_cargo'); if (br) br.on = false;
+  Combat.stop(); Stealth.stop(); Parts.list = []; World.reset(); Follow.reset();
+  World.player = makeActor('player', 'dj', px, py, 'down');
+  if (C5.guns && C5.guns.length) { World.player.gun = true; Arms.rockets = C5.rockets || 0; Arms.set(C5.guns); }
+  C5.resetStatus();
+  const D = C5DAYS[clamp(day, 1, 3)];
+  for (const id in D.npcs) World.npcs[id] = makeActor(id, id, ...D.npcs[id]);
+  World.snapCam();
+}
+function* gC5Travel(n) {
+  Scene.set('space5', { day: n, caption: `DAY ${n}`, sub: n >= 3 ? 'Venus' : `${3 - n + 1} days to Venus` });
+  Music.play(n >= 3 ? 'tense' : 'ship2'); yield fadeIn(0.8); yield wait(2.2); yield fadeOut(0.6);
+}
+function* gC5Day(n) {
+  if (n > 3) { yield* gC5Descent(); return; }
+  Story.ch = 6; Story.checkpoint('day', { day: n });
+  yield* gC5Travel(n);
+  const D = C5DAYS[n];
+  setupC5Ship(n); Scene.set('ship'); Story.hud = true; Story.mode = 'day'; Story.clockOn = true; Music.play(n >= 3 ? 'tense' : 'ship2');
+  for (const t of D.tasks) Story.tasks.push(Object.assign({ done: false }, t));
+  Story.events = (D.events || []).map(e => Object.assign({ fired: false }, e));
+  yield fadeIn(0.6); yield banner(`DAY ${n}`, D.sub, 2.2);
+  if (D.intro) yield* D.intro();
+  yield freeRoam(() => Story.dayDone || C5.hull <= 0);
+  Story.clockOn = false; Story.mode = null; Story.hud = false;
+  for (const t of Story.tasks) if (t.problem && !t.done) C5.damage(10, 'left unfixed');
+  if (C5.hull <= 0) { yield* gC5HullFail(); return; }
+  yield fadeOut(1);
+  if (n === 2) yield* gC5Coup();
+  FX.fadeTo(0, 0.01); Scene.set('black'); C5.status.dj = 'sleeping';
+  yield board(null, null, `DAY ${n} COMPLETE`); C5.status.dj = 'alive'; FX.fadeTo(1, 0.01);
+  yield* gC5Day(n + 1);
+}
+function* gC5HullFail() {
+  Music.play('bad'); yield fadeOut(0.8); Scene.set('black'); FX.fadeTo(0, 0.4); sfx('explode');
+  yield say('none', 'The acid eats through the MASA Five. Keep the hull patched!');
+  const c = yield ask('none', 'Try again?', ['Retry from the last checkpoint', 'Back to title']);
+  if (c === 0) Game.cont5(); else Game.toTitle();
+}
+// meanwhile, on Venus: the General takes the throne
+function* gC5Coup() {
+  Scene.set('c5coup', { ax: 150, k: 0, medal: true }); Music.play('ritual'); yield fadeIn(1);
+  yield banner('MEANWHILE', 'On Venus...', 2);
+  yield say('emperor', 'General. You are late. Kneel.');
+  yield say('general', 'No.');
+  yield say('emperor', '...What did you say?');
+  yield say('general', "I said no. You hid on Venus. You hid on Mercury. You hid in the rings of Saturn.");
+  yield say('general', 'The Keys deserve better than a coward.');
+  yield tween(Scene.p, { ax: 154 }, 0.6);
+  sfx('explode'); FX.doShake(8); yield tween(Scene.p, { k: 1 }, 1.2);
+  yield say('none', 'The Emperor shatters into a hundred little keys.');
+  Scene.p.seated = true; sfx('keys'); FX.doFlash('#ffd54f', 0.6);
+  yield say('none', 'The General picks up the crown. He sits on the throne.');
+  yield say('guard', 'ALL HAIL... ALL HAIL...');
+  yield say('general', "Grand Regent. Protector of Keys. Say it.");
+  yield say('guard', 'ALL HAIL THE GRAND REGENT! PROTECTOR OF KEYS!');
+  yield fadeOut(1.2);
+}
+
+// ======================================================================
+// VENUS
+// ======================================================================
+FLY_THEMES.acid = { bg: '#3a1e04', speed: 90, rate: 0.6, kinds: ['rock', 'rock', 'junk'], keys: 0.3, pickups: 0.15, maxHits: 6 };
+{
+  const _d = MG.fly.draw;
+  MG.fly.draw = function (o) {
+    _d.call(this, o);
+    if (o.theme === 'acid') { ctx.fillStyle = 'rgba(230,170,60,0.28)'; ctx.fillRect(0, 0, W, H); for (let i = 0; i < 4; i++) { ctx.fillStyle = 'rgba(255,220,140,0.25)'; ctx.beginPath(); ctx.ellipse(((i * 97 - o.t * 60) % 380 + 380) % 380 - 30, 30 + i * 38, 50, 8, 0, 0, TAU); ctx.fill(); } }
+  };
+}
+function* gC5Descent() {
+  Story.ch = 6; Story.day = 3; Story.checkpoint('descent');
+  Scene.set('space5', { day: 4 }); Music.play('danger'); yield fadeIn(0.5);
+  yield say('thommas', "Acid clouds. Rocks. Keys. Your turn, ginger. You're the pilot.");
+  yield say('dj', 'Hands at ten and two. Here we go.');
+  for (let tries = 0; ; tries++) {
+    const r = yield mini('fly', Object.assign({ theme: 'acid', title: 'Fly down through the acid clouds', dur: 25 }, tries >= 2 ? { maxHits: 9 } : {}));
+    const hits = (Mini.lastO && Mini.lastO.hits) || 0; if (hits) C5.damage(hits * 3, 'acid');
+    if (r === 'win') break;
+    if (C5.hull <= 0) { yield* gC5HullFail(); return; }
+    yield say('junior', 'Pull up! Go round again!');
+  }
+  yield fadeOut(0.6);
+  Scene.set('venus', { shipX: 120, shipY: -40, flying: true, crew: [] }); Music.play('venus'); yield fadeIn(0.8);
+  yield tween(Scene.p, { shipX: 40, shipY: 98 }, 2.4); Scene.p.flying = false; sfx('rumble'); FX.doShake(4);
+  yield banner('VENUS', 'Hot. Yellow. Full of Keys.', 2.4);
+  Scene.p.crew = ['dj', 'thommas', 'junior', 'ollie', 'blake']; Scene.p.cx = 100;
+  yield say('junior', "460 degrees. Acid rain. And look... a palace. Made of gold.");
+  yield say('blake', "Keys don't build palaces. Who's running this place?");
+  yield say('thommas', "Doesn't matter. Ahmed's on the Moon. These are leftovers. In, out, home.");
+  yield tween(Scene.p, { cx: 250 }, 2);
+  yield fadeOut(0.8);
+  yield* gC5Land();
+}
+function setupVenus(px, py) {
+  const S = Story; S.tasks = []; S.events = []; S.roomTrig = {}; S.obj = null; S.target = null; S.flags = {}; S.clockLabel = 'VENUS'; S.mode = null; S.wander = false; S.zeroG = false;
+  useMap('venus'); Ship.dark = false; Ship.red = false; Ship.frost = false; Ship.blocked.clear();
+  const bd = FURN.find(q => q.id === 'bigdoor'); if (bd) { bd.on = !C5.flags.doorGone; bd.tries = C5.flags.tries || 0; }
+  Ship.dirty = true;
+  Combat.stop(); Stealth.stop(); Parts.list = []; World.reset(); Follow.reset();
+  World.player = makeActor('player', 'dj', px, py, 'right'); World.player.gun = true;
+  Arms.rockets = Math.max(C5.rockets || 0, Arms.rockets); Arms.set(C5.guns && C5.guns.length ? C5.guns : ['blaster', 'shotgun', 'minigun', 'laser', 'rocket']);
+  if (C5.ammo < 30) C5.ammo = 30;
+  C5MATES.forEach((id, i) => { const n = World.npcs[id] = makeActor(id, id, px - 1, py); n.follow = i; n.noTalk = true; });
+  World.snapCam();
+}
+function venusObj(text, target) { Story.obj = text; Story.target = target || null; }
+function* venusFight(cfg, label, mus = 'venus') {
+  for (;;) {
+    Music.play('danger'); Story.hud = true;
+    const snap = { x: World.player.x, y: World.player.y };
+    Combat.start(Object.assign({ armed: true, hp: 7, heartChance: 0.16 }, cfg));
+    yield freeRoam(() => Combat.over);
+    const res = Combat.result; Combat.stop();
+    if (res === 'win' || res === 'time') { Music.play(mus); return true; }
+    Music.play('bad'); yield say('none', `${label}...`);
+    const c = yield ask('none', 'Try again?', ['Retry the fight', 'Back to title']);
+    if (c !== 0) { Game.toTitle(); return false; }
+    World.player.x = snap.x; World.player.y = snap.y; for (const n of Follow.allies()) { n.x = snap.x; n.y = snap.y; } World.snapCam();
+  }
+}
+function* gC5Land() {
+  Story.ch = 6; Story.checkpoint('land');
+  setupVenus(4, 4); Scene.set('ship'); Story.hud = true; Music.play('venus'); FX.fadeTo(0, 0.8);
+  yield banner('THE SURFACE', 'Find the Key nest', 2.2);
+  yield say('ollie', "Don't step in the green puddles. That's acid. I think.");
+  venusObj('Cross the acid fields to the Key barracks', { x: 24 * TS, y: 4 * TS });
+  C5.flags.inBarracks = false; Story.roomTrig.barracks = function* () { C5.flags.inBarracks = true; };
+  yield freeRoam(() => C5.flags.inBarracks);
+  yield say('blake', 'Huts. Spears. This is an ARMY.');
+  sfx('keys'); yield say('none', 'Keys pour out of every hut.');
+  if (!(yield* venusFight({ initial: [[23 * TS, 4 * TS], [29 * TS, 4 * TS], [26 * TS, 7 * TS], [26 * TS, 2 * TS + 8]], spawns: [[22, 4], [29, 4], [25, 7], [25, 2]], max: 6, rate: 1.2, total: 16, killAll: true, enemyHp: 3, guardChance: 0.25 }, 'The Key army overwhelms the crew'))) return;
+  yield say('junior', "Those had helmets. Somebody's training them.");
+  yield say('thommas', "Up the steps. Whoever's in charge is in that palace.");
+  yield* gC5Palace(false);
+}
+function* gC5Palace(fromSave) {
+  Story.ch = 6; Story.checkpoint('palace');
+  if (fromSave) { setupVenus(25, 8); Scene.set('ship'); FX.fadeTo(0, 0.6); }
+  Story.hud = true; Music.play('venus');
+  venusObj('Climb the palace steps', { x: 25 * TS + 8, y: 14 * TS });
+  C5.flags.inHall = false; Story.roomTrig.hall = function* () { C5.flags.inHall = true; };
+  yield freeRoam(() => C5.flags.inHall);
+  yield say('none', 'A golden hall. Red banners. A Key on every one.');
+  yield say('guard', 'INTRUDERS! PROTECT THE GRAND REGENT!');
+  yield say('ollie', 'The grand WHO?');
+  if (!(yield* venusFight({ spawns: [[11, 16], [30, 15], [20, 14], [20, 19], [30, 19]], max: 8, rate: t => Math.max(0.7, 1.5 - t * 0.02), total: 22, killAll: true, enemyHp: 3, guardChance: 0.6 }, 'The royal guard overwhelms the crew'))) return;
+  yield say('dj', 'That door. Whatever the Grand Regent is, it\'s behind that door.');
+  yield* gC5Door(false);
+}
+// the great door: they try six times to open it
+const DOOR_TRIES = [
+  function* () { yield say('dj', 'Right. Push.'); sfx('hurt'); FX.doShake(2); yield say('none', "It doesn't move. Not even a little bit."); yield say('blake', 'Pathetic. My turn next.'); },
+  function* () { yield say('blake', 'Move.'); sfx('hurt'); FX.doShake(5); yield say('none', 'Blake punches the door as hard as he can.'); yield say('blake', '...'); yield say('blake', 'Ow.'); },
+  function* () { yield say('junior', "There's a keypad. Let me try MASA's override code."); yield mini('keypad', { len: 5, title: 'Enter the override code' }); sfx('back'); yield say('none', 'ACCESS DENIED. The keypad blows a raspberry at you.'); },
+  function* () { yield say('dj', 'A crank! Cranks open doors. Probably.'); yield mini('crank', { what: 'DOOR', title: 'Crank the great door' }); yield say('none', 'The crank spins. And spins. And falls off.'); yield say('ollie', "That's not a good sign."); },
+  function* () { yield say('thommas', 'Stand back. Rocket.'); sfx('explode'); FX.doShake(8); FX.doFlash('#ff9800', 0.5); Parts.add(World.player.x - 20, World.player.y - 10, 30, ['#ff9800', '#ffd54f', '#5d4037'], 80, 0.6); yield say('none', 'BOOM. The smoke clears. There is not a single scratch on the door.'); yield say('thommas', "What's this thing MADE of?"); },
+  function* () { yield say('ollie', "Has anyone tried... knocking?"); yield say('none', '*knock knock knock*'); yield wait(1.2); yield say('ollie', '...Hello?'); }
+];
+function* gC5Door(fromSave) {
+  Story.ch = 6; Story.checkpoint('door');
+  if (fromSave) { setupVenus(12, 16); Scene.set('ship'); FX.fadeTo(0, 0.6); }
+  Story.hud = true; Music.play('tense');
+  C5.flags.tries = C5.flags.tries || 0;
+  venusObj(`Open the great door (try ${C5.flags.tries + 1})`, 'bigdoor');
+  yield freeRoam(() => C5.flags.tries >= 6);
+  Story.hud = false;
+  yield* gC5Throne();
+}
+function* gC5TryDoor() {
+  const n = C5.flags.tries || 0; if (n >= 6) return;
+  yield* DOOR_TRIES[n]();
+  C5.flags.tries = n + 1; const bd = FURN.find(q => q.id === 'bigdoor'); if (bd) { bd.tries = C5.flags.tries; Ship.dirty = true; }
+  if (C5.flags.tries < 6) { venusObj(`Open the great door (try ${C5.flags.tries + 1})`, 'bigdoor'); if (C5.flags.tries === 3) yield say('junior', "Three tries. It's like it WANTS us to give up."); }
+}
+
+// ======================================================================
+// THE THRONE ROOM
+// ======================================================================
+function c5Pos() { return { dj: { x: 132, y: 158 }, thommas: { x: 106, y: 158 }, junior: { x: 82, y: 158 }, ollie: { x: 58, y: 158 }, blake: { x: 34, y: 158 } }; }
+function* gC5Throne() {
+  Story.ch = 6; Story.checkpoint('throne');
+  yield fadeOut(0.6);
+  Scene.set('throne', { tries: 6, pos: c5Pos() }); Music.stop(); yield fadeIn(0.6);
+  yield say('dj', "Six tries. Nothing. Maybe there's another way ro-");
+  Scene.p.rumble = true; sfx('rumble'); FX.doShake(3); yield wait(1);
+  yield say('ollie', '...Did the door just MOVE?');
+  Scene.p.rumble = false;
+  sfx('explode'); FX.doFlash('#fff', 1); FX.doShake(10);
+  Scene.p.door = { x: 240, y: 88, r: 0 }; Scene.p.doorGone = true; Scene.p.smoke = 0.9;
+  const P = Scene.p.pos; yield tween(Scene.p.door, { x: -120, y: 40, r: -2.2 }, 0.7);
+  Scene.p.door = null; for (const id of C5CREW) P[id].down = true;
+  yield say('none', 'The door blows off its hinges. It flies right over their heads.');
+  yield tween(Scene.p, { smoke: 0 }, 2.2);
+  Music.play('regent');
+  for (const id of C5CREW) P[id].down = false;
+  yield say('none', 'Behind it: a throne. A throne made of golden Keys.');
+  yield say('none', 'And on it, wearing an old MASA suit as a cape...');
+  yield say('regent', 'Six times.');
+  yield say('regent', 'You knocked on my door SIX times.');
+  yield say('junior', "...Ahmed? You're supposed to be on the MOON.");
+  yield say('regent', 'The Moon? Ha. I let your telescope see what I wanted it to see.');
+  yield say('regent', 'Ahmed A. Alamin is dead. He died on Saturn in 2017.');
+  yield say('regent', 'I am GRAND REGENT AHMED. PROTECTOR OF KEYS. Ruler of Venus.');
+  yield say('regent', 'Your Key Emperor was a coward. So I ended him. And took his chair.');
+  yield say('thommas', 'We put you on an ALTAR on Mercury. We left you there!');
+  yield say('regent', 'And I walked out. Thank you for that.');
+  yield say('ollie', "He's ONE guy! We've got guns! GET HIM!");
+  // he's off the throne before anyone can blink
+  Object.assign(Scene.p, { ax: 74, ay: 158, grab: true, aflip: true }); Scene.p.eyes = '#fff'; sfx('hurt'); FX.doShake(5);
+  P.ollie.y = 132; P.ollie.rot = 0.3;
+  yield say('none', "In a blink, he's off the throne. He's got Ollie by the arm, lifted clean off the floor.");
+  yield say('ollie', 'AAAH! LET GO! LET GO!');
+  yield say('regent', 'Shh.');
+  yield wait(0.6); sfx('explode'); FX.doFlash('#b71c1c', 0.6); FX.doShake(8);
+  Parts.add(60, 124, 40, ['#b71c1c', '#e53935', '#ffcdd2'], 80, 0.8, 2, 60);
+  P.ollie.noArm = true; Scene.p.grab = false; P.ollie.y = 158; P.ollie.rot = 0; P.ollie.down = true;
+  yield say('none', "He squeezes. Ollie's arm bursts like a balloon.");
+  yield say('ollie', 'MY ARM! MY ARM!!');
+  C5.status.ollie = 'one arm';
+  yield say('regent', 'That... was mercy.');
+  yield say('regent', 'Leave Venus. Now. Go home and tell Earth the Keys have a king.');
+  yield say('regent', "If you don't leave... I will kill you all.");
+  const c = yield ask('dj', 'What do you do?', ['Pick up Ollie and leave', 'Fight him']);
+  if (c === 0) {
+    yield say('dj', "Okay. Okay! We're going! Ollie, come o-");
+    yield say('blake', "NO. He took Ollie's ARM. I'm not running.");
+    yield say('regent', 'Then all of you get to stay.');
+  } else {
+    yield say('dj', "We're not going anywhere.");
+    yield say('blake', "Finally. Someone with guts. Let's do this.");
+    yield say('regent', 'Brave. Stupid. But brave.');
+  }
+  yield fadeOut(0.6);
+  yield* gC5Boss(false);
+}
+// the fight you can't win
+function* gC5Boss(fromSave) {
+  Story.ch = 6; Story.checkpoint('boss');
+  C5.flags.doorGone = true; C5.flags.tries = 6;
+  setupVenus(8, 16); Scene.set('ship'); delete World.npcs.ollie; C5.status.ollie = 'one arm';
+  const p = World.player; p.dir = 'left'; for (const n of Follow.allies()) { n.x = p.x + rnd(-8, 8); n.y = p.y + rnd(-14, 14); }
+  World.snapCam(); FX.fadeTo(0, 0.5);
+  Music.play('regent'); Story.hud = false;
+  UI.toast(Input.touch ? 'Tap GUN to switch guns' : 'C to switch guns', '#ffd54f');
+  Combat.start({ armed: true, hp: 6, boss: true, bossType: 'regent', bossName: 'GRAND REGENT AHMED', bx: 4.5 * TS, by: 15 * TS, bossHp: 999, spawns: [[2, 19], [7, 19]], max: 3, heartChance: 0.2, enemyHp: 2, dur: 32, durLabel: "HE CAN'T BE HURT", guardChance: 1 });
+  yield freeRoam(() => Combat.over);
+  Combat.stop(); Story.hud = false;
+  yield fadeOut(0.5);
+  yield* gC5Defeat();
+}
+function* gC5Defeat() {
+  Story.ch = 6; Story.checkpoint('defeat');
+  const P = { ollie: { x: 20, y: 158, noArm: true, down: true }, dj: { x: 44, y: 158, down: true }, thommas: { x: 68, y: 158, down: true }, junior: { x: 92, y: 158, down: true }, blake: { x: 112, y: 158, down: true } };
+  Scene.set('throne', { tries: 6, doorGone: true, pos: P, ax: 168, ay: 158, aflip: true }); Music.play('regent'); yield fadeIn(0.8);
+  yield say('none', 'Not a scratch. Every bullet, every rocket. Nothing.');
+  yield say('regent', 'Are you finished?');
+  yield say('blake', "...Not yet.");
+  P.blake.walk = true; P.blake.down = false;
+  yield tween(P.blake, { x: 138 }, 0.9); P.blake.walk = false;
+  yield say('blake', 'This is for Ollie!');
+  sfx('hurt'); FX.doShake(3); yield say('none', "Blake throws everything he's got into one punch. Ahmed doesn't even blink.");
+  Scene.p.punch = 0; yield tween(Scene.p, { punch: 1 }, 0.15);
+  sfx('explode'); FX.doFlash('#b71c1c', 0.7); FX.doShake(10); Parts.add(136, 140, 40, ['#b71c1c', '#e53935', '#ffcdd2'], 90, 0.8, 2, 50);
+  P.blake.hole = true;
+  yield say('none', "Ahmed's fist goes straight through Blake's stomach.");
+  yield say('blake', '...Oh.');
+  Scene.p.punch = 0; P.blake.down = true; sfx('hurt');
+  yield say('thommas', 'BLAKE!');
+  C5.status.blake = 'left on Venus';
+  yield say('regent', 'I warned you.');
+  yield say('regent', "The rest of you can go home. Tell them what you saw.");
+  yield say('regent', 'Tell them: the Moon was a lie. Venus is mine. And Earth is next.');
+  yield say('none', 'He picks them up. One by one. Like bags of shopping.');
+  sfx('explode'); FX.doFlash('#fff', 1); FX.doShake(10);
+  yield fadeOut(0.3);
+  Scene.set('volley', { k: 0 }); Music.play('danger'); yield fadeIn(0.3);
+  yield say('none', 'And he throws them. Through the roof. Through the acid clouds.');
+  yield tween(Scene.p, { k: 1 }, 3.5);
+  yield say('ollie', 'AAAAAAAAAAAAAAAAAAAAA');
+  yield say('dj', 'IS THAT EARTH?! ARE WE GOING TO HIT EARTH?!');
+  sfx('explode'); FX.doFlash('#fff', 1); FX.doShake(12);
+  yield fadeOut(0.2);
+  yield* gC5End();
+}
+function* gC5End() {
+  Story.ch = 6;
+  Scene.set('earth5', { crew: ['dj', 'thommas', 'junior', 'ollie'], up: [] }); Music.play('sad'); yield fadeIn(1.5);
+  yield say('none', 'A field in England. A crater. Smoke.');
+  Scene.p.up = ['dj']; yield say('dj', '...Is everyone alive?');
+  Scene.p.up = ['dj', 'thommas']; yield say('thommas', "Ollie's got one arm. Blake's... Blake's still up there.");
+  Scene.p.up = ['dj', 'thommas', 'junior']; yield say('junior', "They said he was on the Moon. They SAID he was on the MOON.");
+  yield say('ollie', '...Can someone call my mum?');
+  yield say('dj', "First mission. Brilliant. Really brilliant.");
+  yield say('thommas', "Welcome to MASA, ginger.");
+  yield fadeOut(1.5);
+  unlock5('regent'); Music.play('regent');
+  yield endCard('THE END?', '2027 ending: All hail the Grand Regent', '#ffd54f');
+  Game.openCredits(true, 5);
+}
+
+// ---- Grand Regent Ahmed as a boss: he cannot be hurt ----
+{
+  const _start = Combat.start, _upd = Combat.updBoss, _draw = Combat.drawables, _hud = Combat.drawHUD, _dmg = Combat.dmgBoss, _spawn = Combat.spawnAt;
+  Combat.start = function (cfg) { _start.call(this, cfg); if (this.boss && cfg.bossType === 'regent') Object.assign(this.boss, { st: 1.6, state: 'idle', nofx: 0 }); };
+  Combat.spawnAt = function (x, y, opt) { const e = _spawn.call(this, x, y, opt); const k = this.en[this.en.length - 1]; if (k && !k.cult && this.cfg.guardChance && Math.random() < this.cfg.guardChance) Object.assign(k, { img: SPR.guardkey, hp: (this.cfg.enemyHp || 3) + 2 }); return e; };
+  Combat.dmgBoss = function (n, fl) {
+    const B = this.boss; if (!B || this.cfg.bossType !== 'regent') return _dmg.call(this, n, fl);
+    B.flash = 0.05; B.nofx -= 1; if (B.nofx <= 0) { this.floaters.push({ x: B.x + rnd(-10, 10), y: B.y - 44, t: 0.9, text: pick(['NO EFFECT', 'NOTHING', 'HA.', '...']) }); B.nofx = 8; }
+  };
+  Combat.updBoss = function (dt) { if (this.cfg.bossType === 'regent') return this.updRegent(dt); return _upd.call(this, dt); };
+  Combat.drawables = function (list, g, cx, cy) {
+    if (this.active && this.boss && this.cfg.bossType === 'regent') { const B = this.boss; this.boss = null; _draw.call(this, list, g, cx, cy); this.boss = B; list.push({ y: B.y, d: () => { const P = World.player; g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(Math.round(B.x - cx - 10), Math.round(B.y - cy - 2), 20, 3); if (B.state === 'tele' && Math.floor(B.st * 14) % 2) { g.fillStyle = 'rgba(255,214,90,0.4)'; g.beginPath(); g.arc(Math.round(B.x - cx), Math.round(B.y - cy - 14), 20, 0, TAU); g.fill(); } drawRegent(g, Math.round(B.x - cx), Math.round(B.y - cy), 0.8, B.anim, { flip: P.x < B.x, flash: B.flash > 0 }); } }); }
+    else _draw.call(this, list, g, cx, cy);
+  };
+  Combat.drawHUD = function () { _hud.call(this); if (this.active && this.boss && this.cfg.bossType === 'regent' && Math.floor(World.t * 2) % 2) txt('YOU CANNOT WIN THIS', W / 2, 20, '#ff8a80', 6, 'center'); };
+}
+Combat.updRegent = function (dt) {
+  const B = this.boss, p = World.player; B.anim += dt; B.flash = Math.max(0, B.flash - dt); B.st -= dt; B.hp = B.max;
+  if (B.state === 'dash') {
+    const mx = B.vx * dt, my = B.vy * dt;
+    if (boxFree(B.x + mx, B.y, 6, 4)) B.x += mx; else B.st = 0;
+    if (boxFree(B.x, B.y + my, 6, 4)) B.y += my; else B.st = 0;
+    if (dist(B.x, B.y, p.x, p.y) < 16) this.hurt(p.x - B.x, p.y - B.y, dist(B.x, B.y, p.x, p.y));
+    if (B.st <= 0) { B.state = 'idle'; B.st = 1; } return;
+  }
+  if (B.state === 'tele') { if (B.st <= 0) { const d = dist(B.x, B.y, p.x, p.y) || 1; B.vx = (p.x - B.x) / d * 210; B.vy = (p.y - B.y) / d * 210; B.state = 'dash'; B.st = 0.5; sfx('rumble'); } return; }
+  const dx = p.x - B.x, dy = p.y - B.y, d = Math.hypot(dx, dy) || 1;
+  if (d > 30) { const s = 16 * dt; if (boxFree(B.x + dx / d * s, B.y, 6, 4)) B.x += dx / d * s; if (boxFree(B.x, B.y + dy / d * s, 6, 4)) B.y += dy / d * s; }
+  if (d < 16) this.hurt(dx, dy, d);
+  if (B.st > 0) return;
+  const r = Math.random();
+  if (r < 0.3) { const n = 16; for (let i = 0; i < n; i++) { const a = i / n * TAU + B.anim; this.ep.push({ x: B.x, y: B.y - 14, vx: Math.cos(a) * 85, vy: Math.sin(a) * 85, a: 0, life: 3 }); } this.floaters.push({ x: B.x, y: B.y - 44, t: 1, text: 'KNEEL.' }); sfx('explode'); FX.doShake(4); B.st = 1.5; }
+  else if (r < 0.55) { const a0 = Math.atan2(p.y - 7 - (B.y - 14), p.x - B.x); for (let i = -3; i <= 3; i++) { const a = a0 + i * 0.16; this.ep.push({ x: B.x, y: B.y - 14, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, a: 0, life: 3 }); } sfx('keys'); B.st = 1.2; }
+  else if (r < 0.75 && this.en.length < 4) { for (let i = 0; i < 2; i++) this.spawnAt(B.x + rnd(-18, 18), B.y + rnd(-6, 10)); this.floaters.push({ x: B.x, y: B.y - 44, t: 1.3, text: 'GUARDS.' }); sfx('keys'); B.st = 1.6; }
+  else { B.state = 'tele'; B.st = 0.7; this.floaters.push({ x: B.x, y: B.y - 44, t: 0.8, text: 'COME HERE.' }); }
+};
+
+// ---- interactions ----
+const FLAVOR5 = {
+  ship5: 'The MASA Five. Smells a bit like acid now.', spears1: 'Spears. Hundreds of them. Sized for Keys.', bigdoor: null
+};
+function* gC5Spot(id) {
+  const S = Story, task = S.tasks.find(t => !t.done && t.spot === id && S.avail(t));
+  if (task) {
+    if (task.kind === 'story') { yield* task.run(); task.done = true; return; }
+    const res = yield mini(task.kind, Object.assign({ title: task.text, day: Story.day }, task.opt || {}));
+    if (res === 'win') { Story.taskDone(task); if (Story.mode === 'day') C5.credit(5); if (task.post) yield* task.post(); }
+    return;
+  }
+  if (id === 'bigdoor' && MAP.id === 'venus') { if (Story.obj && Story.obj.startsWith('Open the great door')) yield* gC5TryDoor(); else yield say('dj', 'A huge golden door. Locked tight.'); return; }
+  if (id === 'bunk') { yield* gBunk(); return; }
+  if (id === 'status') { yield board(null, null, 'CREW STATUS'); return; }
+  if (id === 'ammo_crate') { if (C5.flags.crateDay === S.day) { yield say('dj', 'Empty until tomorrow.'); return; } C5.flags.crateDay = S.day; C5.ammo += 8; sfx('pickup'); UI.toast('+8 ammo', '#ffd54f'); return; }
+  const f = FLAVOR5[id] || FLAVOR4[id] || FLAVOR3[id]; if (f) yield* inspect(id, 'dj', f);
+}
+function* gC5Interact(n) {
+  if (n.kind === 'npc' || n.kind === 'body') {
+    if (REACT5[n.id] && Story.mode === 'day') { yield* gC5Talk(n.id); return; }
+    yield say(C5MATES.includes(n.id) ? n.id : 'none', '...'); return;
+  }
+  yield* gC5Spot(n.id);
+}
+
+// ---- starting and continuing ----
+function* gC5Continue(cp) {
+  Story.ch = 6; C5.restore(cp && cp.state); yield fadeOut(0.5);
+  const st = cp ? cp.stage : 'prologue';
+  const M = { prologue: gC5Prologue, brief: gC5Brief, descent: gC5Descent, land: gC5Land, throne: gC5Throne, defeat: gC5Defeat };
+  if (st === 'day') yield* gC5Day(cp.day || 1);
+  else if (st === 'palace') yield* gC5Palace(true);
+  else if (st === 'door') yield* gC5Door(true);
+  else if (st === 'boss') yield* gC5Boss(true);
+  else if (M[st]) yield* M[st]();
+  else yield* gC5Start();
+}
+TEST_PARTS[6] = [['Prologue: 2025, the General', { stage: 'prologue' }], ['Briefing + launch', { stage: 'brief' }], ['Day 1', { stage: 'day', day: 1 }], ['Day 2 (+ meanwhile on Venus)', { stage: 'day', day: 2 }],
+  ['Day 3', { stage: 'day', day: 3 }], ['Descent to Venus', { stage: 'descent' }], ['Venus: the Key barracks', { stage: 'land' }], ['The palace hall', { stage: 'palace' }],
+  ['The great door (6 tries)', { stage: 'door' }], ['The throne room', { stage: 'throne' }], ['BOSS: Grand Regent Ahmed', { stage: 'boss' }], ['The ending', { stage: 'defeat' }]];
+function testState5(cp) {
+  const st = cp.stage, d = cp.day || 0, late = ['descent', 'land', 'palace', 'door', 'throne', 'boss', 'defeat'].includes(st);
+  const s = { hull: 100, anger: { thommas: 0, junior: 0, ollie: 0, blake: 0 }, credits: 20, ammo: 30, snacks: 1, flags: {}, guns: [], rockets: 0 };
+  if (d >= 2) s.guns = ['blaster', 'shotgun'];
+  if (late) { s.guns = ['blaster', 'shotgun', 'minigun', 'laser', 'rocket']; s.rockets = 3; s.ammo = 40; }
+  if (['boss', 'defeat'].includes(st)) { s.flags.doorGone = true; s.flags.tries = 6; }
+  return s;
+}
 
 </script>
 </body>

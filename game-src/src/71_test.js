@@ -51,16 +51,17 @@ Object.assign(Game, {
     this.mode = 'test'; this.tch = null;
     this.tmenu = makeMenu([
       { label: '2017: The Saturn Incident', fn: () => this.openTestParts(1) }, { label: '2019: The Retrieval Mission', fn: () => this.openTestParts(2) },
-      { label: '2021: Callum Resurrection', fn: () => this.openTestParts(4) }, { label: '2023: The Mercury Mission', fn: () => this.openTestParts(5) }, { label: 'Back', fn: () => this.openChapters() }]);
+      { label: '2021: Callum Resurrection', fn: () => this.openTestParts(4) }, { label: '2023: The Mercury Mission', fn: () => this.openTestParts(5) }, { label: '2027: The Venus Mission', fn: () => this.openTestParts(6) }, { label: 'Back', fn: () => this.openChapters() }]);
   },
   openTestParts(ch) {
     this.tch = ch;
     this.tmenu = makeMenu(TEST_PARTS[ch].map(([label, cp]) => ({ label, fn: () => this.startTest(ch, cp) })).concat([{ label: 'Back', fn: () => this.openTest() }]));
   },
   startTest(ch, cp) {
-    if (!this.testing) { this.testBak = { cp: Save.d.cp, cp2: Save.d.cp2, cp3: Save.d.cp3, cp4: Save.d.cp4, lastCh: Save.d.lastCh }; this.testing = true; }
+    if (!this.testing) { this.testBak = { cp: Save.d.cp, cp2: Save.d.cp2, cp3: Save.d.cp3, cp4: Save.d.cp4, cp5: Save.d.cp5, lastCh: Save.d.lastCh }; this.testing = true; }
     this.clearPlay(); this.mode = 'play'; Story.ch = ch;
-    if (ch === 5) { const c = Object.assign({ state: testState4(cp) }, cp); Save.d.cp4 = c; Save.d.lastCh = 5; Script.run(gC4Continue, c); }
+    if (ch === 6) { const c = Object.assign({ state: testState5(cp) }, cp); Save.d.cp5 = c; Save.d.lastCh = 6; Script.run(gC5Continue, c); }
+    else if (ch === 5) { const c = Object.assign({ state: testState4(cp) }, cp); Save.d.cp4 = c; Save.d.lastCh = 5; Script.run(gC4Continue, c); }
     else if (ch === 1) { Save.d.cp = cp; Save.d.lastCh = 1; Script.run(gContinue, cp); }
     else if (ch === 2) {
       const st = testState2(cp);
