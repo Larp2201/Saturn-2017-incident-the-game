@@ -4129,15 +4129,40 @@ const Models = {
   // things you hold, built in view space (x right, y up, -z forward)
   gun(name) {
     if (this.cache['gun_' + name]) return this.cache['gun_' + name];
-    const m = new Mesh(), dark = [0.25, 0.27, 0.3], wood = [0.55, 0.35, 0.2], steel = [0.6, 0.63, 0.68];
-    if (name === 'shotgun') { m.box(-0.03, -0.03, -0.55, 0.03, 0.03, -0.05, 'metal', dark); m.add(new Mesh().cyl(0, -0.5, 0, 0.022, 0.022, 0.48, 8, 'metal', steel), M4.chain(M4.T(0, 0.035, -0.07), M4.RX(-Math.PI / 2))); m.box(-0.035, -0.06, -0.3, 0.035, -0.02, -0.15, 'wood', wood); m.box(-0.035, -0.12, -0.05, 0.035, 0.0, 0.18, 'wood', wood); }
-    else if (name === 'freeze') { m.box(-0.04, -0.04, -0.4, 0.04, 0.04, 0.05, 'metal', [0.4, 0.5, 0.6]); for (let i = 0; i < 3; i++) m.add(new Mesh().torus(0.05, 0.012, 10, 4, 'glowB', [1, 1, 1]), M4.T(0, 0, -0.15 - i * 0.08)); m.box(-0.03, -0.14, -0.02, 0.03, -0.04, 0.05, 'rubber', [0.3, 0.3, 0.3]); }
-    else if (name === 'rocket') { m.add(new Mesh().cyl(0, -0.4, 0, 0.07, 0.07, 0.75, 10, 'metal', [0.35, 0.4, 0.3]), M4.chain(M4.T(0, 0, 0), M4.RX(-Math.PI / 2))); m.add(new Mesh().cyl(0, 0, 0, 0.06, 0.03, 0.08, 10, 'red', [1, 1, 1]), M4.chain(M4.T(0, 0, -0.45), M4.RX(-Math.PI / 2))); m.box(-0.025, -0.15, -0.05, 0.025, -0.05, 0.02, 'rubber', [0.3, 0.3, 0.3]); }
-    else if (name === 'wrench') { m.box(-0.02, -0.02, -0.4, 0.02, 0.02, 0.05, 'metal', steel); m.box(-0.05, -0.02, -0.48, 0.05, 0.02, -0.4, 'metal', steel); m.box(-0.012, -0.03, -0.5, 0.012, 0.03, -0.44, 'metal', dark); m.box(-0.025, -0.025, -0.02, 0.025, 0.025, 0.08, 'rubber', [0.7, 0.15, 0.15]); }
-    else if (name === 'flashlight') { m.tbox(-0.026, -0.026, -0.2, 0.026, 0.026, 0.03, { all: 'metal' }, dark); m.tbox(-0.038, -0.038, -0.26, 0.038, 0.038, -0.195, { all: 'metal' }, [0.4, 0.42, 0.46]); m.tbox(-0.03, -0.03, -0.264, 0.03, 0.03, -0.258, { all: 'glowW' }, [1, 1, 1]); m.tbox(-0.008, 0.026, -0.12, 0.008, 0.036, -0.06, { all: 'red' }, [1, 1, 1]); }
+    const m = new Mesh();
+    gunBody(m, name);
     m.tbox(-0.045, -0.1, -0.03, 0.045, -0.01, 0.06, { all: 'glove' }, [1, 1, 1]);
     m.add(new Mesh().tbox(-0.06, 0, -0.06, 0.06, 0.36, 0.06, { all: 'suitS' }, [1, 1, 1]), M4.chain(M4.T(0.0, -0.08, 0.05), M4.RX(Math.PI / 2 - 0.1)));
     return this.cache['gun_' + name] = m.upload();
+  },
+  // the same gun on its own (no glove), for guns held by other people or lying on the floor
+  gunW(name) {
+    if (this.cache['gunw_' + name]) return this.cache['gunw_' + name];
+    const m = new Mesh(); gunBody(m, name); return this.cache['gunw_' + name] = m.upload();
+  },
+  _gunOld(name) {
+    const m = new Mesh(), dark = [0.25, 0.27, 0.3], wood = [0.55, 0.35, 0.2], steel = [0.6, 0.63, 0.68];
+    if (name === 'shotgun') { m.box(-0.03, -0.03, -0.55, 0.03, 0.03, -0.05, 'metal', dark); m.add(new Mesh().cyl(0, -0.5, 0, 0.022, 0.022, 0.48, 8, 'metal', steel), M4.chain(M4.T(0, 0.035, -0.07), M4.RX(-Math.PI / 2))); m.box(-0.035, -0.06, -0.3, 0.035, -0.02, -0.15, 'wood', wood); m.box(-0.035, -0.12, -0.05, 0.035, 0.0, 0.18, 'wood', wood); }
+    else if (name === 'freeze') { m.box(-0.04, -0.04, -0.4, 0.04, 0.04, 0.05, 'metal', [0.4, 0.5, 0.6]); for (let i = 0; i < 4; i++) m.add(new Mesh().torus(0.047, 0.006, 16, 6, 'glowB', [1, 1, 1]), M4.T(0, 0, -0.24 - i * 0.045)); m.add(new Mesh().cyl(0, 0, 0, 0.035, 0.05, 0.06, 12, 'metal', [0.75, 0.85, 0.95]), M4.chain(M4.T(0, 0, -0.4), M4.RX(-Math.PI / 2))); m.box(-0.03, -0.14, -0.02, 0.03, -0.04, 0.05, 'rubber', [0.3, 0.3, 0.3]); }
+    else if (name === 'rocket') { m.add(new Mesh().cyl(0, -0.4, 0, 0.07, 0.07, 0.75, 10, 'metal', [0.35, 0.4, 0.3]), M4.chain(M4.T(0, 0, 0), M4.RX(-Math.PI / 2))); m.add(new Mesh().cyl(0, 0, 0, 0.06, 0.03, 0.08, 10, 'red', [1, 1, 1]), M4.chain(M4.T(0, 0, -0.45), M4.RX(-Math.PI / 2))); m.box(-0.025, -0.15, -0.05, 0.025, -0.05, 0.02, 'rubber', [0.3, 0.3, 0.3]); }
+    else if (name === 'wrench') { m.box(-0.02, -0.02, -0.4, 0.02, 0.02, 0.05, 'metal', steel); m.box(-0.05, -0.02, -0.48, 0.05, 0.02, -0.4, 'metal', steel); m.box(-0.012, -0.03, -0.5, 0.012, 0.03, -0.44, 'metal', dark); m.box(-0.025, -0.025, -0.02, 0.025, 0.025, 0.08, 'rubber', [0.7, 0.15, 0.15]); }
+    else if (name === 'flashlight') { m.tbox(-0.026, -0.026, -0.2, 0.026, 0.026, 0.03, { all: 'metal' }, dark); m.tbox(-0.038, -0.038, -0.26, 0.038, 0.038, -0.195, { all: 'metal' }, [0.4, 0.42, 0.46]); m.tbox(-0.03, -0.03, -0.264, 0.03, 0.03, -0.258, { all: 'glowW' }, [1, 1, 1]); m.tbox(-0.008, 0.026, -0.12, 0.008, 0.036, -0.06, { all: 'red' }, [1, 1, 1]); }
+    else if (name === 'blaster') {
+      m.add(new Mesh().cyl(0, -0.2, 0, 0.045, 0.045, 0.32, 10, 'metal', [0.3, 0.33, 0.4]), M4.RX(-Math.PI / 2));
+      m.add(new Mesh().cyl(0, 0, 0, 0.03, 0.022, 0.16, 10, 'metal', steel), M4.chain(M4.T(0, 0.0, -0.3), M4.RX(-Math.PI / 2)));
+      for (const sx of [-1, 1]) m.box(sx * 0.044, -0.012, -0.3, sx * 0.05, 0.012, -0.06, 'glowB', [1, 1, 1]);
+      m.box(-0.012, 0.044, -0.3, 0.012, 0.05, -0.06, 'glowB', [1, 1, 1]);
+      m.add(new Mesh().cyl(0, 0, 0, 0.03, 0.03, 0.012, 12, 'glowB', [1, 1, 1]), M4.chain(M4.T(0, 0, -0.462), M4.RX(-Math.PI / 2)));
+      m.box(-0.03, -0.14, -0.02, 0.03, -0.03, 0.05, 'rubber', [0.3, 0.3, 0.3]);
+    }
+    else if (name === 'minigun') {
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; m.add(new Mesh().cyl(0, 0, 0, 0.014, 0.014, 0.5, 6, 'metal', steel), M4.chain(M4.T(Math.cos(a) * 0.04, Math.sin(a) * 0.04, -0.12), M4.RX(-Math.PI / 2))); }
+      for (const z of [-0.2, -0.45]) m.add(new Mesh().cyl(0, 0, 0, 0.065, 0.065, 0.03, 12, 'metal', dark), M4.chain(M4.T(0, 0, z), M4.RX(-Math.PI / 2)));
+      m.add(new Mesh().cyl(0, -0.1, 0, 0.08, 0.08, 0.2, 12, 'metal', [0.35, 0.37, 0.4]), M4.RX(-Math.PI / 2));
+      m.box(-0.07, -0.16, -0.06, 0.0, -0.06, 0.08, 'metal', [0.5, 0.42, 0.2]);
+      m.box(-0.03, -0.14, 0.0, 0.03, -0.04, 0.07, 'rubber', [0.3, 0.3, 0.3]);
+    }
+    return m;
   },
   // the MASA-1 seen from outside (nose towards +X), ~12m long
   ship() {
@@ -4200,6 +4225,9 @@ function furnMesh(m, f) {
     default: m.box(x0 + inset, 0, z0 + inset, x1 - inset, 1.0, z1 - inset, 'metal', W1);
   }
 }
+
+// the shapes of a gun, in view space (x right, y up, -z forward)
+function gunBody(m, name) { m.add(Models._gunOld(name), M4.S(1)); return m; }
 
 // ================= ROUNDER PEOPLE: modelled heads and faces, rounded suits, jointed limbs =================
 // Replaces the old blocky crew (a photo stuck on a box). Front of a person = +X, up = +Y, sides = Z.
@@ -4744,13 +4772,15 @@ const View3D = {
       const B = Combat.boss;
       if (B && B.hp > 0 && B.state !== 'blink') {
         const bx = B.x * U3, bz = (B.y - 8) * U3, face = Math.atan2(p.y - B.y, p.x - B.x);
-        if (Combat.cfg.bossType === 'meshach3') { this.drawPerson('meshach', bx, bz, face, { scale: 1.1, swing: Math.sin(this.t * 6) * 0.3, armUp: -1.2 }); this.bb(bx, 1.2, bz, 0.9, [0.8, 0.4, 1, 0.18]); }
+        if (Combat.cfg.bossType === 'meshach3') Combat.draw3(this, bx, bz, face);
         else this.drawPerson('keyahmed', bx, bz, face, { scale: 1.35, swing: Math.sin(this.t * 6) * 0.3, armUp: B.state === 'tele' || B.state === 'spiral' ? -1.6 : 0, tint: B.flash > 0 ? [1, 1, 1, 0.5] : null });
         if (Combat.cfg.bossType !== 'meshach3') for (let i = 0; i < 6; i++) { const a = this.t * 1.5 + i / 6 * TAU; this.drawMesh(K, M4.chain(M4.T(bx + Math.cos(a) * 1.3, 1.6 + Math.sin(a * 2) * 0.3, bz + Math.sin(a) * 1.3), M4.RY(-a), M4.S(1.1))); }
         if (Combat.cfg.bossType !== 'meshach3') this.bb(bx, 2.2, bz, 1.6, [1, 0.8, 0.2, 0.25]);
       }
       for (const q of Combat.pel) { const c = hexRGB(q.col || '#fff59d'); this.bb(q.x * U3, 1.3, q.y * U3, q.rocket ? 0.35 : q.big ? 0.22 : 0.12, [c[0], c[1], c[2], 1]); }
-      for (const q of Combat.ep) this.bb(q.x * U3, 1.3, q.y * U3, 0.22, q.bolt ? [1, 0.3, 0.3, 1] : [1, 0.75, 0.2, 1]);
+      for (const q of Combat.ep) { if (q.hidden) continue; const c = q.col ? hexRGB(q.col) : null; this.bb(q.x * U3, q.h3 || 1.3, q.y * U3, q.sz || 0.22, c ? [c[0], c[1], c[2], 1] : q.bolt ? [1, 0.3, 0.3, 1] : [1, 0.75, 0.2, 1]); }
+      if (Combat.drawBB3) Combat.drawBB3(this);
+      for (const k of Combat.picks) { if (k.t < 3 && Math.floor(k.t * 8) % 2) continue; const y = 0.45 + Math.sin(this.t * 5 + k.x) * 0.08; if (k.ammo) { this.bb(k.x * U3, y, (k.y - 4) * U3, 0.2, [1, 0.85, 0.3, 1]); this.bb(k.x * U3, y, (k.y - 4) * U3, 0.5, [1, 0.8, 0.2, 0.3]); } else { this.bb(k.x * U3 - 0.07, y + 0.05, (k.y - 4) * U3, 0.13, [1, 0.25, 0.35, 1]); this.bb(k.x * U3 + 0.07, y + 0.05, (k.y - 4) * U3, 0.13, [1, 0.25, 0.35, 1]); this.bb(k.x * U3, y - 0.05, (k.y - 4) * U3, 0.13, [1, 0.25, 0.35, 1]); this.bb(k.x * U3, y, (k.y - 4) * U3, 0.55, [1, 0.3, 0.4, 0.3]); } }
       for (const r of Combat.rain || []) if (r.t > 0) this.bb(r.x * U3, 0.05, r.y * U3, 0.9, [1, 0.2, 0.1, 0.4 + 0.3 * Math.sin(this.t * 20)]); else this.bb(r.x * U3, 0.6, r.y * U3, 0.8, [1, 0.8, 0.2, 0.8]);
     }
     if (this.ghost || this.scare) { this.useLit(lights, { flash, amb: dark ? [0.012, 0.012, 0.018] : [0.05, 0.055, 0.07], fog: dark ? [0, 0, 0] : [0.012, 0.014, 0.022], fogD: dark ? 0.09 : 0.04, emit: 1 });
@@ -4768,9 +4798,9 @@ const View3D = {
     this.flushBB();
     // what you are holding
     let held = null;
-    if (p.gun && Combat.active && Combat.cfg.armed && !Combat.cfg.melee) held = { shotgun: 'shotgun', freeze: 'freeze', rocket: 'rocket' }[Arms.cur] || 'shotgun';
+    if (p.gun && Combat.active && Combat.cfg.armed && !Combat.cfg.melee) held = ({ shotgun: 1, freeze: 1, rocket: 1, blaster: 1, minigun: 1 }[Arms.cur] ? Arms.cur : 'shotgun');
     else if (Combat.active && Combat.cfg.melee) held = 'wrench';
-    else if (p.gun) held = { shotgun: 'shotgun', freeze: 'freeze', rocket: 'rocket' }[Arms.cur] || 'shotgun';
+    else if (p.gun) held = ({ shotgun: 1, freeze: 1, rocket: 1, blaster: 1, minigun: 1 }[Arms.cur] ? Arms.cur : 'shotgun');
     else if (fl) held = 'flashlight';
     if (held && !p.dead) {
       gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -5976,6 +6006,13 @@ const C2 = {
   damage(n, why) { if (n <= 0) return; this.hull = Math.max(0, this.hull - n); UI.toast(`Hull -${n}%` + (why ? ` (${why})` : ''), '#ff8a80'); },
   credit(n) { this.credits += n; UI.toast(`+${n} credits`, '#ffd54f'); }
 };
+// nearest tile to (tx, ty) where a person can stand (not inside a crate or a wall)
+function c2Free(tx, ty) {
+  for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const q = at(tx + dx, ty + dy); if (boxFree(q.x, q.y, 6, 4)) return [tx + dx, ty + dy];
+  }
+  return [tx, ty];
+}
 const C2_ORDER = ['thommas', 'marcus', 'meshach', 'callum'];
 function c2Status(o) { Story.status = Object.assign({ thommas: 'alive', marcus: 'alive', meshach: C2.flags.meshachOut ? 'awake' : 'hidden', callum: 'alive' }, o || {}); }
 function addAnger2(id, n) { if (C2.anger[id] == null || !n) return; C2.anger[id] = clamp(C2.anger[id] + n, 0, 100); UI.toast(`${NAME2[id]} anger ${n > 0 ? '+' : ''}${n}  (${C2.anger[id]}/100)`, n > 0 ? '#ff8a80' : '#a5ff8a'); }
@@ -6556,7 +6593,7 @@ function* gC2Meshach(fromSave) {
   Story.ch = 2; Story.checkpoint('meshach');
   setupC2Ship(4, 6, 22); Story.day = 5; Story.clockLabel = 'CARGO HOLD';
   const sc = FURN.find(q => q.id === 'suitcase'); if (sc) { sc.on = true; sc.x = 4 * TS; sc.y = 18 * TS; LV.sig = ''; }
-  World.npcs.thommas = makeActor('thommas', 'thommas', 8, 20, 'left'); World.npcs.marcus = makeActor('marcus', 'marcus', 8, 23, 'left');
+  World.npcs.thommas = makeActor('thommas', 'thommas', ...c2Free(8, 20), 'left'); World.npcs.marcus = makeActor('marcus', 'marcus', ...c2Free(7, 21), 'left');
   View3D.yaw = -Math.PI / 2 - 0.4; World.snapCam(); Scene.set('ship'); Music.play('tense'); yield fadeIn(0.6);
   sfx('scratch'); yield wait(0.8);
   yield* T('marcus', 'What was that?');
@@ -6576,21 +6613,27 @@ function* gC2Meshach(fromSave) {
   yield* T('callum', 'Meshach, put the guns down-');
   yield say('meshach', 'Somebody owes me nine days of snacks.');
   if (C2.flags.noDeo) yield say('meshach', 'And mate. You STINK.');
+  let tries = 0;
   for (;;) {
     const bx = m.x, by = m.y; delete World.npcs.meshach; World.npcs.thommas.noTalk = true; World.npcs.marcus.noTalk = true;
     Music.play('danger'); Story.hud = false;
-    UI.toast('Dodge his shots while Marcus hacks the gravity!', '#ffd54f');
-    Combat.start({ armed: false, hp: 7, boss: true, bossType: 'meshach3', bossName: 'MESHACH', bx, by, bossHp: 100, dur: C2.flags.noDeo ? 22 : 16, durLabel: 'MARCUS IS HACKING THE GRAVITY', spawns: [], max: 0, heartChance: 0 });
+    Arms.owned = []; Arms.cur = 'shotgun'; Arms.rockets = 0; World.player.gun = false;
+    UI.toast(tries ? 'Shoot or dodge until a gun overheats, then GRAB IT!' : 'He has 4 guns. Make them overheat, then grab them!', '#ffd54f');
+    Combat.start({ armed: false, freeAmmo: true, hp: C2.flags.noDeo ? 7 : 8, boss: true, bossType: 'meshach3', bossName: 'MESHACH', bx, by, bossHp: 100, spawns: [], max: 0, heartChance: 0, angry: !!C2.flags.noDeo });
     yield freeRoam(() => Combat.over);
     const res = Combat.result, mx = Combat.boss ? Combat.boss.x : bx, my = Combat.boss ? Combat.boss.y : by; Combat.stop();
-    if (res === 'time') { m.x = clamp(mx, at(3, 17).x, at(9, 24).x); m.y = clamp(my, at(3, 17).y, at(9, 24).y); m.gun = false; World.npcs.meshach = m; break; }
-    Music.play('bad'); yield say('none', 'Meshach wins this round.');
+    World.npcs.thommas.bubble = World.npcs.marcus.bubble = null;
+    if (res === 'win') { m.x = clamp(mx, at(3, 17).x, at(9, 24).x); m.y = clamp(my, at(3, 17).y, at(9, 24).y); m.gun = false; m.dir = 'left'; World.npcs.meshach = m; break; }
+    Music.play('bad'); yield say('none', 'Meshach wins this round.'); tries++;
     const c = yield ask('none', 'Try again?', ['Retry the fight', 'Back to title']);
     if (c !== 0) { Game.toTitle(); return; }
     Object.assign(World.player, at(6, 22)); Object.assign(m, at(5, 21)); World.npcs.meshach = m;
   }
-  // gravity off: everyone floats, then the team attack
-  sfx('alarm'); yield say('ship', 'GRAVITY: OFF.'); yield say('none', 'Meshach floats up off the floor, kicking. His guns drift away.');
+  // out of guns and out of breath: Marcus cuts the gravity for the finish
+  Music.play('tense');
+  yield say('meshach', '...Okay. Okay. Time out. I need a sit down.');
+  yield say('marcus', 'Gravity override... done! Everyone grab onto something!');
+  sfx('alarm'); yield say('ship', 'GRAVITY: OFF.'); yield say('none', 'Meshach floats up off the floor, kicking at nothing.');
   yield* T('callum', 'Everyone together!');
   const angry = ['thommas', 'marcus'].filter(id => C2.anger[id] > 60);
   if (angry.length) yield say(angry[0], angry.length > 1 ? "We're not helping you, Callum. Not after everything." : "Do it yourself, Callum. I'm still angry.");
@@ -6598,6 +6641,7 @@ function* gC2Meshach(fromSave) {
   let r; do { r = yield mini('timing', { title: angry.length ? 'TEAM ATTACK (not much of a team...)' : 'TEAM ATTACK!', speed: 1.0, need: 3, zw }); } while (r !== 'win');
   sfx('explode'); FX.doFlash('#fff', 1); FX.doShake(8); Parts.add(m.x, m.y - 10, 40, ['#ce93d8', '#fff', '#ffd54f'], 110, 1);
   m.dead = true; Story.status.meshach = 'knocked out'; for (const id of ['thommas', 'marcus', 'callum']) Story.status[id] = 'alive';
+  if (C2.flags.armed) c2Gear(); else { World.player.gun = false; Arms.owned = ['shotgun']; Arms.cur = 'shotgun'; }
   yield say('ship', 'GRAVITY: ON.'); yield wait(1); Music.play('sad');
   yield board(null, 'meshach');
   m.dead = false; m.dir = 'right';
@@ -6617,30 +6661,6 @@ function* gC2Meshach(fromSave) {
   const e = yield ask('callum', 'What do we do with the recorder?', ['Throw it back into the nest', 'Copy it, then throw it back', 'Keep it']);
   if (e === 0) yield* gC2Good(); else if (e === 1) yield* gC2Alt(); else yield* gC2Bad();
 }
-// Meshach's fight: he has every gun on the ship. You can't hurt him - survive until the gravity goes off.
-{
-  const _ub = Combat.updBoss;
-  Combat.updBoss = function (dt) {
-    if (this.cfg.bossType !== 'meshach3') return _ub.call(this, dt);
-    const B = this.boss, p = World.player; B.anim = (B.anim || 0) + dt; B.st = (B.st == null ? 1 : B.st) - dt; B.hp = B.max;
-    const dx = p.x - B.x, dy = p.y - B.y, d = Math.hypot(dx, dy) || 1;
-    B.strafe = (B.strafe || 1); if (Math.random() < dt * 0.4) B.strafe *= -1;
-    const want = d > 70 ? 1 : d < 40 ? -1 : 0, sx = (dx / d * want - dy / d * B.strafe * 0.7) * 26 * dt, sy = (dy / d * want + dx / d * B.strafe * 0.7) * 26 * dt;
-    if (boxFree(B.x + sx, B.y, 6, 4)) B.x += sx; if (boxFree(B.x, B.y + sy, 6, 4)) B.y += sy;
-    if (B.st > 0) return;
-    const a0 = Math.atan2(p.y - 7 - (B.y - 10), p.x - B.x), r = Math.random(), shot = (a, s) => this.ep.push({ x: B.x, y: B.y - 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 0, life: 3, bolt: true });
-    if (r < 0.45) { for (let i = 0; i < 3; i++) setTimeout(() => { if (this.boss === B) shot(Math.atan2(World.player.y - 7 - (B.y - 10), World.player.x - B.x) + rnd(-0.08, 0.08), 120); }, i * 140); sfx('shoot'); B.st = 1.1; }
-    else if (r < 0.8) { for (let i = -3; i <= 3; i++) shot(a0 + i * 0.18, 95); sfx('shoot'); B.st = 1.3; this.floaters.push({ x: B.x, y: B.y - 30, t: 0.9, text: pick(['SNACKS!', 'NINE DAYS!', 'SIT DOWN!']) }); }
-    else { for (let i = 0; i < 12; i++) shot(i / 12 * TAU + B.anim, 80); sfx('explode'); B.st = 1.5; }
-  };
-  const _dh = Combat.drawHUD;
-  Combat.drawHUD = function () {
-    _dh.call(this);
-    if (!this.active || this.cfg.bossType !== 'meshach3') return;
-    const k = clamp(this.t / (this.cfg.dur || 1), 0, 1); box(W / 2 - 82, 40, 164, 13); R(ctx, W / 2 - 79, 47, 158 * k, 3, '#80deea'); txt('MARCUS: HACKING THE GRAVITY...', W / 2, 41.5, '#80deea', 5.5, 'center');
-  };
-}
-
 // ---------------- endings ----------------
 function* gC2PostCredits() {
   Scene.set('black'); Music.play('bad'); FX.fadeTo(0, 0.4);
@@ -7089,6 +7109,181 @@ const FLY3 = {
       if (o.res === 'lose') { box(80, 70, 160, 30, 'rgba(40,6,6,0.95)', '#ff5252'); txt('TOO MANY HITS!', 160, 80, '#ff8a80', 10, 'center'); }
     }
     if (o.t < 3.5) txt(Input.touch ? (o.canShoot ? 'Drag on the left to steer, touch the right side to shoot' : 'Drag your finger up and down to steer') : (o.canShoot ? 'Up/Down to steer, A to shoot' : 'Up/Down to steer'), 160, 160, '#fff', 7.5, 'center');
+  };
+}
+
+// ================= MESHACH (3D edition, chapter 2): take his guns off him one by one, then beat him =================
+// He starts with four guns. Each one has its own attack. Firing heats the gun up, and so does every hit you land on him.
+// When a gun overheats he drops it and shakes his hand: run over it to take it, and it's yours to shoot him with.
+// With no guns left he comes at you with his fists.
+if (!SPR.blaster) SPR.blaster = mk(['............', '.kkkkkkkk...', 'kbbbbbbbbkk.', 'kwccwccwcbbk', 'kbbbbbbbbkk.', '.kkkkggkk...', '.....kgk....', '.....kk.....'], { k: '#111', b: '#455a64', c: '#4fc3f7', w: '#e1f5fe', g: '#263238' });
+const MESH_GUNS = ['blaster', 'freeze', 'rocket', 'minigun'];
+const MESH_GUN_NAME = { blaster: 'BLASTER', freeze: 'FREEZE RAY', rocket: 'ROCKET LAUNCHER', minigun: 'MINIGUN' };
+const MESH_TAUNT = { blaster: ['PEW PEW!', 'SIT DOWN!'], freeze: ['CHILL OUT!', 'FREEZE!'], rocket: ['INCOMING!', 'DUCK!'], minigun: ['NINE DAYS!!', 'SNACKS!!'] };
+const MESH_TAKE = {
+  blaster: ['thommas', 'Nice! Now shoot him with it!'],
+  freeze: ['marcus', "That's the freeze ray. Keep his gun hot!"],
+  rocket: ['thommas', 'ROCKETS! Careful in the cargo hold!'],
+  minigun: ['marcus', "That's the last one! He's got nothing left!"]
+};
+{
+  const _ub = Combat.updBoss, _st = Combat.start;
+  Combat.start = function (cfg) {
+    _st.call(this, cfg);
+    if (cfg.bossType === 'meshach3' && this.boss) Object.assign(this.boss, { guns: MESH_GUNS.slice(), taken: 0, vh: 0, state: 'fight', st: 1.4, strafe: 1, aim: 0, rk: [], drop: null, burst: 0, burstT: 0, stream: 0, streamT: 0, hint: 0 });
+  };
+  Combat.meshTop = function () { return 100 - 20 * this.boss.taken; };
+  Combat.meshHeat = function () { const B = this.boss; return B.guns.length ? clamp(B.vh + (this.meshTop() - B.hp) / 20, 0, 1) : 0; };
+  Combat.updBoss = function (dt) {
+    if (this.cfg.bossType !== 'meshach3') return _ub.call(this, dt);
+    const B = this.boss, p = World.player, mad = this.cfg.angry ? 1.2 : 1, rage = 1 + B.taken * 0.12;
+    B.anim += dt; B.flash = Math.max(0, B.flash - dt); B.st -= dt; B.armor = 1;
+    // the fight stays in the cargo hold: nobody leaves through the door at the top
+    const keep = (o) => { o.x = clamp(o.x, 2 * TS + 5, 11 * TS - 5); o.y = clamp(o.y, 16 * TS + 10, 26 * TS - 3); };
+    keep(B); keep(p);
+    for (const id of ['thommas', 'marcus']) { const n = World.npcs[id]; if (n && n.bubble) { n.bubble.t -= dt; if (n.bubble.t <= 0) n.bubble = null; } }
+    const top = this.meshTop(), armed = B.guns.length > 0, floor = armed ? top - 20 : 0;
+    if (armed) B.hp = Math.max(B.hp, floor + 0.01);
+    const dx = p.x - B.x, dy = p.y - B.y, d = Math.hypot(dx, dy) || 1;
+    const aimAt = () => Math.atan2(p.y - 7 - (B.y - 10), p.x - B.x);
+    const shot = (a, s, o) => this.ep.push(Object.assign({ x: B.x, y: B.y - 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 0, life: 3, bolt: true }, o || {}));
+    const walk = (vx, vy) => { B.moving = Math.hypot(vx, vy) > 0.01; if (boxFree(B.x + vx, B.y, 6, 4)) B.x += vx; if (boxFree(B.x, B.y + vy, 6, 4)) B.y += vy; };
+    const say = (text) => this.floaters.push({ x: B.x, y: B.y - 30, t: 1.1, text });
+
+    // his rockets: slow, they turn towards you, and burst into shrapnel
+    for (const r of B.rk) {
+      const want = Math.atan2(p.y - 7 - r.y, p.x - r.x), cur = Math.atan2(r.vy, r.vx), turn = clamp(Math.atan2(Math.sin(want - cur), Math.cos(want - cur)), -1.3 * dt, 1.3 * dt), a = cur + turn, sp = Math.hypot(r.vx, r.vy);
+      r.vx = Math.cos(a) * sp; r.vy = Math.sin(a) * sp; r.x += r.vx * dt; r.y += r.vy * dt; r.life -= dt;
+      if (Math.random() < dt * 30) Parts.add(r.x, r.y, 1, ['#9e9e9e', '#ff9800'], 12, 0.5);
+      if (r.life <= 0 || solidAt(r.x, r.y + 6) || dist(r.x, r.y, p.x, p.y - 7) < 10) {
+        r.life = 0; Parts.add(r.x, r.y, 24, ['#ff9800', '#ffd54f', '#fff', '#5d4037'], 80, 0.6); sfx('explode'); FX.doShake(4);
+        if (dist(r.x, r.y, p.x, p.y - 7) < 22) this.hurt(p.x - r.x, p.y - r.y, dist(r.x, r.y, p.x, p.y));
+        for (let i = 0; i < 8; i++) { const aa = i / 8 * TAU; this.ep.push({ x: r.x - Math.cos(aa) * 4, y: r.y - Math.sin(aa) * 4, vx: Math.cos(aa) * 85, vy: Math.sin(aa) * 85, a: 0, life: 1.2, col: '#ffab40', sz: 0.16 }); }
+      }
+    }
+    B.rk = B.rk.filter(r => r.life > 0);
+
+    // a dropped gun: grab it before he picks it back up
+    if (B.drop) {
+      const g = B.drop; g.t -= dt;
+      if (dist(g.x, g.y, p.x, p.y) < 13) return this.meshTake();
+      if (g.t <= 0) { B.drop = null; B.state = 'fight'; B.vh = 0; B.hp = Math.min(top, floor + 10); B.st = 0.8; say('MINE!'); sfx('pickup'); UI.toast('Too slow! He grabbed it back.', '#ff8a80'); }
+    }
+
+    if (B.state === 'hot') { B.moving = false; B.owT = (B.owT || 0) - dt; if (B.owT <= 0) { B.owT = 1.3; say(pick(['OW OW OW!', 'HOT HOT HOT!', 'MY HANDS!'])); } return; }
+
+    // ---- no guns left: fists ----
+    if (!armed) {
+      if (B.state === 'dash') {
+        walk(B.vx * dt, B.vy * dt); B.st2 -= dt;
+        if (d < 15) this.hurt(dx, dy, d);
+        if (B.st2 <= 0) { B.state = 'fists'; B.st = 1.0 / mad; }
+        return;
+      }
+      if (B.state === 'tele') { B.moving = false; if (B.st <= 0) { const sp = 190 * mad; B.vx = dx / d * sp; B.vy = dy / d * sp; B.state = 'dash'; B.st2 = 0.5; sfx('rumble'); } return; }
+      const s = 30 * mad * dt; walk(dx / d * s, dy / d * s);
+      if (d < 15) this.hurt(dx, dy, d);
+      if (B.st <= 0) { B.state = 'tele'; B.st = 0.55; say(pick(['COME HERE!', 'NINE DAYS!', 'SNACKS!!', 'STAND STILL!'])); }
+      return;
+    }
+
+    // ---- armed: keep a fighting distance and strafe ----
+    const gun = B.guns[0];
+    if (this.meshHeat() >= 1) {
+      B.state = 'hot'; B.st = 0; B.owT = 1.0; B.burst = 0; B.stream = 0; B.moving = false;
+      let gx = B.x + dx / d * 16, gy = B.y + dy / d * 16; if (!boxFree(gx, gy, 3, 2)) { gx = B.x; gy = B.y + 2; }
+      B.drop = { x: gx, y: gy, g: gun, t: 3.4 }; say('OVERHEATED!'); sfx('explode'); FX.doShake(3);
+      Parts.add(B.x, B.y - 14, 18, ['#ff5252', '#ff9800', '#fff'], 70, 0.6);
+      UI.toast(B.hint++ ? 'Grab the ' + MESH_GUN_NAME[gun].toLowerCase() + '!' : "MARCUS: His gun's overheated! GRAB IT!", '#80cbc4');
+      return;
+    }
+    if (B.stream <= 0) {
+      if (Math.random() < dt * 0.5) B.strafe *= -1;
+      const want = d > 75 ? 1 : d < 42 ? -1 : 0, s = 26 * rage * dt;
+      walk((dx / d * want - dy / d * B.strafe * 0.7) * s, (dy / d * want + dx / d * B.strafe * 0.7) * s);
+    } else B.moving = false;
+
+    // bursts and streams that run over several frames
+    if (B.burst > 0) { B.burstT -= dt; if (B.burstT <= 0) { B.burst--; B.burstT = 0.13; shot(aimAt() + rnd(-0.07, 0.07), 125 * mad, { col: '#4fc3f7' }); Snd.tone(1200, 0.06, 'square', 0.08, 300); } }
+    if (B.stream > 0) {
+      B.stream -= dt; B.streamT -= dt; B.vh += dt * 0.2; const want = aimAt(), da = Math.atan2(Math.sin(want - B.aim), Math.cos(want - B.aim)); B.aim += clamp(da, -1.25 * mad * dt, 1.25 * mad * dt);
+      if (B.streamT <= 0) { B.streamT = 0.065; shot(B.aim + rnd(-0.07, 0.07), 150, { col: '#ffd54f', sz: 0.14, life: 2 }); Snd.tone(rnd(300, 380), 0.03, 'sawtooth', 0.05); }
+      if (B.stream <= 0) { B.vh += 0.15; B.st = 1.0 / mad; }
+      return;
+    }
+    if (B.st > 0 || B.burst > 0) return;
+    if (Math.random() < 0.35) say(pick(MESH_TAUNT[gun]));
+    if (gun === 'blaster') {
+      if (Math.random() < 0.6) { B.burst = 3; B.burstT = 0; } else { const a0 = aimAt(); for (let i = -2; i <= 2; i++) shot(a0 + i * 0.2, 100 * mad, { col: '#4fc3f7' }); Snd.tone(900, 0.1, 'square', 0.1, 200); }
+      B.vh += 0.2; B.st = 1.1 / mad / rage;
+    } else if (gun === 'freeze') {
+      const a0 = aimAt(); for (let i = 0; i < 10; i++) shot(a0 + rnd(-0.5, 0.5), rnd(85, 120) * mad, { col: '#b3e5fc', life: 1.0, sz: 0.18 }); Snd.noise(0.3, 0.08, 3000, 'highpass');
+      B.vh += 0.2; B.st = 1.2 / mad / rage;
+    } else if (gun === 'rocket') {
+      const a0 = aimAt(); B.rk.push({ x: B.x + Math.cos(a0) * 8, y: B.y - 10 + Math.sin(a0) * 8, vx: Math.cos(a0) * 72 * mad, vy: Math.sin(a0) * 72 * mad, life: 3.2 }); sfx('rumble'); FX.doShake(2);
+      B.vh += 0.25; B.st = 1.7 / mad / rage;
+    } else if (gun === 'minigun') {
+      B.stream = 1.8; B.streamT = 0.35; B.aim = aimAt() + (Math.random() < 0.5 ? -0.8 : 0.8); Snd.tone(120, 0.3, 'sawtooth', 0.06, 400);
+    }
+  };
+  // you walk over a dropped gun: it's yours
+  Combat.meshTake = function () {
+    const B = this.boss, g = B.drop.g, p = World.player; B.drop = null;
+    B.guns.shift(); B.taken++; B.hp = this.meshTop(); B.vh = 0; B.st = 1.4; B.burst = 0; B.stream = 0;
+    Arms.owned.push(g); Arms.equip(g); if (g === 'rocket') Arms.rockets = 99; Arms.sync();
+    this.cfg.armed = true; p.gun = true; this.cd = 0.25;
+    sfx('pickup'); FX.doFlash('#ffd54f', 0.3); Parts.add(p.x, p.y - 10, 16, ['#ffd54f', '#fff'], 60, 0.5);
+    if (this.hp < this.maxHp) this.picks.push({ x: B.x, y: B.y + 4, t: 8 });
+    const first = B.taken === 1, sw = Arms.owned.length > 1 ? (Input.touch ? ' Tap GUN to switch.' : ' C switches guns.') : '';
+    UI.toast(`You took his ${MESH_GUN_NAME[g]}!` + (first ? (Input.touch ? ' Tap FIRE to shoot him!' : ' Hold Z/Space to shoot him!') : sw), '#ffd54f');
+    const [who, line] = MESH_TAKE[g], n = World.npcs[who]; if (n) n.bubble = { text: line, t: 2.6 };
+    if (B.guns.length) { B.state = 'fight'; this.floaters.push({ x: B.x, y: B.y - 30, t: 1.2, text: pick(['HEY! GIVE IT BACK!', "THAT'S MINE!", 'OI!']) }); }
+    else { B.state = 'fists'; B.st = 1.6; this.floaters.push({ x: B.x, y: B.y - 30, t: 1.6, text: 'FINE. FISTS.' }); Music.play('boss'); UI.toast('He is out of guns. Finish him!', '#ff8a80'); }
+  };
+
+  // ---- 3D: Meshach, the gun in his hands, the guns still on his back, the dropped gun and his rockets ----
+  Combat.draw3 = function (V, bx, bz, face) {
+    const B = this.boss, sc = 1.1, hot = B.state === 'hot', armed = B.guns.length > 0, h = this.meshHeat();
+    const arm = hot ? -0.3 + Math.sin(V.t * 28) * 0.6 : !armed ? (B.state === 'dash' ? -1.55 : B.state === 'tele' ? -2.4 : -0.9 + Math.sin(V.t * 9) * 0.45) : -1.2;
+    V.drawPerson('meshach', bx, bz, face, { scale: sc, swing: B.moving ? Math.sin(V.t * 9) * 0.5 : hot ? Math.sin(V.t * 20) * 0.4 : 0, armUp: arm, tint: B.flash > 0 ? [1, 1, 1, 0.45] : null });
+    const base = M4.chain(M4.T(bx, 0, bz), M4.RY(-face), M4.S(sc));
+    if (armed && !hot) {
+      const kick = (B.burst > 0 || B.stream > 0) ? Math.sin(V.t * 60) * 0.02 : 0;
+      V.drawMesh(Models.gunW(B.guns[0]), M4.chain(base, M4.T(0.5 + kick, 1.17, 0), M4.RY(-Math.PI / 2), M4.S(1.6)), h > 0.05 ? [1, 1 - h * 0.65, 1 - h * 0.75, h * 0.3] : null);
+    }
+    // the rest are slung across his back
+    B.guns.slice(hot ? 0 : 1).forEach((g, i) => V.drawMesh(Models.gunW(g), M4.chain(base, M4.T(-0.3, 0.95 + i * 0.05, -0.16 + i * 0.13), M4.RX(Math.PI / 2 + (i % 2 ? 0.35 : -0.35)), M4.S(1.25))));
+    if (h > 0.6 && armed && !hot) for (let i = 0; i < 2; i++) if (Math.random() < 0.3) Parts.add(B.x + Math.cos(face) * 8, B.y - 4 + Math.sin(face) * 8, 1, ['#bdbdbd', '#eeeeee'], 10, 0.6);
+  };
+  Combat.drawBB3 = function (V) {
+    const B = this.boss; if (!B || this.cfg.bossType !== 'meshach3') return;
+    for (const r of B.rk) { V.drawMesh(Models.gunW('rocket'), M4.chain(M4.T(r.x * U3, 1.3, r.y * U3), M4.RY(-Math.atan2(r.vy, r.vx) - Math.PI / 2), M4.S(0.7))); V.bb(r.x * U3, 1.3, r.y * U3, 0.3, [1, 0.6, 0.15, 0.9]); }
+    if (B.drop) {
+      const g = B.drop, x = g.x * U3, z = (g.y - 4) * U3, blink = g.t < 1.2 && Math.floor(g.t * 8) % 2;
+      V.drawMesh(Models.gunW(g.g), M4.chain(M4.T(x, 0.45 + Math.sin(V.t * 4) * 0.08, z), M4.RY(V.t * 2), M4.S(1.6)), [1, 0.55, 0.45, 0.25]);
+      if (!blink) { V.bb(x, 0.5, z, 0.7, [1, 0.85, 0.3, 0.35]); for (let i = 0; i < 6; i++) { const k = (V.t * 0.8 + i / 6) % 1; V.bb(x, 0.1 + k * 2.2, z, 0.12 * (1 - k) + 0.04, [1, 0.85, 0.3, 0.8 * (1 - k)]); } }
+    }
+  };
+
+  // ---- HUD: his guns (crossed out as you take them) and how hot the current one is ----
+  const _dh = Combat.drawHUD;
+  Combat.drawHUD = function () {
+    _dh.call(this);
+    if (!this.active || this.cfg.bossType !== 'meshach3' || !this.boss) return;
+    const B = this.boss, x0 = W / 2 - 64;
+    box(x0, 20, 128, 22);
+    MESH_GUNS.forEach((g, i) => {
+      const img = SPR[GUNS[g].spr], cx = x0 + 16 + i * 32, gone = !B.guns.includes(g), cur = B.guns[0] === g && B.state !== 'hot', drop = B.drop && B.drop.g === g;
+      ctx.globalAlpha = gone ? 0.25 : drop ? (Math.floor(this.t * 6) % 2 ? 1 : 0.4) : 1;
+      if (img) ctx.drawImage(img, Math.round(cx - img.width), 24, img.width * 2, img.height * 2);
+      ctx.globalAlpha = 1;
+      if (gone) { ctx.strokeStyle = '#66bb6a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - 9, 25); ctx.lineTo(cx + 9, 37); ctx.stroke(); }
+      if (cur) { const h = this.meshHeat(); R(ctx, cx - 11, 39, 22, 2, '#263238'); R(ctx, cx - 11, 39, 22 * h, 2, h > 0.75 ? '#ff5252' : '#ff9800'); }
+    });
+    if (B.drop) {
+      const v = View3D.project(B.drop.x * U3, 1.25, (B.drop.y - 4) * U3);
+      if (v.z > 0.3 && Math.floor(this.t * 5) % 2) txt('GRAB IT!', v.x, v.y - 6, '#ffd54f', 7, 'center');
+    }
   };
 }
 

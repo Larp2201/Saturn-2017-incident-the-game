@@ -92,15 +92,40 @@ const Models = {
   // things you hold, built in view space (x right, y up, -z forward)
   gun(name) {
     if (this.cache['gun_' + name]) return this.cache['gun_' + name];
-    const m = new Mesh(), dark = [0.25, 0.27, 0.3], wood = [0.55, 0.35, 0.2], steel = [0.6, 0.63, 0.68];
-    if (name === 'shotgun') { m.box(-0.03, -0.03, -0.55, 0.03, 0.03, -0.05, 'metal', dark); m.add(new Mesh().cyl(0, -0.5, 0, 0.022, 0.022, 0.48, 8, 'metal', steel), M4.chain(M4.T(0, 0.035, -0.07), M4.RX(-Math.PI / 2))); m.box(-0.035, -0.06, -0.3, 0.035, -0.02, -0.15, 'wood', wood); m.box(-0.035, -0.12, -0.05, 0.035, 0.0, 0.18, 'wood', wood); }
-    else if (name === 'freeze') { m.box(-0.04, -0.04, -0.4, 0.04, 0.04, 0.05, 'metal', [0.4, 0.5, 0.6]); for (let i = 0; i < 3; i++) m.add(new Mesh().torus(0.05, 0.012, 10, 4, 'glowB', [1, 1, 1]), M4.T(0, 0, -0.15 - i * 0.08)); m.box(-0.03, -0.14, -0.02, 0.03, -0.04, 0.05, 'rubber', [0.3, 0.3, 0.3]); }
-    else if (name === 'rocket') { m.add(new Mesh().cyl(0, -0.4, 0, 0.07, 0.07, 0.75, 10, 'metal', [0.35, 0.4, 0.3]), M4.chain(M4.T(0, 0, 0), M4.RX(-Math.PI / 2))); m.add(new Mesh().cyl(0, 0, 0, 0.06, 0.03, 0.08, 10, 'red', [1, 1, 1]), M4.chain(M4.T(0, 0, -0.45), M4.RX(-Math.PI / 2))); m.box(-0.025, -0.15, -0.05, 0.025, -0.05, 0.02, 'rubber', [0.3, 0.3, 0.3]); }
-    else if (name === 'wrench') { m.box(-0.02, -0.02, -0.4, 0.02, 0.02, 0.05, 'metal', steel); m.box(-0.05, -0.02, -0.48, 0.05, 0.02, -0.4, 'metal', steel); m.box(-0.012, -0.03, -0.5, 0.012, 0.03, -0.44, 'metal', dark); m.box(-0.025, -0.025, -0.02, 0.025, 0.025, 0.08, 'rubber', [0.7, 0.15, 0.15]); }
-    else if (name === 'flashlight') { m.tbox(-0.026, -0.026, -0.2, 0.026, 0.026, 0.03, { all: 'metal' }, dark); m.tbox(-0.038, -0.038, -0.26, 0.038, 0.038, -0.195, { all: 'metal' }, [0.4, 0.42, 0.46]); m.tbox(-0.03, -0.03, -0.264, 0.03, 0.03, -0.258, { all: 'glowW' }, [1, 1, 1]); m.tbox(-0.008, 0.026, -0.12, 0.008, 0.036, -0.06, { all: 'red' }, [1, 1, 1]); }
+    const m = new Mesh();
+    gunBody(m, name);
     m.tbox(-0.045, -0.1, -0.03, 0.045, -0.01, 0.06, { all: 'glove' }, [1, 1, 1]);
     m.add(new Mesh().tbox(-0.06, 0, -0.06, 0.06, 0.36, 0.06, { all: 'suitS' }, [1, 1, 1]), M4.chain(M4.T(0.0, -0.08, 0.05), M4.RX(Math.PI / 2 - 0.1)));
     return this.cache['gun_' + name] = m.upload();
+  },
+  // the same gun on its own (no glove), for guns held by other people or lying on the floor
+  gunW(name) {
+    if (this.cache['gunw_' + name]) return this.cache['gunw_' + name];
+    const m = new Mesh(); gunBody(m, name); return this.cache['gunw_' + name] = m.upload();
+  },
+  _gunOld(name) {
+    const m = new Mesh(), dark = [0.25, 0.27, 0.3], wood = [0.55, 0.35, 0.2], steel = [0.6, 0.63, 0.68];
+    if (name === 'shotgun') { m.box(-0.03, -0.03, -0.55, 0.03, 0.03, -0.05, 'metal', dark); m.add(new Mesh().cyl(0, -0.5, 0, 0.022, 0.022, 0.48, 8, 'metal', steel), M4.chain(M4.T(0, 0.035, -0.07), M4.RX(-Math.PI / 2))); m.box(-0.035, -0.06, -0.3, 0.035, -0.02, -0.15, 'wood', wood); m.box(-0.035, -0.12, -0.05, 0.035, 0.0, 0.18, 'wood', wood); }
+    else if (name === 'freeze') { m.box(-0.04, -0.04, -0.4, 0.04, 0.04, 0.05, 'metal', [0.4, 0.5, 0.6]); for (let i = 0; i < 4; i++) m.add(new Mesh().torus(0.047, 0.006, 16, 6, 'glowB', [1, 1, 1]), M4.T(0, 0, -0.24 - i * 0.045)); m.add(new Mesh().cyl(0, 0, 0, 0.035, 0.05, 0.06, 12, 'metal', [0.75, 0.85, 0.95]), M4.chain(M4.T(0, 0, -0.4), M4.RX(-Math.PI / 2))); m.box(-0.03, -0.14, -0.02, 0.03, -0.04, 0.05, 'rubber', [0.3, 0.3, 0.3]); }
+    else if (name === 'rocket') { m.add(new Mesh().cyl(0, -0.4, 0, 0.07, 0.07, 0.75, 10, 'metal', [0.35, 0.4, 0.3]), M4.chain(M4.T(0, 0, 0), M4.RX(-Math.PI / 2))); m.add(new Mesh().cyl(0, 0, 0, 0.06, 0.03, 0.08, 10, 'red', [1, 1, 1]), M4.chain(M4.T(0, 0, -0.45), M4.RX(-Math.PI / 2))); m.box(-0.025, -0.15, -0.05, 0.025, -0.05, 0.02, 'rubber', [0.3, 0.3, 0.3]); }
+    else if (name === 'wrench') { m.box(-0.02, -0.02, -0.4, 0.02, 0.02, 0.05, 'metal', steel); m.box(-0.05, -0.02, -0.48, 0.05, 0.02, -0.4, 'metal', steel); m.box(-0.012, -0.03, -0.5, 0.012, 0.03, -0.44, 'metal', dark); m.box(-0.025, -0.025, -0.02, 0.025, 0.025, 0.08, 'rubber', [0.7, 0.15, 0.15]); }
+    else if (name === 'flashlight') { m.tbox(-0.026, -0.026, -0.2, 0.026, 0.026, 0.03, { all: 'metal' }, dark); m.tbox(-0.038, -0.038, -0.26, 0.038, 0.038, -0.195, { all: 'metal' }, [0.4, 0.42, 0.46]); m.tbox(-0.03, -0.03, -0.264, 0.03, 0.03, -0.258, { all: 'glowW' }, [1, 1, 1]); m.tbox(-0.008, 0.026, -0.12, 0.008, 0.036, -0.06, { all: 'red' }, [1, 1, 1]); }
+    else if (name === 'blaster') {
+      m.add(new Mesh().cyl(0, -0.2, 0, 0.045, 0.045, 0.32, 10, 'metal', [0.3, 0.33, 0.4]), M4.RX(-Math.PI / 2));
+      m.add(new Mesh().cyl(0, 0, 0, 0.03, 0.022, 0.16, 10, 'metal', steel), M4.chain(M4.T(0, 0.0, -0.3), M4.RX(-Math.PI / 2)));
+      for (const sx of [-1, 1]) m.box(sx * 0.044, -0.012, -0.3, sx * 0.05, 0.012, -0.06, 'glowB', [1, 1, 1]);
+      m.box(-0.012, 0.044, -0.3, 0.012, 0.05, -0.06, 'glowB', [1, 1, 1]);
+      m.add(new Mesh().cyl(0, 0, 0, 0.03, 0.03, 0.012, 12, 'glowB', [1, 1, 1]), M4.chain(M4.T(0, 0, -0.462), M4.RX(-Math.PI / 2)));
+      m.box(-0.03, -0.14, -0.02, 0.03, -0.03, 0.05, 'rubber', [0.3, 0.3, 0.3]);
+    }
+    else if (name === 'minigun') {
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; m.add(new Mesh().cyl(0, 0, 0, 0.014, 0.014, 0.5, 6, 'metal', steel), M4.chain(M4.T(Math.cos(a) * 0.04, Math.sin(a) * 0.04, -0.12), M4.RX(-Math.PI / 2))); }
+      for (const z of [-0.2, -0.45]) m.add(new Mesh().cyl(0, 0, 0, 0.065, 0.065, 0.03, 12, 'metal', dark), M4.chain(M4.T(0, 0, z), M4.RX(-Math.PI / 2)));
+      m.add(new Mesh().cyl(0, -0.1, 0, 0.08, 0.08, 0.2, 12, 'metal', [0.35, 0.37, 0.4]), M4.RX(-Math.PI / 2));
+      m.box(-0.07, -0.16, -0.06, 0.0, -0.06, 0.08, 'metal', [0.5, 0.42, 0.2]);
+      m.box(-0.03, -0.14, 0.0, 0.03, -0.04, 0.07, 'rubber', [0.3, 0.3, 0.3]);
+    }
+    return m;
   },
   // the MASA-1 seen from outside (nose towards +X), ~12m long
   ship() {
@@ -163,3 +188,6 @@ function furnMesh(m, f) {
     default: m.box(x0 + inset, 0, z0 + inset, x1 - inset, 1.0, z1 - inset, 'metal', W1);
   }
 }
+
+// the shapes of a gun, in view space (x right, y up, -z forward)
+function gunBody(m, name) { m.add(Models._gunOld(name), M4.S(1)); return m; }

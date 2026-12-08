@@ -13,6 +13,13 @@ const C2 = {
   damage(n, why) { if (n <= 0) return; this.hull = Math.max(0, this.hull - n); UI.toast(`Hull -${n}%` + (why ? ` (${why})` : ''), '#ff8a80'); },
   credit(n) { this.credits += n; UI.toast(`+${n} credits`, '#ffd54f'); }
 };
+// nearest tile to (tx, ty) where a person can stand (not inside a crate or a wall)
+function c2Free(tx, ty) {
+  for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const q = at(tx + dx, ty + dy); if (boxFree(q.x, q.y, 6, 4)) return [tx + dx, ty + dy];
+  }
+  return [tx, ty];
+}
 const C2_ORDER = ['thommas', 'marcus', 'meshach', 'callum'];
 function c2Status(o) { Story.status = Object.assign({ thommas: 'alive', marcus: 'alive', meshach: C2.flags.meshachOut ? 'awake' : 'hidden', callum: 'alive' }, o || {}); }
 function addAnger2(id, n) { if (C2.anger[id] == null || !n) return; C2.anger[id] = clamp(C2.anger[id] + n, 0, 100); UI.toast(`${NAME2[id]} anger ${n > 0 ? '+' : ''}${n}  (${C2.anger[id]}/100)`, n > 0 ? '#ff8a80' : '#a5ff8a'); }
@@ -593,7 +600,7 @@ function* gC2Meshach(fromSave) {
   Story.ch = 2; Story.checkpoint('meshach');
   setupC2Ship(4, 6, 22); Story.day = 5; Story.clockLabel = 'CARGO HOLD';
   const sc = FURN.find(q => q.id === 'suitcase'); if (sc) { sc.on = true; sc.x = 4 * TS; sc.y = 18 * TS; LV.sig = ''; }
-  World.npcs.thommas = makeActor('thommas', 'thommas', 8, 20, 'left'); World.npcs.marcus = makeActor('marcus', 'marcus', 8, 23, 'left');
+  World.npcs.thommas = makeActor('thommas', 'thommas', ...c2Free(8, 20), 'left'); World.npcs.marcus = makeActor('marcus', 'marcus', ...c2Free(7, 21), 'left');
   View3D.yaw = -Math.PI / 2 - 0.4; World.snapCam(); Scene.set('ship'); Music.play('tense'); yield fadeIn(0.6);
   sfx('scratch'); yield wait(0.8);
   yield* T('marcus', 'What was that?');
@@ -613,21 +620,27 @@ function* gC2Meshach(fromSave) {
   yield* T('callum', 'Meshach, put the guns down-');
   yield say('meshach', 'Somebody owes me nine days of snacks.');
   if (C2.flags.noDeo) yield say('meshach', 'And mate. You STINK.');
+  let tries = 0;
   for (;;) {
     const bx = m.x, by = m.y; delete World.npcs.meshach; World.npcs.thommas.noTalk = true; World.npcs.marcus.noTalk = true;
     Music.play('danger'); Story.hud = false;
-    UI.toast('Dodge his shots while Marcus hacks the gravity!', '#ffd54f');
-    Combat.start({ armed: false, hp: 7, boss: true, bossType: 'meshach3', bossName: 'MESHACH', bx, by, bossHp: 100, dur: C2.flags.noDeo ? 22 : 16, durLabel: 'MARCUS IS HACKING THE GRAVITY', spawns: [], max: 0, heartChance: 0 });
+    Arms.owned = []; Arms.cur = 'shotgun'; Arms.rockets = 0; World.player.gun = false;
+    UI.toast(tries ? 'Shoot or dodge until a gun overheats, then GRAB IT!' : 'He has 4 guns. Make them overheat, then grab them!', '#ffd54f');
+    Combat.start({ armed: false, freeAmmo: true, hp: C2.flags.noDeo ? 7 : 8, boss: true, bossType: 'meshach3', bossName: 'MESHACH', bx, by, bossHp: 100, spawns: [], max: 0, heartChance: 0, angry: !!C2.flags.noDeo });
     yield freeRoam(() => Combat.over);
     const res = Combat.result, mx = Combat.boss ? Combat.boss.x : bx, my = Combat.boss ? Combat.boss.y : by; Combat.stop();
-    if (res === 'time') { m.x = clamp(mx, at(3, 17).x, at(9, 24).x); m.y = clamp(my, at(3, 17).y, at(9, 24).y); m.gun = false; World.npcs.meshach = m; break; }
-    Music.play('bad'); yield say('none', 'Meshach wins this round.');
+    World.npcs.thommas.bubble = World.npcs.marcus.bubble = null;
+    if (res === 'win') { m.x = clamp(mx, at(3, 17).x, at(9, 24).x); m.y = clamp(my, at(3, 17).y, at(9, 24).y); m.gun = false; m.dir = 'left'; World.npcs.meshach = m; break; }
+    Music.play('bad'); yield say('none', 'Meshach wins this round.'); tries++;
     const c = yield ask('none', 'Try again?', ['Retry the fight', 'Back to title']);
     if (c !== 0) { Game.toTitle(); return; }
     Object.assign(World.player, at(6, 22)); Object.assign(m, at(5, 21)); World.npcs.meshach = m;
   }
-  // gravity off: everyone floats, then the team attack
-  sfx('alarm'); yield say('ship', 'GRAVITY: OFF.'); yield say('none', 'Meshach floats up off the floor, kicking. His guns drift away.');
+  // out of guns and out of breath: Marcus cuts the gravity for the finish
+  Music.play('tense');
+  yield say('meshach', '...Okay. Okay. Time out. I need a sit down.');
+  yield say('marcus', 'Gravity override... done! Everyone grab onto something!');
+  sfx('alarm'); yield say('ship', 'GRAVITY: OFF.'); yield say('none', 'Meshach floats up off the floor, kicking at nothing.');
   yield* T('callum', 'Everyone together!');
   const angry = ['thommas', 'marcus'].filter(id => C2.anger[id] > 60);
   if (angry.length) yield say(angry[0], angry.length > 1 ? "We're not helping you, Callum. Not after everything." : "Do it yourself, Callum. I'm still angry.");
@@ -635,6 +648,7 @@ function* gC2Meshach(fromSave) {
   let r; do { r = yield mini('timing', { title: angry.length ? 'TEAM ATTACK (not much of a team...)' : 'TEAM ATTACK!', speed: 1.0, need: 3, zw }); } while (r !== 'win');
   sfx('explode'); FX.doFlash('#fff', 1); FX.doShake(8); Parts.add(m.x, m.y - 10, 40, ['#ce93d8', '#fff', '#ffd54f'], 110, 1);
   m.dead = true; Story.status.meshach = 'knocked out'; for (const id of ['thommas', 'marcus', 'callum']) Story.status[id] = 'alive';
+  if (C2.flags.armed) c2Gear(); else { World.player.gun = false; Arms.owned = ['shotgun']; Arms.cur = 'shotgun'; }
   yield say('ship', 'GRAVITY: ON.'); yield wait(1); Music.play('sad');
   yield board(null, 'meshach');
   m.dead = false; m.dir = 'right';
@@ -654,30 +668,6 @@ function* gC2Meshach(fromSave) {
   const e = yield ask('callum', 'What do we do with the recorder?', ['Throw it back into the nest', 'Copy it, then throw it back', 'Keep it']);
   if (e === 0) yield* gC2Good(); else if (e === 1) yield* gC2Alt(); else yield* gC2Bad();
 }
-// Meshach's fight: he has every gun on the ship. You can't hurt him - survive until the gravity goes off.
-{
-  const _ub = Combat.updBoss;
-  Combat.updBoss = function (dt) {
-    if (this.cfg.bossType !== 'meshach3') return _ub.call(this, dt);
-    const B = this.boss, p = World.player; B.anim = (B.anim || 0) + dt; B.st = (B.st == null ? 1 : B.st) - dt; B.hp = B.max;
-    const dx = p.x - B.x, dy = p.y - B.y, d = Math.hypot(dx, dy) || 1;
-    B.strafe = (B.strafe || 1); if (Math.random() < dt * 0.4) B.strafe *= -1;
-    const want = d > 70 ? 1 : d < 40 ? -1 : 0, sx = (dx / d * want - dy / d * B.strafe * 0.7) * 26 * dt, sy = (dy / d * want + dx / d * B.strafe * 0.7) * 26 * dt;
-    if (boxFree(B.x + sx, B.y, 6, 4)) B.x += sx; if (boxFree(B.x, B.y + sy, 6, 4)) B.y += sy;
-    if (B.st > 0) return;
-    const a0 = Math.atan2(p.y - 7 - (B.y - 10), p.x - B.x), r = Math.random(), shot = (a, s) => this.ep.push({ x: B.x, y: B.y - 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 0, life: 3, bolt: true });
-    if (r < 0.45) { for (let i = 0; i < 3; i++) setTimeout(() => { if (this.boss === B) shot(Math.atan2(World.player.y - 7 - (B.y - 10), World.player.x - B.x) + rnd(-0.08, 0.08), 120); }, i * 140); sfx('shoot'); B.st = 1.1; }
-    else if (r < 0.8) { for (let i = -3; i <= 3; i++) shot(a0 + i * 0.18, 95); sfx('shoot'); B.st = 1.3; this.floaters.push({ x: B.x, y: B.y - 30, t: 0.9, text: pick(['SNACKS!', 'NINE DAYS!', 'SIT DOWN!']) }); }
-    else { for (let i = 0; i < 12; i++) shot(i / 12 * TAU + B.anim, 80); sfx('explode'); B.st = 1.5; }
-  };
-  const _dh = Combat.drawHUD;
-  Combat.drawHUD = function () {
-    _dh.call(this);
-    if (!this.active || this.cfg.bossType !== 'meshach3') return;
-    const k = clamp(this.t / (this.cfg.dur || 1), 0, 1); box(W / 2 - 82, 40, 164, 13); R(ctx, W / 2 - 79, 47, 158 * k, 3, '#80deea'); txt('MARCUS: HACKING THE GRAVITY...', W / 2, 41.5, '#80deea', 5.5, 'center');
-  };
-}
-
 // ---------------- endings ----------------
 function* gC2PostCredits() {
   Scene.set('black'); Music.play('bad'); FX.fadeTo(0, 0.4);

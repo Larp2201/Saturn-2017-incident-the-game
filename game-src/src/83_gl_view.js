@@ -348,13 +348,15 @@ const View3D = {
       const B = Combat.boss;
       if (B && B.hp > 0 && B.state !== 'blink') {
         const bx = B.x * U3, bz = (B.y - 8) * U3, face = Math.atan2(p.y - B.y, p.x - B.x);
-        if (Combat.cfg.bossType === 'meshach3') { this.drawPerson('meshach', bx, bz, face, { scale: 1.1, swing: Math.sin(this.t * 6) * 0.3, armUp: -1.2 }); this.bb(bx, 1.2, bz, 0.9, [0.8, 0.4, 1, 0.18]); }
+        if (Combat.cfg.bossType === 'meshach3') Combat.draw3(this, bx, bz, face);
         else this.drawPerson('keyahmed', bx, bz, face, { scale: 1.35, swing: Math.sin(this.t * 6) * 0.3, armUp: B.state === 'tele' || B.state === 'spiral' ? -1.6 : 0, tint: B.flash > 0 ? [1, 1, 1, 0.5] : null });
         if (Combat.cfg.bossType !== 'meshach3') for (let i = 0; i < 6; i++) { const a = this.t * 1.5 + i / 6 * TAU; this.drawMesh(K, M4.chain(M4.T(bx + Math.cos(a) * 1.3, 1.6 + Math.sin(a * 2) * 0.3, bz + Math.sin(a) * 1.3), M4.RY(-a), M4.S(1.1))); }
         if (Combat.cfg.bossType !== 'meshach3') this.bb(bx, 2.2, bz, 1.6, [1, 0.8, 0.2, 0.25]);
       }
       for (const q of Combat.pel) { const c = hexRGB(q.col || '#fff59d'); this.bb(q.x * U3, 1.3, q.y * U3, q.rocket ? 0.35 : q.big ? 0.22 : 0.12, [c[0], c[1], c[2], 1]); }
-      for (const q of Combat.ep) this.bb(q.x * U3, 1.3, q.y * U3, 0.22, q.bolt ? [1, 0.3, 0.3, 1] : [1, 0.75, 0.2, 1]);
+      for (const q of Combat.ep) { if (q.hidden) continue; const c = q.col ? hexRGB(q.col) : null; this.bb(q.x * U3, q.h3 || 1.3, q.y * U3, q.sz || 0.22, c ? [c[0], c[1], c[2], 1] : q.bolt ? [1, 0.3, 0.3, 1] : [1, 0.75, 0.2, 1]); }
+      if (Combat.drawBB3) Combat.drawBB3(this);
+      for (const k of Combat.picks) { if (k.t < 3 && Math.floor(k.t * 8) % 2) continue; const y = 0.45 + Math.sin(this.t * 5 + k.x) * 0.08; if (k.ammo) { this.bb(k.x * U3, y, (k.y - 4) * U3, 0.2, [1, 0.85, 0.3, 1]); this.bb(k.x * U3, y, (k.y - 4) * U3, 0.5, [1, 0.8, 0.2, 0.3]); } else { this.bb(k.x * U3 - 0.07, y + 0.05, (k.y - 4) * U3, 0.13, [1, 0.25, 0.35, 1]); this.bb(k.x * U3 + 0.07, y + 0.05, (k.y - 4) * U3, 0.13, [1, 0.25, 0.35, 1]); this.bb(k.x * U3, y - 0.05, (k.y - 4) * U3, 0.13, [1, 0.25, 0.35, 1]); this.bb(k.x * U3, y, (k.y - 4) * U3, 0.55, [1, 0.3, 0.4, 0.3]); } }
       for (const r of Combat.rain || []) if (r.t > 0) this.bb(r.x * U3, 0.05, r.y * U3, 0.9, [1, 0.2, 0.1, 0.4 + 0.3 * Math.sin(this.t * 20)]); else this.bb(r.x * U3, 0.6, r.y * U3, 0.8, [1, 0.8, 0.2, 0.8]);
     }
     if (this.ghost || this.scare) { this.useLit(lights, { flash, amb: dark ? [0.012, 0.012, 0.018] : [0.05, 0.055, 0.07], fog: dark ? [0, 0, 0] : [0.012, 0.014, 0.022], fogD: dark ? 0.09 : 0.04, emit: 1 });
@@ -372,9 +374,9 @@ const View3D = {
     this.flushBB();
     // what you are holding
     let held = null;
-    if (p.gun && Combat.active && Combat.cfg.armed && !Combat.cfg.melee) held = { shotgun: 'shotgun', freeze: 'freeze', rocket: 'rocket' }[Arms.cur] || 'shotgun';
+    if (p.gun && Combat.active && Combat.cfg.armed && !Combat.cfg.melee) held = ({ shotgun: 1, freeze: 1, rocket: 1, blaster: 1, minigun: 1 }[Arms.cur] ? Arms.cur : 'shotgun');
     else if (Combat.active && Combat.cfg.melee) held = 'wrench';
-    else if (p.gun) held = { shotgun: 'shotgun', freeze: 'freeze', rocket: 'rocket' }[Arms.cur] || 'shotgun';
+    else if (p.gun) held = ({ shotgun: 1, freeze: 1, rocket: 1, blaster: 1, minigun: 1 }[Arms.cur] ? Arms.cur : 'shotgun');
     else if (fl) held = 'flashlight';
     if (held && !p.dead) {
       gl.clear(gl.DEPTH_BUFFER_BIT);
