@@ -117,9 +117,30 @@ function* gC5Talk(id) {
   const old = n.dir; faceTo(n, p); faceTo(p, n);
   const task = Story.tasks.find(t => !t.done && t.spot === 'npc:' + id && Story.avail(t));
   if (task) { yield* task.run(); Story.taskDone(task); C5.credit(5); return; }
-  const opts = ['Talk', 'Punch', 'Insult', 'Apologise']; if (C5.snacks > 0) opts.push(`Give snacks (${C5.snacks})`); opts.push('Leave');
+  const opts = ['Talk', 'Punch', 'Insult', 'Apologise']; const CH = { blake: 'Arm wrestle', ollie: 'Rock paper scissors' }; if (CH[id] && !(C5.flags.ch || {})[id + Story.day]) opts.splice(1, 0, CH[id]); if (C5.snacks > 0) opts.push(`Give snacks (${C5.snacks})`); opts.push('Leave');
   const c = yield ask('dj', `${NAME2[id]}  (anger ${C5.anger[id]}/100)`, opts), o = opts[c] || 'Leave', R5 = REACT5[id];
-  if (o === 'Talk') { if (C5.anger[id] > 60) yield say(id, pick(R5.angry)); else { const L = DLG5[id]; yield say(id, L[Math.min(L.length - 1, Story.day - 1 + (Story.talkIdx[id] || 0) % 2)]); Story.talkIdx[id] = (Story.talkIdx[id] || 0) + 1; } }
+  if (o === 'Arm wrestle') {
+    (C5.flags.ch = C5.flags.ch || {})[id + Story.day] = true;
+    yield say('blake', 'You? Against ME? ...Go on then.');
+    const r = yield mini('armwrestle', { opp: 'blake', str: 0.26 + Story.day * 0.04, title: 'Arm wrestle Blake' });
+    if (r === 'win') { yield say('blake', "...What. How. You're like nine stone."); addAnger5('blake', -20); C5.ammo += 10; UI.toast('Blake hands over his ammo stash: +10', '#ffd54f'); }
+    else if (r === 'lose') { yield say('blake', 'Ha! Go do some push-ups, new guy.'); addAnger5('blake', -5); }
+  }
+  else if (o === 'Rock paper scissors') {
+    (C5.flags.ch = C5.flags.ch || {})[id + Story.day] = true;
+    yield say('ollie', 'Best of three! Loser cleans the toilet!');
+    let me = 0, him = 0;
+    while (me < 2 && him < 2) {
+      const c = yield ask('dj', `Rock, paper, scissors!  (DJ ${me} - ${him} Ollie)`, ['Rock', 'Paper', 'Scissors']);
+      const oc = Math.random() < 0.45 ? 0 : Math.floor(Math.random() * 3), names = ['Rock', 'Paper', 'Scissors'];
+      if (c === oc) yield say('ollie', `${names[oc]}! Draw! Again!`);
+      else if ((c + 2) % 3 === oc) { me++; yield say('ollie', `${names[oc]}... NOOO.`); }
+      else { him++; yield say('ollie', `${names[oc]}! HA!`); }
+    }
+    if (me > him) { yield say('ollie', "Fine. I'll clean the toilet. Again."); addAnger5('ollie', -10); C5.snacks++; UI.toast('Ollie pays up: +1 snacks', '#ffd54f'); }
+    else yield say('ollie', "Toilet's that way, DJ!");
+  }
+  else if (o === 'Talk') { if (C5.anger[id] > 60) yield say(id, pick(R5.angry)); else { const L = DLG5[id]; yield say(id, L[Math.min(L.length - 1, Story.day - 1 + (Story.talkIdx[id] || 0) % 2)]); Story.talkIdx[id] = (Story.talkIdx[id] || 0) + 1; } }
   else if (o === 'Punch') { sfx('hurt'); FX.doShake(4); Parts.add(n.x, n.y - 10, 8, ['#fff', '#ffd54f'], 50, 0.3); const dx = n.x - p.x, dy = n.y - p.y, d = Math.hypot(dx, dy) || 1; for (let i = 0; i < 4; i++) moveActor(n, dx / d * 3, dy / d * 3); yield wait(0.2); yield say(id, R5.punch[Math.min(2, Math.floor(C5.anger[id] / 35))]); addAnger5(id, 20); }
   else if (o === 'Insult') { yield say('dj', pick(INSULTS5)); yield say(id, pick(R5.insult)); addAnger5(id, 10); }
   else if (o === 'Apologise') { if (C5.apol[id] === Story.day) yield say(id, 'You already said sorry today.'); else { C5.apol[id] = Story.day; yield say('dj', 'Sorry.'); yield say(id, pick(R5.sorry)); addAnger5(id, -10); } }
@@ -134,25 +155,80 @@ function* gC5Talk(id) {
 function* gC5GetGuns() { const p = World.player; p.gun = true; Arms.rockets = 0; Arms.set(['blaster', 'shotgun']); sfx('pickup'); UI.toast('Got a blaster and a shotgun!', '#ffd54f'); yield say('dj', 'Blaster. Shotgun. Okay. Okay okay okay.'); yield say('thommas', 'Point the shiny end at the Keys, ginger.'); }
 function* gC5Kit() { yield say('dj', 'The Venus kit. Acid-proof. Probably.'); Arms.give('minigun'); Arms.give('laser'); Arms.give('rocket', 3); }
 function* gC5Cook() { yield say('dj', "Mum's chilli. Eat up."); yield say('blake', '...Okay, the new guy can cook.'); for (const id of C5MATES) addAnger5(id, -15); }
+// mid-day surprises: they add an urgent task or start a fight
+function c5Alarm(msg) { sfx('alarm'); FX.doFlash('#ff5252', 0.35); FX.doShake(3); UI.toast(msg, '#ff8a80'); }
+function c5AddTask(t) { Story.tasks.push(Object.assign({ done: false }, t)); }
+function* gC5Stowaway() {
+  c5Alarm('INTRUDER ALERT: Cargo Hold');
+  yield say('ship', 'Warning. Unknown life forms in the Cargo Hold.');
+  yield say('blake', '(radio) Keys! On the SHIP! They must have snuck on at launch!');
+  const crate = FURN.find(q => q.id === 'crate_a'), tx = crate ? Math.floor(crate.x / TS) + 2 : 4, ty = crate ? Math.floor(crate.y / TS) + 2 : 15;
+  Ship.red = true; Music.play('danger'); Story.obj = 'Clear the Keys out of the Cargo Hold!'; Story.target = { x: tx * TS + 8, y: ty * TS + 8 };
+  Combat.start({ armed: true, hp: 6, spawns: [[tx, ty], [tx + 2, ty + 1], [tx, ty + 3]], initial: [[tx * TS + 8, ty * TS + 8]], max: 4, rate: 1.4, total: 7, killAll: true, enemyHp: 2, heartChance: 0.2, guardChance: 0 });
+  yield freeRoam(() => Combat.over);
+  const res = Combat.result; Combat.stop(); Ship.red = false; Story.obj = null; Story.target = null; Music.play('ship2');
+  if (res === 'win') { yield say('dj', 'Clear! Who let KEYS on board?!'); yield say('thommas', '(radio) Not me. ...Probably not me.'); C5.credit(15); }
+  else { yield say('none', 'DJ wakes up on the floor. The Keys chewed through some wiring and jumped out the airlock.'); C5.damage(15, 'Key stowaways'); }
+}
 const C5DAYS = {
   1: { sub: 'Next stop: Venus', npcs: { thommas: [34, 12, 'up'], junior: [13, 16, 'up'], ollie: [20, 4, 'down'], blake: [24, 16, 'up'] },
     tasks: [{ id: 'a', spot: 'weapons', text: 'Get your guns (Weapons Locker)', kind: 'story', run: gC5GetGuns },
       { id: 'b', spot: 'nav', text: 'Enter the Venus course code (Bridge)', kind: 'keypad', opt: { len: 5 } },
       { id: 'c', spot: 'o2_scrub', text: 'Fit the acid filters (Systems Room)', kind: 'pipes' },
       { id: 'd', spot: 'kitchen', text: 'Cook dinner for the crew (Kitchen)', kind: 'catch', post: gC5Cook }],
-    intro: function* () { yield say('ship', 'Welcome aboard the MASA Five. Tip: open the crew status screen from the pause menu.'); yield say('dj', "My first real mission. Don't mess it up, Derek."); } },
+    events: [{ at: 0.3, fn: function* () {
+      c5Alarm('FIRE in the Mess Hall!');
+      yield say('ollie', "(radio) Um. DJ? The toaster's on fire. And the table. And... most of the kitchen.");
+      yield say('junior', '(radio) OLLIE.');
+      c5AddTask({ id: 'p', spot: 'fridge', text: 'PROBLEM: Put out the kitchen fire (Mess Hall)', kind: 'extinguish', problem: true, post: function* () { yield say('ollie', "...In my defence, the toast WAS getting a bit pale."); } });
+    } }],
+    intro: function* () {
+      yield say('ship', 'Welcome aboard the MASA Five. Tip: open the crew status screen from the pause menu.');
+      yield say('dj', "My first real mission. Don't mess it up, Derek.");
+      yield say('none', 'Side stuff: DJ decks in the Mess Hall, darts in the Quarters, the helm on the Bridge. Talk to the crew for challenges.');
+    } },
   2: { sub: 'The clouds get thicker', npcs: { thommas: [13, 4, 'down'], junior: [3, 14, 'down'], ollie: [24, 16, 'up'], blake: [35, 15, 'left'] },
-    tasks: [{ id: 'a', spot: 'comms', text: 'Call MASA HQ (Bridge)', kind: 'wires' },
+    tasks: [{ id: 'a', spot: 'comms', text: 'Tune into the strange signal (Bridge)', kind: 'radio', opt: { lines: ['...KSSSHH... all units... kssh...', '...the Emperor is... kssh... weak...', '...the General says... the Moon...', '...let them LOOK at the Moon...', '...KSSSSHHHHH...'] }, post: function* () { yield say('dj', '...Did that say the MOON?'); yield say('junior', "Keys talking about a General? Since when do Keys have generals?"); yield say('thommas', "It's static, ginger. Probably a Venus radio station."); } },
       { id: 'b', spot: 'nav', text: 'Scan Venus for Key signals (Bridge)', kind: 'scan' },
       { id: 'c', spot: 'fuel_pump', text: 'Top up the coolant (Systems Room)', kind: 'pump', opt: { col: '#c6ff00' } },
       { id: 'p', spot: 'breakers', text: 'PROBLEM: Stamp out the sparking breakers (Systems Room)', kind: 'whack', opt: { what: 'spark' }, problem: true }],
-    events: [{ at: 0.4, fn: function* () { yield say('junior', '(radio) DJ, HQ says the army team landed on the Moon.'); yield say('junior', "(radio) They haven't found Ahmed yet. Just footprints."); yield say('thommas', "(radio) Footprints. On the Moon. That's not creepy at all."); } }] },
+    events: [{ at: 0.25, fn: function* () { yield say('junior', '(radio) DJ, HQ says the army team landed on the Moon.'); yield say('junior', "(radio) They haven't found Ahmed yet. Just footprints."); yield say('thommas', "(radio) Footprints. On the Moon. That's not creepy at all."); } },
+      { at: 0.6, fn: gC5Stowaway }] },
   3: { sub: 'Venus', npcs: { thommas: [6, 16, 'left'], junior: [35, 15, 'left'], ollie: [20, 4, 'down'], blake: [13, 16, 'up'] },
     tasks: [{ id: 'a', spot: 'weapons', text: 'Unlock the Venus kit (Weapons Locker)', kind: 'dial', post: gC5Kit },
       { id: 'b', spot: 'heat_vent', text: 'Keep the heat shield steady (Engine Room)', kind: 'balance' },
       { id: 'c', spot: 'comms', text: 'Lock onto the Key palace (Bridge)', kind: 'align' },
       { id: 'p', spot: 'crate_a', text: 'PROBLEM: Weld the acid-eaten hull (Cargo Hold)', kind: 'weld', problem: true }],
+    events: [{ at: 0.35, fn: function* () {
+      c5Alarm('ACID LEAK in the Systems Room!');
+      yield say('ship', 'Warning. Acid is entering through the cooling system.');
+      yield say('blake', "(radio) The floor's FIZZING. Floors shouldn't fizz.");
+      c5AddTask({ id: 'q', spot: 'o2_scrub', text: 'PROBLEM: Neutralise the acid leak (Systems Room)', kind: 'extinguish', opt: { acid: true, limit: 26 }, problem: true });
+    } }],
     intro: function* () { yield say('junior', "There it is. Venus. Hotter than Mercury, somehow."); yield say('ollie', "Why is it YELLOW? Planets shouldn't be yellow."); } }
+};
+// side activities: once a day each, for credits, ammo and a happier crew
+const C5SIDE = {
+  table: { name: 'DJ decks', run: function* () {
+    yield say('dj', "Party in the Mess Hall! DJ's on the decks!");
+    const r = yield mini('decks', { title: "DJ's set: Mess Hall party", len: 18 + Story.day * 3, need: 0.6 + Story.day * 0.03 });
+    if (r === 'win') { yield say('ollie', 'DJ! DJ! DJ!'); yield say('thommas', "...Alright, ginger. That slapped."); for (const id of C5MATES) addAnger5(id, -12); C5.credit(10); }
+    else if (r === 'lose') { yield say('blake', 'Boooo.'); addAnger5('blake', 5); }
+  } },
+  locker2: { name: 'Darts', run: function* () {
+    const need = 60 + Story.day * 10;
+    yield say('thommas', `Darts? Fine. I got ${need}. Beat that, ginger.`);
+    const r = yield mini('darts', { title: 'Darts vs Thommas', need, opp: 'thommas' });
+    if (r === 'win') { yield say('thommas', '...Rematch tomorrow.'); addAnger5('thommas', -10); C5.credit(15); }
+    else if (r === 'lose') yield say('thommas', 'Ha. Stick to flying.');
+  } },
+  helm: { name: 'Take the helm', run: function* () {
+    yield say('dj', "Asteroids on the scanner. Let's have some fun.");
+    const r = yield mini('fly', { theme: 'belt', title: 'Joyride through the asteroids', dur: 14 });
+    const hits = (Mini.lastO && Mini.lastO.hits) || 0; if (hits) C5.damage(hits * 2, 'joyriding');
+    if (r === 'win') { yield say('junior', '(radio) Who is FLYING this ship?!'); C5.ammo += 10; C5.credit(10); UI.toast('+10 ammo from a salvage pod', '#ffd54f'); }
+  } },
+  fridge: { name: 'Snack raid', run: function* () { C5.snacks++; sfx('pickup'); UI.toast(`+1 snacks (${C5.snacks})`, '#ffd54f'); yield say('dj', "Crisps. Somebody's going to want these. Or I'll eat them."); } }
 };
 function setupC5Ship(day, px = 10, py = 3) {
   const S = Story; S.day = day; S.clock = 480; S.dayDone = false; S.tasks = []; S.events = []; S.roomTrig = {}; S.talkIdx = {}; S.obj = null; S.target = null; S.flags = {}; S.clockLabel = null; S.mode = null; S.zeroG = false; S.wander = false;
@@ -366,7 +442,7 @@ function* gC5Throne() {
   yield say('regent', 'And I walked out. Thank you for that.');
   yield say('ollie', "He's ONE guy! We've got guns! GET HIM!");
   // he's off the throne before anyone can blink
-  Object.assign(Scene.p, { ax: 74, ay: 158, grab: true, aflip: true }); Scene.p.eyes = '#fff'; sfx('hurt'); FX.doShake(5);
+  Object.assign(Scene.p, { ax: 70, ay: 158, grab: true, aflip: true }); sfx('hurt'); FX.doShake(5);
   P.ollie.y = 132; P.ollie.rot = 0.3;
   yield say('none', "In a blink, he's off the throne. He's got Ollie by the arm, lifted clean off the floor.");
   yield say('ollie', 'AAAH! LET GO! LET GO!');
@@ -416,11 +492,11 @@ function* gC5Defeat() {
   yield say('regent', 'Are you finished?');
   yield say('blake', "...Not yet.");
   P.blake.walk = true; P.blake.down = false;
-  yield tween(P.blake, { x: 138 }, 0.9); P.blake.walk = false;
+  yield tween(P.blake, { x: 150 }, 0.9); P.blake.walk = false;
   yield say('blake', 'This is for Ollie!');
   sfx('hurt'); FX.doShake(3); yield say('none', "Blake throws everything he's got into one punch. Ahmed doesn't even blink.");
   Scene.p.punch = 0; yield tween(Scene.p, { punch: 1 }, 0.15);
-  sfx('explode'); FX.doFlash('#b71c1c', 0.7); FX.doShake(10); Parts.add(136, 140, 40, ['#b71c1c', '#e53935', '#ffcdd2'], 90, 0.8, 2, 50);
+  sfx('explode'); FX.doFlash('#b71c1c', 0.7); FX.doShake(10); Parts.add(152, 140, 40, ['#b71c1c', '#e53935', '#ffcdd2'], 90, 0.8, 2, 50);
   P.blake.hole = true;
   yield say('none', "Ahmed's fist goes straight through Blake's stomach.");
   yield say('blake', '...Oh.');
@@ -507,6 +583,7 @@ function* gC5Spot(id) {
     if (res === 'win') { Story.taskDone(task); if (Story.mode === 'day') C5.credit(5); if (task.post) yield* task.post(); }
     return;
   }
+  if (C5SIDE[id] && Story.mode === 'day') { C5.flags.side = C5.flags.side || {}; const key = id + Story.day; if (C5.flags.side[key]) { yield say('dj', `Already done ${C5SIDE[id].name.toLowerCase()} today.`); return; } C5.flags.side[key] = true; yield* C5SIDE[id].run(); return; }
   if (id === 'bigdoor' && MAP.id === 'venus') { if (Story.obj && Story.obj.startsWith('Open the great door')) yield* gC5TryDoor(); else yield say('dj', 'A huge golden door. Locked tight.'); return; }
   if (id === 'bunk') { yield* gBunk(); return; }
   if (id === 'status') { yield board(null, null, 'CREW STATUS'); return; }

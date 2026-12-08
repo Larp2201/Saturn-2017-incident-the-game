@@ -975,49 +975,87 @@ SPR.guardkey = (() => { const c = document.createElement('canvas'); c.width = 16
 // the Key Emperor: a giant Key with a crown and a red robe
 SPR.emperor = (() => { const c = document.createElement('canvas'); c.width = 20; c.height = 26; const g = c.getContext('2d'); g.fillStyle = '#8e1b1b'; g.fillRect(1, 9, 18, 17); g.fillStyle = '#c62828'; g.fillRect(3, 9, 14, 16); g.drawImage(SPR.key, 2, 6); g.drawImage(SPR.crown, 7, 1); g.drawImage(SPR.crown, 8, 2); return c; })();
 
-// Grand Regent Ahmed: black and gold armour, a crown, and the old white MASA suit worn as a cape (sleeves knotted at his chest)
-function drawRegent(g, x, y, s, t, o = {}) {
-  if (o.flip) { g.save(); g.translate(x, 0); g.scale(-1, 1); g.translate(-x, 0); drawRegent(g, x, y, s, t, Object.assign({}, o, { flip: false })); g.restore(); return; }
-  const u = s, Rr = (ax, ay, aw, ah, c) => R(g, x + ax * u, y + ay * u, aw * u, ah * u, c);
-  let skin = '#7a4c30', skinD = '#5e3922', dark = '#18181e', dark2 = '#2c2c36', gold = '#e0a830', goldL = '#ffd66e', white = '#e6e9ef', fold = '#a9b0bb';
-  if (o.shadow) { skin = skinD = dark = dark2 = gold = goldL = white = fold = '#0a0604'; }
-  const sit = !!o.sit, top = sit ? -30 : -34;
-  // cape
-  if (!o.noCape) {
-    g.fillStyle = white; g.beginPath(); g.moveTo(x - 8 * u, y + (top + 8) * u); g.lineTo(x + 8 * u, y + (top + 8) * u); g.lineTo(x + 14 * u, y); g.lineTo(x - 14 * u, y); g.closePath(); g.fill();
-    for (let i = -3; i <= 3; i++) { g.strokeStyle = fold; g.lineWidth = Math.max(1, u * 0.6); g.beginPath(); g.moveTo(x + i * 2 * u, y + (top + 10) * u); g.lineTo(x + i * 4 * u, y - u); g.stroke(); }
-    Rr(-14, -1, 28, 1, fold);
-    if (!o.shadow) { Rr(-12, -9, 5, 3, '#c62828'); Rr(-11.5, -8, 4, 1, white); }
+// Grand Regent Ahmed: a proper pixel sprite (32x44), drawn on a fixed grid and outlined
+const REGENT_PAL = { k: '#100a0e', h: '#1c1416', s: '#8d5a3b', S: '#6b3f27', l: '#ad7350', y: '#ffd54f', m: '#3c2418', g: '#e0a830', G: '#ffe08a', d: '#9a6a14',
+  a: '#353c55', A: '#56608a', b: '#20253a', w: '#eef0f4', W: '#bfc5cf', v: '#8e96a4', r: '#c62828', R: '#ff6b5a' };
+function buildRegent(pose) {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 44; const g = c.getContext('2d');
+  const P = (x, y, w, h, k) => { g.fillStyle = REGENT_PAL[k] || k; g.fillRect(x, y, w, h); };
+  const sit = pose === 'sit', dy = sit ? 5 : 0;
+  // cape: the old MASA suit, hanging from his shoulders
+  const capeBot = sit ? 43 : 42;
+  for (let y = 13 + dy; y <= capeBot; y++) {
+    const f = (y - 13 - dy) / (capeBot - 13 - dy), half = Math.round(8 + f * 7), x0 = 16 - half, x1 = 15 + half;
+    P(x0, y, x1 - x0 + 1, 1, 'w'); P(x0, y, 1, 1, 'W'); P(x1 - 1, y, 2, 1, 'v');
+    for (const fx of [-0.55, -0.2, 0.2, 0.55]) P(Math.round(16 + fx * half), y, 1, 1, 'W');
   }
-  // legs / lap
-  if (sit) { Rr(-6, -12, 12, 4, dark); Rr(-6, -8, 4, 7, dark2); Rr(2, -8, 4, 7, dark2); Rr(-7, -2, 5, 2, gold); Rr(2, -2, 5, 2, gold); }
-  else { Rr(-5, -12, 4, 10, dark2); Rr(1, -12, 4, 10, dark2); Rr(-5, -12, 1, 10, '#3d3d4a'); Rr(-6, -3, 5, 3, gold); Rr(1, -3, 5, 3, gold); Rr(-6, -3, 5, 0.6, goldL); Rr(1, -3, 5, 0.6, goldL); }
+  P(1, capeBot, 30, 1, 'v');
+  P(3, 31 + dy, 5, 3, 'r'); P(4, 32 + dy, 3, 1, 'w');
+  // legs
+  if (sit) {
+    P(9, 36, 14, 3, 'a'); P(9, 36, 14, 1, 'A');
+    for (const lx of [10, 18]) { P(lx, 39, 4, 2, 'a'); P(lx, 39, 1, 2, 'A'); P(lx - 1, 41, 6, 3, 'g'); P(lx - 1, 41, 6, 1, 'G'); }
+  } else {
+    for (const lx of [11, 17]) { P(lx, 31, 4, 9, 'a'); P(lx, 31, 1, 9, 'A'); P(lx + 3, 31, 1, 9, 'b'); P(lx, 35, 4, 1, 'b'); P(lx - 1, 40, 6, 4, 'g'); P(lx - 1, 40, 6, 1, 'G'); P(lx - 1, 43, 6, 1, 'd'); }
+  }
   // torso
-  const ty = top + 8;
-  Rr(-6, ty, 12, (sit ? -12 : -12) - ty, dark); Rr(-6, ty, 1.5, -12 - ty, dark2);
-  Rr(-6, -16, 12, 1.5, gold); Rr(-6, -16, 12, 0.5, goldL);
-  if (!o.shadow) { Rr(-1.5, ty + 5, 3, 2.5, '#ffd54f'); Rr(-0.5, ty + 7.5, 1, 3, '#ffd54f'); }
-  // knotted sleeves of the MASA suit
-  g.fillStyle = white; g.beginPath(); g.moveTo(x - 8 * u, y + (ty - 1) * u); g.lineTo(x - 5 * u, y + (ty - 1) * u); g.lineTo(x + 1 * u, y + (ty + 4) * u); g.lineTo(x - 1 * u, y + (ty + 5.5) * u); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(x + 8 * u, y + (ty - 1) * u); g.lineTo(x + 5 * u, y + (ty - 1) * u); g.lineTo(x - 1 * u, y + (ty + 4) * u); g.lineTo(x + 1 * u, y + (ty + 5.5) * u); g.closePath(); g.fill();
-  Rr(-1.5, ty + 3, 3, 2.5, o.shadow ? '#0a0604' : '#d7dbe3');
-  Rr(-9, ty - 1.5, 18, 2, o.shadow ? '#0a0604' : '#d7dbe3');
+  P(10, 14 + dy, 12, 17, 'a'); P(10, 14 + dy, 2, 17, 'A'); P(20, 14 + dy, 2, 17, 'b');
+  P(11, 21 + dy, 10, 1, 'g'); // chest trim
+  P(14, 23 + dy, 4, 3, 'G'); P(15, 24 + dy, 2, 1, 'a'); P(15, 26 + dy, 2, 2, 'G'); P(17, 27 + dy, 1, 1, 'G'); // key sigil
+  P(10, 29 + dy, 12, 2, 'g'); P(10, 29 + dy, 12, 1, 'G'); P(15, 29 + dy, 2, 2, 'd'); // belt
+  // the suit's sleeves, knotted across his chest
+  P(8, 12 + dy, 16, 2, 'w'); P(8, 13 + dy, 16, 1, 'W');
+  for (let i = 0; i < 6; i++) { P(9 + i, 14 + dy + i, 2, 1, 'w'); P(21 - i, 14 + dy + i, 2, 1, 'w'); P(9 + i, 15 + dy + i, 1, 1, 'W'); P(22 - i, 15 + dy + i, 1, 1, 'W'); }
+  P(14, 19 + dy, 4, 2, 'w'); P(15, 20 + dy, 2, 1, 'W');
+  // shoulder plates
+  for (const sx of [6, 22]) { P(sx, 13 + dy, 4, 3, 'g'); P(sx, 13 + dy, 4, 1, 'G'); P(sx, 15 + dy, 4, 1, 'd'); }
   // arms
-  if (o.punch) { Rr(6, ty + 1, 4, 3, dark); Rr(10, ty + 1, 7 * o.punch + 1, 3, dark); Rr(10 + 7 * o.punch, ty + 0.5, 3, 4, skin); }
-  else if (o.grab) { Rr(6, ty - 6, 3, 8, dark); Rr(6, ty - 9, 3, 3, skin); }
-  else { Rr(6, ty, 3, -16 - ty + 6, dark); Rr(6, -12, 3, 2, skin); }
-  if (sit && !o.punch && !o.grab) { Rr(6, -13, 3, 2, skin); }
-  Rr(-9, ty, 3, -16 - ty + 6, dark); Rr(-9, -12, 3, 2, skin);
-  // head
-  const hy = top;
-  Rr(-3, hy, 6, 7, skin); Rr(-3, hy, 1, 7, skinD); Rr(-3.3, hy - 1, 6.6, 1.6, '#120e0e');
-  const eye = o.eyeCol || '#ffd54f';
-  Rr(-2, hy + 2.5, 1.4, 0.8, eye); Rr(0.8, hy + 2.5, 1.4, 0.8, eye);
-  Rr(-1.5, hy + 5, 3, 0.6, '#3a2216');
+  const arm = (ax, side) => { P(ax, 16 + dy, 3, 10, 'a'); P(ax, 16 + dy, 1, 10, side < 0 ? 'A' : 'a'); P(ax, 24 + dy, 3, 2, 'g'); P(ax, 26 + dy, 3, 3, 's'); P(ax + (side < 0 ? 0 : 2), 26 + dy, 1, 3, 'S'); };
+  arm(6, -1);
+  if (pose === 'grab') { P(23, 2, 3, 12, 'a'); P(23, 2, 1, 12, 'A'); P(23, 3, 3, 2, 'g'); P(22, 0, 5, 3, 's'); P(22, 0, 1, 3, 'S'); }
+  else if (pose === 'punch') { P(22, 17 + dy, 7, 3, 'a'); P(22, 17 + dy, 7, 1, 'A'); P(26, 17 + dy, 2, 3, 'g'); P(28, 16 + dy, 4, 5, 's'); P(28, 20 + dy, 4, 1, 'S'); }
+  else arm(23, 1);
+  // neck + head
+  P(14, 11 + dy, 4, 2, 'S');
+  P(12, 4 + dy, 8, 8, 's'); P(12, 4 + dy, 1, 8, 'S'); P(19, 4 + dy, 1, 8, 'S'); P(13, 5 + dy, 1, 5, 'l');
+  P(12, 3 + dy, 8, 2, 'h'); P(12, 5 + dy, 1, 2, 'h'); P(19, 5 + dy, 1, 2, 'h');
+  P(13, 6 + dy, 2, 1, 'h'); P(17, 6 + dy, 2, 1, 'h'); // brows, angled down to the middle
+  P(14, 6 + dy, 1, 1, 'h'); P(17, 6 + dy, 1, 1, 'h');
+  P(13, 7 + dy, 2, 1, 'y'); P(17, 7 + dy, 2, 1, 'y');
+  P(15, 8 + dy, 2, 2, 'S'); P(14, 10 + dy, 4, 1, 'm'); P(13, 11 + dy, 6, 1, 'S');
   // crown
-  g.fillStyle = gold; g.beginPath(); g.moveTo(x - 3.4 * u, y + (hy - 1) * u); g.lineTo(x - 3 * u, y + (hy - 4) * u); g.lineTo(x - 1.6 * u, y + (hy - 2) * u); g.lineTo(x, y + (hy - 5) * u); g.lineTo(x + 1.6 * u, y + (hy - 2) * u); g.lineTo(x + 3 * u, y + (hy - 4) * u); g.lineTo(x + 3.4 * u, y + (hy - 1) * u); g.closePath(); g.fill();
-  if (!o.shadow) Rr(-0.5, hy - 2.6, 1, 1, '#e53935');
-  if (o.flash) { g.globalAlpha = 0.5; Rr(-9, hy - 4, 18, -hy + 4, '#fff'); g.globalAlpha = 1; }
+  P(12, 2 + dy, 8, 2, 'g'); P(12, 2 + dy, 8, 1, 'G'); P(12, 3 + dy, 8, 1, 'd');
+  P(12, 0 + dy, 1, 2, 'g'); P(19, 0 + dy, 1, 2, 'g'); P(15, -1 + dy, 2, 3, 'g'); P(15, 0 + dy, 2, 1, 'r'); P(13, 1 + dy, 1, 1, 'g'); P(18, 1 + dy, 1, 1, 'g');
+  // outline every edge so he reads clearly at any size
+  const id = g.getImageData(0, 0, 32, 44), D = id.data, op = (x, y) => x >= 0 && y >= 0 && x < 32 && y < 44 && D[(y * 32 + x) * 4 + 3] > 0, out = [];
+  for (let y = 0; y < 44; y++) for (let x = 0; x < 32; x++) if (!op(x, y) && (op(x - 1, y) || op(x + 1, y) || op(x, y - 1) || op(x, y + 1))) out.push([x, y]);
+  for (const [x, y] of out) P(x, y, 1, 1, 'k');
+  return c;
+}
+function regentVariant(src, kind) { // 'shadow' = silhouette with a gold rim and glowing eyes; 'flash' = hit flash
+  const c = document.createElement('canvas'); c.width = 32; c.height = 44; const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  const id = g.getImageData(0, 0, 32, 44), D = id.data, A = i => D[i * 4 + 3] > 0;
+  for (let y = 0; y < 44; y++) for (let x = 0; x < 32; x++) {
+    const i = y * 32 + x; if (!A(i)) continue;
+    const eye = D[i * 4] === 255 && D[i * 4 + 1] === 213 && D[i * 4 + 2] === 79;
+    if (kind === 'flash') { D[i * 4] = Math.min(255, D[i * 4] + 140); D[i * 4 + 1] = Math.min(255, D[i * 4 + 1] + 140); D[i * 4 + 2] = Math.min(255, D[i * 4 + 2] + 140); continue; }
+    if (eye) continue;
+    const edge = x === 0 || y === 0 || !A(i - 1) || !A(i - 32);
+    const [r, gg, b] = edge ? [200, 150, 60] : [24, 16, 22];
+    D[i * 4] = r; D[i * 4 + 1] = gg; D[i * 4 + 2] = b;
+  }
+  g.putImageData(id, 0, 0); return c;
+}
+SPR.regentPose = {};
+for (const pose of ['stand', 'sit', 'grab', 'punch']) { const base = buildRegent(pose); SPR.regentPose[pose] = { base, shadow: regentVariant(base, 'shadow'), flash: regentVariant(base, 'flash') }; }
+SPR.regent.portrait = (() => { const c = document.createElement('canvas'); c.width = 16; c.height = 12; const g = c.getContext('2d'); g.fillStyle = '#2a1a10'; g.fillRect(0, 0, 16, 12); g.drawImage(SPR.regentPose.stand.base, 8, 0, 16, 12, 0, 0, 16, 12); return c; })();
+// x = centre, y = feet. s is the old size knob; he is drawn at a whole-number scale so his pixels stay square
+function drawRegent(g, x, y, s, t, o = {}) {
+  const pose = o.punch ? 'punch' : o.grab ? 'grab' : o.sit ? 'sit' : 'stand';
+  const set = SPR.regentPose[pose], img = o.shadow ? set.shadow : o.flash ? set.flash : set.base;
+  const k = Math.max(1, Math.round(s * 0.9)), dx = Math.round(x), dy = Math.round(y);
+  g.save(); g.imageSmoothingEnabled = false; g.translate(dx, dy); if (o.flip) g.scale(-1, 1);
+  g.drawImage(img, -16 * k, -44 * k, 32 * k, 44 * k); g.restore();
 }
 // a golden throne built out of Keys
 function drawKeyThrone(g, cx, base, s, t) {
@@ -7313,9 +7351,30 @@ function* gC5Talk(id) {
   const old = n.dir; faceTo(n, p); faceTo(p, n);
   const task = Story.tasks.find(t => !t.done && t.spot === 'npc:' + id && Story.avail(t));
   if (task) { yield* task.run(); Story.taskDone(task); C5.credit(5); return; }
-  const opts = ['Talk', 'Punch', 'Insult', 'Apologise']; if (C5.snacks > 0) opts.push(`Give snacks (${C5.snacks})`); opts.push('Leave');
+  const opts = ['Talk', 'Punch', 'Insult', 'Apologise']; const CH = { blake: 'Arm wrestle', ollie: 'Rock paper scissors' }; if (CH[id] && !(C5.flags.ch || {})[id + Story.day]) opts.splice(1, 0, CH[id]); if (C5.snacks > 0) opts.push(`Give snacks (${C5.snacks})`); opts.push('Leave');
   const c = yield ask('dj', `${NAME2[id]}  (anger ${C5.anger[id]}/100)`, opts), o = opts[c] || 'Leave', R5 = REACT5[id];
-  if (o === 'Talk') { if (C5.anger[id] > 60) yield say(id, pick(R5.angry)); else { const L = DLG5[id]; yield say(id, L[Math.min(L.length - 1, Story.day - 1 + (Story.talkIdx[id] || 0) % 2)]); Story.talkIdx[id] = (Story.talkIdx[id] || 0) + 1; } }
+  if (o === 'Arm wrestle') {
+    (C5.flags.ch = C5.flags.ch || {})[id + Story.day] = true;
+    yield say('blake', 'You? Against ME? ...Go on then.');
+    const r = yield mini('armwrestle', { opp: 'blake', str: 0.26 + Story.day * 0.04, title: 'Arm wrestle Blake' });
+    if (r === 'win') { yield say('blake', "...What. How. You're like nine stone."); addAnger5('blake', -20); C5.ammo += 10; UI.toast('Blake hands over his ammo stash: +10', '#ffd54f'); }
+    else if (r === 'lose') { yield say('blake', 'Ha! Go do some push-ups, new guy.'); addAnger5('blake', -5); }
+  }
+  else if (o === 'Rock paper scissors') {
+    (C5.flags.ch = C5.flags.ch || {})[id + Story.day] = true;
+    yield say('ollie', 'Best of three! Loser cleans the toilet!');
+    let me = 0, him = 0;
+    while (me < 2 && him < 2) {
+      const c = yield ask('dj', `Rock, paper, scissors!  (DJ ${me} - ${him} Ollie)`, ['Rock', 'Paper', 'Scissors']);
+      const oc = Math.random() < 0.45 ? 0 : Math.floor(Math.random() * 3), names = ['Rock', 'Paper', 'Scissors'];
+      if (c === oc) yield say('ollie', `${names[oc]}! Draw! Again!`);
+      else if ((c + 2) % 3 === oc) { me++; yield say('ollie', `${names[oc]}... NOOO.`); }
+      else { him++; yield say('ollie', `${names[oc]}! HA!`); }
+    }
+    if (me > him) { yield say('ollie', "Fine. I'll clean the toilet. Again."); addAnger5('ollie', -10); C5.snacks++; UI.toast('Ollie pays up: +1 snacks', '#ffd54f'); }
+    else yield say('ollie', "Toilet's that way, DJ!");
+  }
+  else if (o === 'Talk') { if (C5.anger[id] > 60) yield say(id, pick(R5.angry)); else { const L = DLG5[id]; yield say(id, L[Math.min(L.length - 1, Story.day - 1 + (Story.talkIdx[id] || 0) % 2)]); Story.talkIdx[id] = (Story.talkIdx[id] || 0) + 1; } }
   else if (o === 'Punch') { sfx('hurt'); FX.doShake(4); Parts.add(n.x, n.y - 10, 8, ['#fff', '#ffd54f'], 50, 0.3); const dx = n.x - p.x, dy = n.y - p.y, d = Math.hypot(dx, dy) || 1; for (let i = 0; i < 4; i++) moveActor(n, dx / d * 3, dy / d * 3); yield wait(0.2); yield say(id, R5.punch[Math.min(2, Math.floor(C5.anger[id] / 35))]); addAnger5(id, 20); }
   else if (o === 'Insult') { yield say('dj', pick(INSULTS5)); yield say(id, pick(R5.insult)); addAnger5(id, 10); }
   else if (o === 'Apologise') { if (C5.apol[id] === Story.day) yield say(id, 'You already said sorry today.'); else { C5.apol[id] = Story.day; yield say('dj', 'Sorry.'); yield say(id, pick(R5.sorry)); addAnger5(id, -10); } }
@@ -7330,25 +7389,80 @@ function* gC5Talk(id) {
 function* gC5GetGuns() { const p = World.player; p.gun = true; Arms.rockets = 0; Arms.set(['blaster', 'shotgun']); sfx('pickup'); UI.toast('Got a blaster and a shotgun!', '#ffd54f'); yield say('dj', 'Blaster. Shotgun. Okay. Okay okay okay.'); yield say('thommas', 'Point the shiny end at the Keys, ginger.'); }
 function* gC5Kit() { yield say('dj', 'The Venus kit. Acid-proof. Probably.'); Arms.give('minigun'); Arms.give('laser'); Arms.give('rocket', 3); }
 function* gC5Cook() { yield say('dj', "Mum's chilli. Eat up."); yield say('blake', '...Okay, the new guy can cook.'); for (const id of C5MATES) addAnger5(id, -15); }
+// mid-day surprises: they add an urgent task or start a fight
+function c5Alarm(msg) { sfx('alarm'); FX.doFlash('#ff5252', 0.35); FX.doShake(3); UI.toast(msg, '#ff8a80'); }
+function c5AddTask(t) { Story.tasks.push(Object.assign({ done: false }, t)); }
+function* gC5Stowaway() {
+  c5Alarm('INTRUDER ALERT: Cargo Hold');
+  yield say('ship', 'Warning. Unknown life forms in the Cargo Hold.');
+  yield say('blake', '(radio) Keys! On the SHIP! They must have snuck on at launch!');
+  const crate = FURN.find(q => q.id === 'crate_a'), tx = crate ? Math.floor(crate.x / TS) + 2 : 4, ty = crate ? Math.floor(crate.y / TS) + 2 : 15;
+  Ship.red = true; Music.play('danger'); Story.obj = 'Clear the Keys out of the Cargo Hold!'; Story.target = { x: tx * TS + 8, y: ty * TS + 8 };
+  Combat.start({ armed: true, hp: 6, spawns: [[tx, ty], [tx + 2, ty + 1], [tx, ty + 3]], initial: [[tx * TS + 8, ty * TS + 8]], max: 4, rate: 1.4, total: 7, killAll: true, enemyHp: 2, heartChance: 0.2, guardChance: 0 });
+  yield freeRoam(() => Combat.over);
+  const res = Combat.result; Combat.stop(); Ship.red = false; Story.obj = null; Story.target = null; Music.play('ship2');
+  if (res === 'win') { yield say('dj', 'Clear! Who let KEYS on board?!'); yield say('thommas', '(radio) Not me. ...Probably not me.'); C5.credit(15); }
+  else { yield say('none', 'DJ wakes up on the floor. The Keys chewed through some wiring and jumped out the airlock.'); C5.damage(15, 'Key stowaways'); }
+}
 const C5DAYS = {
   1: { sub: 'Next stop: Venus', npcs: { thommas: [34, 12, 'up'], junior: [13, 16, 'up'], ollie: [20, 4, 'down'], blake: [24, 16, 'up'] },
     tasks: [{ id: 'a', spot: 'weapons', text: 'Get your guns (Weapons Locker)', kind: 'story', run: gC5GetGuns },
       { id: 'b', spot: 'nav', text: 'Enter the Venus course code (Bridge)', kind: 'keypad', opt: { len: 5 } },
       { id: 'c', spot: 'o2_scrub', text: 'Fit the acid filters (Systems Room)', kind: 'pipes' },
       { id: 'd', spot: 'kitchen', text: 'Cook dinner for the crew (Kitchen)', kind: 'catch', post: gC5Cook }],
-    intro: function* () { yield say('ship', 'Welcome aboard the MASA Five. Tip: open the crew status screen from the pause menu.'); yield say('dj', "My first real mission. Don't mess it up, Derek."); } },
+    events: [{ at: 0.3, fn: function* () {
+      c5Alarm('FIRE in the Mess Hall!');
+      yield say('ollie', "(radio) Um. DJ? The toaster's on fire. And the table. And... most of the kitchen.");
+      yield say('junior', '(radio) OLLIE.');
+      c5AddTask({ id: 'p', spot: 'fridge', text: 'PROBLEM: Put out the kitchen fire (Mess Hall)', kind: 'extinguish', problem: true, post: function* () { yield say('ollie', "...In my defence, the toast WAS getting a bit pale."); } });
+    } }],
+    intro: function* () {
+      yield say('ship', 'Welcome aboard the MASA Five. Tip: open the crew status screen from the pause menu.');
+      yield say('dj', "My first real mission. Don't mess it up, Derek.");
+      yield say('none', 'Side stuff: DJ decks in the Mess Hall, darts in the Quarters, the helm on the Bridge. Talk to the crew for challenges.');
+    } },
   2: { sub: 'The clouds get thicker', npcs: { thommas: [13, 4, 'down'], junior: [3, 14, 'down'], ollie: [24, 16, 'up'], blake: [35, 15, 'left'] },
-    tasks: [{ id: 'a', spot: 'comms', text: 'Call MASA HQ (Bridge)', kind: 'wires' },
+    tasks: [{ id: 'a', spot: 'comms', text: 'Tune into the strange signal (Bridge)', kind: 'radio', opt: { lines: ['...KSSSHH... all units... kssh...', '...the Emperor is... kssh... weak...', '...the General says... the Moon...', '...let them LOOK at the Moon...', '...KSSSSHHHHH...'] }, post: function* () { yield say('dj', '...Did that say the MOON?'); yield say('junior', "Keys talking about a General? Since when do Keys have generals?"); yield say('thommas', "It's static, ginger. Probably a Venus radio station."); } },
       { id: 'b', spot: 'nav', text: 'Scan Venus for Key signals (Bridge)', kind: 'scan' },
       { id: 'c', spot: 'fuel_pump', text: 'Top up the coolant (Systems Room)', kind: 'pump', opt: { col: '#c6ff00' } },
       { id: 'p', spot: 'breakers', text: 'PROBLEM: Stamp out the sparking breakers (Systems Room)', kind: 'whack', opt: { what: 'spark' }, problem: true }],
-    events: [{ at: 0.4, fn: function* () { yield say('junior', '(radio) DJ, HQ says the army team landed on the Moon.'); yield say('junior', "(radio) They haven't found Ahmed yet. Just footprints."); yield say('thommas', "(radio) Footprints. On the Moon. That's not creepy at all."); } }] },
+    events: [{ at: 0.25, fn: function* () { yield say('junior', '(radio) DJ, HQ says the army team landed on the Moon.'); yield say('junior', "(radio) They haven't found Ahmed yet. Just footprints."); yield say('thommas', "(radio) Footprints. On the Moon. That's not creepy at all."); } },
+      { at: 0.6, fn: gC5Stowaway }] },
   3: { sub: 'Venus', npcs: { thommas: [6, 16, 'left'], junior: [35, 15, 'left'], ollie: [20, 4, 'down'], blake: [13, 16, 'up'] },
     tasks: [{ id: 'a', spot: 'weapons', text: 'Unlock the Venus kit (Weapons Locker)', kind: 'dial', post: gC5Kit },
       { id: 'b', spot: 'heat_vent', text: 'Keep the heat shield steady (Engine Room)', kind: 'balance' },
       { id: 'c', spot: 'comms', text: 'Lock onto the Key palace (Bridge)', kind: 'align' },
       { id: 'p', spot: 'crate_a', text: 'PROBLEM: Weld the acid-eaten hull (Cargo Hold)', kind: 'weld', problem: true }],
+    events: [{ at: 0.35, fn: function* () {
+      c5Alarm('ACID LEAK in the Systems Room!');
+      yield say('ship', 'Warning. Acid is entering through the cooling system.');
+      yield say('blake', "(radio) The floor's FIZZING. Floors shouldn't fizz.");
+      c5AddTask({ id: 'q', spot: 'o2_scrub', text: 'PROBLEM: Neutralise the acid leak (Systems Room)', kind: 'extinguish', opt: { acid: true, limit: 26 }, problem: true });
+    } }],
     intro: function* () { yield say('junior', "There it is. Venus. Hotter than Mercury, somehow."); yield say('ollie', "Why is it YELLOW? Planets shouldn't be yellow."); } }
+};
+// side activities: once a day each, for credits, ammo and a happier crew
+const C5SIDE = {
+  table: { name: 'DJ decks', run: function* () {
+    yield say('dj', "Party in the Mess Hall! DJ's on the decks!");
+    const r = yield mini('decks', { title: "DJ's set: Mess Hall party", len: 18 + Story.day * 3, need: 0.6 + Story.day * 0.03 });
+    if (r === 'win') { yield say('ollie', 'DJ! DJ! DJ!'); yield say('thommas', "...Alright, ginger. That slapped."); for (const id of C5MATES) addAnger5(id, -12); C5.credit(10); }
+    else if (r === 'lose') { yield say('blake', 'Boooo.'); addAnger5('blake', 5); }
+  } },
+  locker2: { name: 'Darts', run: function* () {
+    const need = 60 + Story.day * 10;
+    yield say('thommas', `Darts? Fine. I got ${need}. Beat that, ginger.`);
+    const r = yield mini('darts', { title: 'Darts vs Thommas', need, opp: 'thommas' });
+    if (r === 'win') { yield say('thommas', '...Rematch tomorrow.'); addAnger5('thommas', -10); C5.credit(15); }
+    else if (r === 'lose') yield say('thommas', 'Ha. Stick to flying.');
+  } },
+  helm: { name: 'Take the helm', run: function* () {
+    yield say('dj', "Asteroids on the scanner. Let's have some fun.");
+    const r = yield mini('fly', { theme: 'belt', title: 'Joyride through the asteroids', dur: 14 });
+    const hits = (Mini.lastO && Mini.lastO.hits) || 0; if (hits) C5.damage(hits * 2, 'joyriding');
+    if (r === 'win') { yield say('junior', '(radio) Who is FLYING this ship?!'); C5.ammo += 10; C5.credit(10); UI.toast('+10 ammo from a salvage pod', '#ffd54f'); }
+  } },
+  fridge: { name: 'Snack raid', run: function* () { C5.snacks++; sfx('pickup'); UI.toast(`+1 snacks (${C5.snacks})`, '#ffd54f'); yield say('dj', "Crisps. Somebody's going to want these. Or I'll eat them."); } }
 };
 function setupC5Ship(day, px = 10, py = 3) {
   const S = Story; S.day = day; S.clock = 480; S.dayDone = false; S.tasks = []; S.events = []; S.roomTrig = {}; S.talkIdx = {}; S.obj = null; S.target = null; S.flags = {}; S.clockLabel = null; S.mode = null; S.zeroG = false; S.wander = false;
@@ -7562,7 +7676,7 @@ function* gC5Throne() {
   yield say('regent', 'And I walked out. Thank you for that.');
   yield say('ollie', "He's ONE guy! We've got guns! GET HIM!");
   // he's off the throne before anyone can blink
-  Object.assign(Scene.p, { ax: 74, ay: 158, grab: true, aflip: true }); Scene.p.eyes = '#fff'; sfx('hurt'); FX.doShake(5);
+  Object.assign(Scene.p, { ax: 70, ay: 158, grab: true, aflip: true }); sfx('hurt'); FX.doShake(5);
   P.ollie.y = 132; P.ollie.rot = 0.3;
   yield say('none', "In a blink, he's off the throne. He's got Ollie by the arm, lifted clean off the floor.");
   yield say('ollie', 'AAAH! LET GO! LET GO!');
@@ -7612,11 +7726,11 @@ function* gC5Defeat() {
   yield say('regent', 'Are you finished?');
   yield say('blake', "...Not yet.");
   P.blake.walk = true; P.blake.down = false;
-  yield tween(P.blake, { x: 138 }, 0.9); P.blake.walk = false;
+  yield tween(P.blake, { x: 150 }, 0.9); P.blake.walk = false;
   yield say('blake', 'This is for Ollie!');
   sfx('hurt'); FX.doShake(3); yield say('none', "Blake throws everything he's got into one punch. Ahmed doesn't even blink.");
   Scene.p.punch = 0; yield tween(Scene.p, { punch: 1 }, 0.15);
-  sfx('explode'); FX.doFlash('#b71c1c', 0.7); FX.doShake(10); Parts.add(136, 140, 40, ['#b71c1c', '#e53935', '#ffcdd2'], 90, 0.8, 2, 50);
+  sfx('explode'); FX.doFlash('#b71c1c', 0.7); FX.doShake(10); Parts.add(152, 140, 40, ['#b71c1c', '#e53935', '#ffcdd2'], 90, 0.8, 2, 50);
   P.blake.hole = true;
   yield say('none', "Ahmed's fist goes straight through Blake's stomach.");
   yield say('blake', '...Oh.');
@@ -7703,6 +7817,7 @@ function* gC5Spot(id) {
     if (res === 'win') { Story.taskDone(task); if (Story.mode === 'day') C5.credit(5); if (task.post) yield* task.post(); }
     return;
   }
+  if (C5SIDE[id] && Story.mode === 'day') { C5.flags.side = C5.flags.side || {}; const key = id + Story.day; if (C5.flags.side[key]) { yield say('dj', `Already done ${C5SIDE[id].name.toLowerCase()} today.`); return; } C5.flags.side[key] = true; yield* C5SIDE[id].run(); return; }
   if (id === 'bigdoor' && MAP.id === 'venus') { if (Story.obj && Story.obj.startsWith('Open the great door')) yield* gC5TryDoor(); else yield say('dj', 'A huge golden door. Locked tight.'); return; }
   if (id === 'bunk') { yield* gBunk(); return; }
   if (id === 'status') { yield board(null, null, 'CREW STATUS'); return; }
@@ -7740,6 +7855,211 @@ function testState5(cp) {
   if (['boss', 'defeat'].includes(st)) { s.flags.doorGone = true; s.flags.tries = 6; }
   return s;
 }
+
+// ================= 2027 MINIGAMES: DJ decks, arm wrestling, darts, fires, the radio =================
+function mgLose(o, msg) { if (o.doneT == null) { o.res = 'lose'; o.doneT = 1.4; o.msg = msg; sfx('error'); } }
+function laneFromTap(tp, xs) { let best = 0; for (let i = 1; i < xs.length; i++) if (Math.abs(tp.x - xs[i]) < Math.abs(tp.x - xs[best])) best = i; return best; }
+
+// ---- decks: DJ plays a set. Hit the notes as they cross the line ----
+MG.decks = {
+  LX: [118, 160, 202], LINE: 134,
+  init(o) {
+    o.t = 0; o.notes = []; o.len = o.len || 22; o.hit = 0; o.miss = 0; o.combo = 0; o.best = 0; o.pop = []; o.need = o.need || 0.65;
+    const beat = 60 / 118; let lane = 1;
+    for (let b = 4; b * beat < o.len; b++) {
+      if (Math.random() < 0.28) continue;
+      lane = Math.random() < 0.5 ? lane : Math.floor(Math.random() * 3);
+      o.notes.push({ at: b * beat, lane, st: 0 });
+      if (b > 20 && Math.random() < 0.18) o.notes.push({ at: (b + 0.5) * beat, lane: (lane + 1 + Math.floor(Math.random() * 2)) % 3, st: 0 });
+    }
+    o.total = o.notes.length;
+  },
+  y(o, n) { return this.LINE - (n.at - o.t) * 90; },
+  press(o, lane) {
+    let best = null, bd = 99;
+    for (const n of o.notes) { if (n.st || n.lane !== lane) continue; const d = Math.abs(this.y(o, n) - this.LINE); if (d < bd) { bd = d; best = n; } }
+    if (best && bd < 16) { best.st = 1; o.hit++; o.combo++; o.best = Math.max(o.best, o.combo); o.pop.push({ lane, t: 0.4, txt: bd < 7 ? 'PERFECT' : 'GOOD' }); Snd.tone([262, 330, 392][lane] * (bd < 7 ? 2 : 1.5), 0.08, 'square', 0.09); }
+    else { o.combo = 0; Snd.tone(90, 0.06, 'sawtooth', 0.05); }
+  },
+  update(o, dt) {
+    if (o.doneT != null) return;
+    o.t += dt;
+    if (Input.pressed('left')) this.press(o, 0);
+    if (Input.pressed('a') || Input.pressed('up') || Input.pressed('down')) this.press(o, 1);
+    if (Input.pressed('right')) this.press(o, 2);
+    for (const tp of Input.taps) this.press(o, laneFromTap(tp, this.LX)); Input.taps.length = 0;
+    for (const n of o.notes) if (!n.st && this.y(o, n) > this.LINE + 18) { n.st = 2; o.miss++; o.combo = 0; }
+    for (const p of o.pop) p.t -= dt; o.pop = o.pop.filter(p => p.t > 0);
+    if (Math.floor(o.t / (60 / 118)) !== Math.floor((o.t - dt) / (60 / 118))) Snd.tone(55, 0.05, 'triangle', 0.12);
+    if (o.t > o.len + 1) { if (o.hit / o.total >= o.need) done(o); else mgLose(o, 'The crowd boos. Try again!'); }
+  },
+  draw(o) {
+    panel(o.title || "DJ's decks", TIP('Tap a lane when a note hits the line', 'LEFT / A / RIGHT when a note hits the line'));
+    const pulse = Math.abs(Math.sin(o.t * Math.PI * 118 / 60));
+    R(ctx, 34, 20, 252, 134, '#140a1e');
+    for (let i = 0; i < 6; i++) { ctx.fillStyle = ['#e040fb', '#40c4ff', '#ffd740'][i % 3]; ctx.globalAlpha = 0.18 + 0.2 * pulse; ctx.beginPath(); ctx.moveTo(60 + i * 40, 20); ctx.lineTo(40 + i * 46, 154); ctx.lineTo(70 + i * 46, 154); ctx.fill(); } ctx.globalAlpha = 1;
+    for (const [cx, sp] of [[66, 1], [254, -1]]) { ctx.fillStyle = '#212121'; ctx.beginPath(); ctx.arc(cx, 70, 22, 0, TAU); ctx.fill(); ctx.strokeStyle = '#424242'; ctx.lineWidth = 1; for (let r = 8; r < 22; r += 4) { ctx.beginPath(); ctx.arc(cx, 70, r, 0, TAU); ctx.stroke(); } const a = o.t * 5 * sp; R(ctx, cx + Math.cos(a) * 16 - 1, 70 + Math.sin(a) * 16 - 1, 3, 3, '#ff7043'); ctx.fillStyle = '#ff7043'; ctx.beginPath(); ctx.arc(cx, 70, 5, 0, TAU); ctx.fill(); }
+    this.LX.forEach((x, i) => { R(ctx, x - 14, 24, 28, 122, 'rgba(255,255,255,0.05)'); R(ctx, x - 14, this.LINE - 1, 28, 3, ['#e040fb', '#40c4ff', '#ffd740'][i]); txt(['LEFT', TIP('TAP', 'A'), 'RIGHT'][i], x, 140, '#777', 5.5, 'center'); });
+    for (const n of o.notes) { if (n.st) continue; const y = this.y(o, n); if (y < 22 || y > 150) continue; const x = this.LX[n.lane]; ctx.fillStyle = ['#e040fb', '#40c4ff', '#ffd740'][n.lane]; ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill(); R(ctx, x - 2, y - 3, 2, 2, '#fff'); }
+    for (const p of o.pop) txt(p.txt, this.LX[p.lane], this.LINE - 26 - (0.4 - p.t) * 30, p.txt === 'PERFECT' ? '#69f0ae' : '#fff', 6.5, 'center');
+    ['thommas', 'junior', 'ollie', 'blake'].forEach((id, i) => { const b = Math.round(pulse * 3 * (o.combo > 3 ? 1 : 0.3)); blit(ctx, SPR[id].down[Math.floor(o.t * 4 + i) % 2], 48 + i * 18 + (i > 1 ? 150 : 0), 104 - b); });
+    const pct = o.total ? o.hit / o.total : 0;
+    txt(`HITS ${o.hit}/${o.total}`, 40, 24, '#fff', 6.5); txt(`COMBO ${o.combo}`, 280, 24, o.combo > 5 ? '#69f0ae' : '#fff', 6.5, 'right');
+    R(ctx, 110, 150, 100, 4, '#333'); R(ctx, 110, 150, 100 * Math.min(1, o.t / o.len), 4, '#ff7043'); R(ctx, 110 + 100 * o.need, 148, 1, 8, '#fff');
+    if (o.msg) txt(o.msg, 160, 84, '#ff8a80', 9, 'center');
+  }
+};
+
+// ---- armwrestle: mash to push the arm over ----
+MG.armwrestle = {
+  init(o) { o.pos = 0; o.t = 0; o.surge = 0; o.next = 1.6; o.opp = o.opp || 'blake'; o.str = o.str || 0.3; },
+  update(o, dt) {
+    if (o.doneT != null) return;
+    o.t += dt; let push = 0;
+    if (Input.pressed('a')) push += 0.05; for (const k of ['left', 'right', 'up', 'down']) if (Input.pressed(k)) push += 0.03;
+    push += Input.taps.length * 0.05; Input.taps.length = 0;
+    o.next -= dt; if (o.next <= 0) { o.surge = 0.7; o.next = rnd(1.8, 3); o.msg = pick(['NNNGH!', 'COME ON!', 'Is that it?']); }
+    o.surge = Math.max(0, o.surge - dt);
+    o.pos = clamp(o.pos + push - dt * (o.str + (o.surge > 0 ? 0.55 : 0)) * (1 + o.t * 0.03), -1, 1);
+    if (push > 0) { FX.doShake(1); Snd.tone(150 + (o.pos + 1) * 200, 0.03, 'square', 0.04); }
+    if (o.pos >= 1) { done(o); o.msg = 'SLAM!'; FX.doShake(6); }
+    else if (o.pos <= -1) mgLose(o, `${NAME2[o.opp] || 'They'} wins!`);
+  },
+  draw(o) {
+    panel(o.title || 'Arm wrestle', TIP('Tap as fast as you can!', 'Mash A as fast as you can!'));
+    R(ctx, 40, 110, 240, 20, '#5d4037'); R(ctx, 40, 110, 240, 3, '#8d6e63');
+    ctx.drawImage(SPR.dj.portrait, 44, 40, 48, 36); ctx.drawImage(SPR[o.opp].portrait, 228, 40, 48, 36);
+    txt('DJ', 68, 80, '#ff8a50', 7, 'center'); txt(NAME2[o.opp] || '', 252, 80, '#fff', 7, 'center');
+    const ang = -o.pos * 1.1, ex = 160, ey = 108;
+    const hx = ex + Math.sin(ang) * 40, hy = ey - Math.cos(ang) * 40;
+    ctx.lineCap = 'round'; ctx.lineWidth = 9; ctx.strokeStyle = '#f7d3b8'; ctx.beginPath(); ctx.moveTo(110, ey); ctx.lineTo(ex - 4, ey); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.strokeStyle = '#d7a37a'; ctx.beginPath(); ctx.moveTo(210, ey); ctx.lineTo(ex + 4, ey); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.fillStyle = '#e8b88f'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, TAU); ctx.fill();
+    R(ctx, 70, 140, 180, 8, '#333'); R(ctx, 160, 140, 90 * Math.max(0, o.pos), 8, '#69f0ae'); R(ctx, 160 + 90 * Math.min(0, o.pos), 140, -90 * Math.min(0, o.pos), 8, '#ff5252'); R(ctx, 159, 138, 2, 12, '#fff');
+    if (o.surge > 0) txt('HE PUSHES BACK!', 160, 26, '#ff8a80', 8, 'center');
+    if (o.msg) txt(o.msg, 160, 92, '#ffd54f', 8, 'center');
+  }
+};
+
+// ---- darts: three throws, beat the score ----
+MG.darts = {
+  CX: 160, CY: 84,
+  init(o) { o.t = 0; o.darts = []; o.score = 0; o.need = o.need || 70; o.opp = o.opp || 'thommas'; o.cool = 0; },
+  aim(o) { const st = (Input.held('a') || Input.ptr.down) ? 0.45 : 1; return { x: this.CX + (Math.sin(o.t * 1.9) * 40 + Math.sin(o.t * 3.7) * 12) * st, y: this.CY + (Math.cos(o.t * 1.4) * 30 + Math.sin(o.t * 4.3) * 8) * st }; },
+  points(d) { return d < 3 ? 50 : d < 8 ? 25 : d < 16 ? 20 : d < 24 ? 15 : d < 32 ? 10 : d < 40 ? 5 : 0; },
+  update(o, dt) {
+    if (o.doneT != null) return;
+    o.t += dt; o.cool -= dt;
+    const holdNow = Input.held('a') || Input.ptr.down;
+    const go = o.wasHold && !holdNow; o.wasHold = holdNow; Input.taps.length = 0;
+    if (go && o.cool <= 0 && o.darts.length < 3) {
+      const a = this.aim(o), x = a.x + rnd(-2, 2), y = a.y + rnd(-2, 2), p = this.points(dist(x, y, this.CX, this.CY));
+      o.darts.push({ x, y, p }); o.score += p; o.cool = 0.5; sfx(p >= 25 ? 'confirm' : 'select'); FX.doShake(p >= 25 ? 3 : 1);
+      if (o.darts.length === 3) { if (o.score >= o.need) done(o); else mgLose(o, `${o.score} vs ${o.need}. ${NAME2[o.opp]} wins!`); }
+    }
+  },
+  draw(o) {
+    panel(o.title || 'Darts', TIP('Hold to steady your aim, let go to throw', 'Hold A to steady, let go to throw'));
+    R(ctx, 34, 20, 252, 134, '#3e2723');
+    const rings = [[42, '#212121'], [40, '#f5f5dc'], [32, '#c62828'], [24, '#f5f5dc'], [16, '#2e7d32'], [8, '#c62828'], [3, '#ffd54f']];
+    for (const [r, c] of rings) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(this.CX, this.CY, r, 0, TAU); ctx.fill(); }
+    for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.moveTo(this.CX, this.CY); ctx.lineTo(this.CX + Math.cos(a) * 40, this.CY + Math.sin(a) * 40); ctx.stroke(); }
+    for (const d of o.darts) { R(ctx, d.x - 1, d.y - 1, 3, 3, '#263238'); R(ctx, d.x + 1, d.y - 6, 1, 5, '#ff7043'); txt(String(d.p), d.x + 5, d.y - 8, '#fff', 6); }
+    if (o.darts.length < 3 && o.doneT == null) { const a = this.aim(o); ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(a.x, a.y, 5, 0, TAU); ctx.moveTo(a.x - 8, a.y); ctx.lineTo(a.x + 8, a.y); ctx.moveTo(a.x, a.y - 8); ctx.lineTo(a.x, a.y + 8); ctx.stroke(); }
+    txt(`YOU ${o.score}`, 44, 26, '#69f0ae', 8); txt(`${(NAME2[o.opp] || '').toUpperCase()} ${o.need}`, 276, 26, '#ff8a80', 8, 'right');
+    txt(`Darts left: ${3 - o.darts.length}`, 44, 140, '#fff', 6.5);
+    if (o.msg) txt(o.msg, 160, 140, '#ff8a80', 7, 'center');
+  }
+};
+
+// ---- extinguish: put out a spreading fire (or neutralise an acid leak) ----
+MG.extinguish = {
+  C: 7, Rw: 4, X0: 62, Y0: 34, S: 28,
+  init(o) {
+    o.f = Array.from({ length: this.C * this.Rw }, () => 0); o.cx = 3; o.cy = 1; o.t = 0; o.limit = o.limit || 28;
+    for (let i = 0; i < 4; i++) o.f[Math.floor(Math.random() * o.f.length)] = 0.8;
+    o.tank = 1;
+  },
+  cell(px, py) { const x = Math.floor((px - this.X0) / this.S), y = Math.floor((py - this.Y0) / this.S); return x >= 0 && y >= 0 && x < this.C && y < this.Rw ? [x, y] : null; },
+  update(o, dt) {
+    if (o.doneT != null) return;
+    o.t += dt;
+    for (const [k, dx, dy] of [['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]]) if (Input.pressed(k)) { o.cx = clamp(o.cx + dx, 0, this.C - 1); o.cy = clamp(o.cy + dy, 0, this.Rw - 1); }
+    let spray = Input.held('a');
+    if (Input.ptr.down) { const c = this.cell(Input.ptr.x, Input.ptr.y); if (c) { [o.cx, o.cy] = c; spray = true; } }
+    Input.taps.length = 0;
+    o.spraying = spray && o.tank > 0;
+    if (o.spraying) {
+      o.tank = Math.max(0, o.tank - dt * 0.12);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = o.cx + dx, y = o.cy + dy; if (x < 0 || y < 0 || x >= this.C || y >= this.Rw) continue; const i = y * this.C + x; o.f[i] = Math.max(0, o.f[i] - dt * (dx || dy ? 0.6 : 1.8)); }
+      if (Math.random() < 0.4) Snd.tone(rnd(800, 1400), 0.02, 'sawtooth', 0.02);
+    } else o.tank = Math.min(1, o.tank + dt * 0.05);
+    const nf = o.f.slice();
+    for (let y = 0; y < this.Rw; y++) for (let x = 0; x < this.C; x++) {
+      const i = y * this.C + x; if (o.f[i] <= 0) continue;
+      nf[i] = Math.min(1, nf[i] + dt * 0.12);
+      if (o.f[i] > 0.55 && Math.random() < dt * 0.35) { const [ax, ay] = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]), xx = x + ax, yy = y + ay; if (xx >= 0 && yy >= 0 && xx < this.C && yy < this.Rw && nf[yy * this.C + xx] <= 0) nf[yy * this.C + xx] = 0.25; }
+    }
+    o.f = nf;
+    const burning = o.f.filter(v => v > 0).length;
+    if (burning === 0) done(o);
+    else if (o.t > o.limit) mgLose(o, o.acid ? 'The acid ate through the floor!' : 'The fire got away from you!');
+  },
+  draw(o) {
+    const acid = !!o.acid;
+    panel(o.title || (acid ? 'Neutralise the acid leak' : 'Put out the fire!'), TIP('Hold your finger on the flames', 'Arrows to aim, hold A to spray'));
+    R(ctx, this.X0 - 4, this.Y0 - 4, this.C * this.S + 8, this.Rw * this.S + 8, '#263238');
+    for (let y = 0; y < this.Rw; y++) for (let x = 0; x < this.C; x++) {
+      const v = o.f[y * this.C + x], px = this.X0 + x * this.S, py = this.Y0 + y * this.S;
+      R(ctx, px, py, this.S - 1, this.S - 1, (x + y) % 2 ? '#37474f' : '#3f525c');
+      if (v > 0) {
+        const fl = Math.sin(o.t * 14 + x * 3 + y * 5) * 2, h = 6 + v * 18;
+        const cols = acid ? ['#33691e', '#7cb342', '#c6ff00'] : ['#bf360c', '#ff9800', '#ffeb3b'];
+        ctx.fillStyle = cols[0]; ctx.beginPath(); ctx.ellipse(px + 14, py + 22 - h / 2, 9 * (0.5 + v / 2), h / 2 + fl, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = cols[1]; ctx.beginPath(); ctx.ellipse(px + 14, py + 23 - h / 3, 6 * (0.5 + v / 2), h / 3, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = cols[2]; ctx.beginPath(); ctx.ellipse(px + 14, py + 24 - h / 5, 3 * (0.5 + v / 2), h / 5, 0, 0, TAU); ctx.fill();
+      }
+    }
+    const cx = this.X0 + o.cx * this.S + 14, cy = this.Y0 + o.cy * this.S + 14;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(cx - 20, cy - 20, 40, 40);
+    if (o.spraying) for (let i = 0; i < 8; i++) R(ctx, cx + rnd(-18, 18), cy + rnd(-18, 18), 2, 2, acid ? '#e1f5fe' : '#ffffff');
+    R(ctx, 40, 40, 10, 100, '#111'); R(ctx, 41, 41 + 98 * (1 - o.tank), 8, 98 * o.tank, '#4fc3f7'); txt('TANK', 45, 144, '#9fa8da', 5.5, 'center');
+    const left = Math.max(0, o.limit - o.t); txt(`${left.toFixed(0)}s`, 276, 26, left < 8 ? '#ff5252' : '#fff', 8, 'right');
+    txt(`${o.f.filter(v => v > 0).length} ${acid ? 'puddles' : 'fires'} left`, 44, 26, '#fff', 7);
+    if (o.msg) txt(o.msg, 160, 84, '#ff8a80', 8, 'center');
+  }
+};
+
+// ---- radio: tune into a signal and hold it until the message comes through ----
+MG.radio = {
+  init(o) { o.f = 88 + Math.random() * 4; o.target = 98 + Math.random() * 8; o.hold = 0; o.t = 0; o.lines = o.lines || ['...'];
+    o.lastX = null; },
+  sig(o) { const d = o.f - o.target; return Math.exp(-(d * d) / 0.35); },
+  update(o, dt) {
+    if (o.doneT != null) return;
+    o.t += dt;
+    const v = (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0); o.f = clamp(o.f + v * dt * 4, 87.5, 108);
+    if (Input.ptr.down && Input.ptr.y > 100) { if (o.lastX != null) o.f = clamp(o.f + (Input.ptr.x - o.lastX) * 0.08, 87.5, 108); o.lastX = Input.ptr.x; } else o.lastX = null;
+    Input.taps.length = 0;
+    const s = this.sig(o);
+    if (s > 0.8) o.hold += dt; else o.hold = Math.max(0, o.hold - dt * 0.6);
+    if (Math.random() < 0.6) Snd.tone(s > 0.8 ? 440 + Math.sin(o.t * 20) * 30 : rnd(100, 2000), 0.02, s > 0.8 ? 'sine' : 'sawtooth', 0.015 + (1 - s) * 0.02);
+    if (o.hold >= o.lines.length * 0.9 + 0.6) done(o);
+  },
+  draw(o) {
+    panel(o.title || 'Tune the radio', TIP('Drag the dial left and right', 'LEFT / RIGHT to tune'));
+    const s = this.sig(o);
+    R(ctx, 40, 22, 240, 70, '#0b1a12');
+    for (let i = 0; i < 300 * (1 - s); i++) R(ctx, 40 + Math.random() * 238, 22 + Math.random() * 68, 1, 1, `rgba(180,255,200,${Math.random() * 0.5})`);
+    const shown = Math.min(o.lines.length, Math.floor(o.hold / 0.9));
+    for (let i = 0; i < shown; i++) txt(o.lines[i], 160, 30 + i * 12, '#b9f6ca', fitSize(o.lines[i], 228, 7, 5), 'center');
+    if (shown < o.lines.length && s > 0.8) txt('...', 160, 30 + shown * 12, '#b9f6ca', 7, 'center');
+    R(ctx, 40, 102, 240, 30, '#3e2723'); R(ctx, 44, 106, 232, 22, '#d7ccc8');
+    for (let f = 88; f <= 108; f += 2) { const x = 44 + (f - 87.5) / 20.5 * 232; R(ctx, x, 106, 1, 6, '#5d4037'); txt(String(f), x, 114, '#5d4037', 5, 'center'); }
+    const nx = 44 + (o.f - 87.5) / 20.5 * 232; R(ctx, nx - 1, 104, 2, 26, '#d50000');
+    txt(`${o.f.toFixed(1)} MHz`, 60, 140, '#fff', 7); txt('SIGNAL', 196, 140, '#9fa8da', 6); R(ctx, 226, 140, 50, 6, '#333'); R(ctx, 226, 140, 50 * s, 6, s > 0.8 ? '#69f0ae' : '#ffd54f');
+  }
+};
 
 </script>
 </body>
