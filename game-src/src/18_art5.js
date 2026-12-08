@@ -151,7 +151,7 @@ for (const [pose, n] of [['stand', 4], ['walk', 4], ['sit', 4], ['grab', 2], ['p
   SPR.regentPose[pose] = [];
   for (let f = 0; f < n; f++) { const G = regentGrid(pose, f); SPR.regentPose[pose].push({ base: renderRegent(G), shadow: renderRegent(G, 'shadow'), flash: renderRegent(G, 'flash') }); }
 }
-SPR.regent.portrait = (() => { const c = document.createElement('canvas'); c.width = 16; c.height = 12; const g = c.getContext('2d'); g.fillStyle = '#2a1a10'; g.fillRect(0, 0, 16, 12); g.drawImage(SPR.regentPose.stand[0].base, 12, 0, 16, 12, 0, 0, 16, 12); return c; })();
+SPR.regent.portrait = (() => { const c = document.createElement('canvas'); c.width = 16; c.height = 12; const g = c.getContext('2d'); g.drawImage(SPR.regentPose.stand[0].base, 12, 1, 16, 12, 0, 0, 16, 12); return c; })();
 // x = centre, y = feet. He is drawn at a whole-number scale so his pixels stay square, and animates with t
 function drawRegent(g, x, y, s, t, o = {}) {
   let pose = 'stand', f = Math.floor(t * 1.8) % 4;
