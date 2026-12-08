@@ -52,13 +52,21 @@ const View3D = {
     cv.addEventListener('pointermove', e => {
       // no mouse lock (some browsers and embedded pages): hold the button and drag to look
       if (this.mdrag && e.pointerType === 'mouse' && !this.locked && (e.buttons & 1) && this.on && this.canLook()) { const dx = e.clientX - this.mdrag.x, dy = e.clientY - this.mdrag.y, s = 0.0045 * (Save.d.settings.look3d || 5) / 5; this.yaw += dx * s; this.pitch = clamp(this.pitch - dy * s * (Save.d.settings.invY ? -1 : 1), -1.1, 1.1); this.mdrag.x = e.clientX; this.mdrag.y = e.clientY; this.mdrag.moved += Math.abs(dx) + Math.abs(dy); }
-      if (this.look && this.look.id === e.pointerId) { const p = toLogical(e.clientX, e.clientY); const k = (Save.d.settings.look3d || 5) / 5; this.yaw += (p.x - this.look.x) * 0.018 * k; this.pitch = clamp(this.pitch - (p.y - this.look.y) * 0.014 * k * (Save.d.settings.invY ? -1 : 1), -1.1, 1.1); this.look.x = p.x; this.look.y = p.y; }
+      if (this.look && this.look.id === e.pointerId) { const p = toLogical(e.clientX, e.clientY); if (Math.abs(p.x - this.look.x) > 60 || Math.abs(p.y - this.look.y) > 60) { this.look.x = p.x; this.look.y = p.y; return; } const k = (Save.d.settings.look3d || 5) / 5; this.yaw += (p.x - this.look.x) * 0.018 * k; this.pitch = clamp(this.pitch - (p.y - this.look.y) * 0.014 * k * (Save.d.settings.invY ? -1 : 1), -1.1, 1.1); this.look.x = p.x; this.look.y = p.y; }
     });
     const end = e => { if (this.look && this.look.id === e.pointerId) this.look = null; if (e.pointerType === 'mouse' && this.mdrag) { if (this.noLock && this.on && this.mdrag.moved < 6 && performance.now() - this.mdrag.t < 450 && this.canLook()) Input.hit.a = true; this.mdrag = null; } };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     document.addEventListener('pointerlockerror', () => this.lockFailed());
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === cv; if (!this.locked) Input.kb.a = false; });
-    document.addEventListener('mousemove', e => { if (this.locked && this.on && this.canLook()) { const s = 0.0024 * (Save.d.settings.look3d || 5) / 5; this.yaw += (ROT ? -e.movementY : e.movementX) * s; this.pitch = clamp(this.pitch - (ROT ? -e.movementX : e.movementY) * s * (Save.d.settings.invY ? -1 : 1), -1.1, 1.1); } });
+    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === cv; this.skipMoves = 2; if (!this.locked) Input.kb.a = false; });
+    addEventListener('focus', () => { this.skipMoves = 2; });
+    document.addEventListener('mousemove', e => {
+      if (!(this.locked && this.on && this.canLook())) return;
+      if (this.skipMoves > 0) { this.skipMoves--; return; }
+      let mx = ROT ? -e.movementY : e.movementX, my = ROT ? -e.movementX : e.movementY;
+      // some browsers send one huge jump when the mouse is captured or the window regains focus: ignore it
+      if (Math.abs(mx) > 160 || Math.abs(my) > 160) return;
+      const s = 0.0024 * (Save.d.settings.look3d || 5) / 5; this.yaw += mx * s; this.pitch = clamp(this.pitch - my * s * (Save.d.settings.invY ? -1 : 1), -1.1, 1.1);
+    });
     document.addEventListener('mousedown', e => { if (this.locked && e.button === 0) Input.kb.a = Input.hit.a = true; });
     document.addEventListener('mouseup', e => { if (this.locked && e.button === 0) Input.kb.a = false; });
   },
@@ -142,7 +150,7 @@ const View3D = {
     if (!free || UI.dlg) {
       const who = UI.dlg && UI.dlg.who, n = who && (World.npcs[who] || (who === 'keyahmed' && World.npcs.ahmed));
       const p = World.player;
-      if (n && n.vis && p) { const ty = Math.atan2(n.y - p.y, n.x - p.x); let d = ty - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 4); this.pitch += (-0.08 - this.pitch) * Math.min(1, dt * 3); }
+      if (n && n.vis && p && dist(n.x, n.y, p.x, p.y) < 90 && !(UI.dlg.text || '').startsWith('(radio)')) { const ty = Math.atan2(n.y - p.y, n.x - p.x); let d = ty - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 4); this.pitch += (-0.08 - this.pitch) * Math.min(1, dt * 3); }
       else if (p && p.moving && this.lastP) { const mx = p.x - this.lastP.x, my = p.y - this.lastP.y; if (Math.hypot(mx, my) > 0.2) { const ty = Math.atan2(my, mx); let d = ty - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 5); } }
     }
     if (World.player) this.lastP = { x: World.player.x, y: World.player.y };

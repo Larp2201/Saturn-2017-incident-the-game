@@ -41,8 +41,7 @@ const UI = {
     box(bx, by, bw, bh, d.who === 'keys' || d.who === 'keyahmed' ? 'rgba(40,6,6,0.94)' : undefined, d.who === 'keys' || d.who === 'keyahmed' ? '#ff5252' : undefined);
     let tx = bx + 7;
     if (por) {
-      R(ctx, bx + 4, by + 4, 36, 39, d.who === 'keys' || d.who === 'keyahmed' ? '#ff5252' : '#7f93ff');
-      if (por !== 'key' && photoOf(d.who === 'keyahmed' ? 'keyahmed' : por)) drawPhoto(d.who === 'keyahmed' ? 'keyahmed' : por, bx + 5, by + 5, 34, 37); else ctx.drawImage(por === 'key' ? SPR.keyPortrait : SPR[por].portrait, bx + 6, by + 12, 32, 24); tx = bx + 46;
+      if (photoOf(por === 'key' ? 'key' : 'x') && por === 'key') drawPhoto('key', bx + 3, by + 3, 38, 41); else if (por !== 'key' && photoOf(d.who === 'keyahmed' ? 'keyahmed' : por)) drawPhoto(d.who === 'keyahmed' ? 'keyahmed' : por, bx + 5, by + 5, 34, 37); else ctx.drawImage(por === 'key' ? SPR.keyPortrait : SPR[por].portrait, bx + 6, by + 12, 32, 24); tx = bx + 46;
     }
     if (name) txt(name, tx, by + 4, NAME_COL[d.who] || '#ffd54f', 7.5);
     const lines = wrapText(d.text, bw - (tx - bx) - 8, 8);

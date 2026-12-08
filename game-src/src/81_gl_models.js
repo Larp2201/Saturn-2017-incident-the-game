@@ -51,7 +51,7 @@ Mesh.prototype.tbox = function (x0, y0, z0, x1, y1, z1, T, col = [1, 1, 1]) {
   q([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], T.ny || T.all, [0, -1, 0]);
   return this;
 };
-const SHOULDER3 = 0.3;
+const SHOULDER3 = 0.265;
 const Models = {
   people: {}, cache: {},
   // blocky crew: textured boxes with their real faces on the front of the head
