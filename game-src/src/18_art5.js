@@ -24,87 +24,145 @@ SPR.guardkey = (() => { const c = document.createElement('canvas'); c.width = 16
 // the Key Emperor: a giant Key with a crown and a red robe
 SPR.emperor = (() => { const c = document.createElement('canvas'); c.width = 20; c.height = 26; const g = c.getContext('2d'); g.fillStyle = '#8e1b1b'; g.fillRect(1, 9, 18, 17); g.fillStyle = '#c62828'; g.fillRect(3, 9, 14, 16); g.drawImage(SPR.key, 2, 6); g.drawImage(SPR.crown, 7, 1); g.drawImage(SPR.crown, 8, 2); return c; })();
 
-// Grand Regent Ahmed: a proper pixel sprite (32x44), drawn on a fixed grid and outlined
-const REGENT_PAL = { k: '#100a0e', h: '#1c1416', s: '#8d5a3b', S: '#6b3f27', l: '#ad7350', y: '#ffd54f', m: '#3c2418', g: '#e0a830', G: '#ffe08a', d: '#9a6a14',
-  a: '#353c55', A: '#56608a', b: '#20253a', w: '#eef0f4', W: '#bfc5cf', v: '#8e96a4', r: '#c62828', R: '#ff6b5a' };
-function buildRegent(pose) {
-  const c = document.createElement('canvas'); c.width = 32; c.height = 44; const g = c.getContext('2d');
-  const P = (x, y, w, h, k) => { g.fillStyle = REGENT_PAL[k] || k; g.fillRect(x, y, w, h); };
-  const sit = pose === 'sit', dy = sit ? 5 : 0;
-  // cape: the old MASA suit, hanging from his shoulders
-  const capeBot = sit ? 43 : 42;
-  for (let y = 13 + dy; y <= capeBot; y++) {
-    const f = (y - 13 - dy) / (capeBot - 13 - dy), half = Math.round(8 + f * 7), x0 = 16 - half, x1 = 15 + half;
-    P(x0, y, x1 - x0 + 1, 1, 'w'); P(x0, y, 1, 1, 'W'); P(x1 - 1, y, 2, 1, 'v');
-    for (const fx of [-0.55, -0.2, 0.2, 0.55]) P(Math.round(16 + fx * half), y, 1, 1, 'W');
+// Grand Regent Ahmed: a 40x58 pixel sprite with rounded shapes, soft coloured outlines and animation frames
+const RP = { K: '#0e0a0c', h: '#16100f', s: '#8a5536', S: '#6a3c24', D: '#4a2816', l: '#a8704a', L: '#c48c62', y: '#ffd54f', Y: '#fff6c2',
+  a: '#39405c', A: '#5a6590', B: '#8592c2', b: '#252a40', n: '#161928', g: '#d9a02c', G: '#ffe08a', d: '#8f6212', e: '#5a3a06',
+  w: '#f1f3f6', W: '#c6ccd6', v: '#959dac', V: '#666d7c', r: '#c62828', q: '#6e1010' };
+const RP_DARK = { s: 'D', S: 'D', l: 'S', L: 'S', D: 'K', h: 'K', y: 'd', Y: 'd', a: 'n', A: 'b', B: 'a', b: 'n', n: 'K', g: 'd', G: 'g', d: 'e', e: 'K', w: 'W', W: 'v', v: 'V', V: 'K', r: 'q', q: 'K' };
+function regentGrid(pose, f) {
+  const Wd = 40, Ht = 58, G = Array.from({ length: Ht }, () => Array(Wd).fill(null));
+  const set = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < Wd && y < Ht) G[y][x] = c; };
+  const row = (y, x0, x1, c) => { for (let x = Math.round(x0); x <= Math.round(x1); x++) set(x, y, c); };
+  const oval = (cx, cy, rx, ry, c, hi, lo) => { for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) { const k = ((x - cx) / (rx + 0.3)) ** 2 + ((y - cy) / (ry + 0.3)) ** 2; if (k <= 1) set(x, y, hi && x - cx < -rx * 0.3 && y - cy < 0 ? hi : lo && (x - cx > rx * 0.4 || y - cy > ry * 0.5) ? lo : c); } };
+  const sit = pose === 'sit', walk = pose === 'walk';
+  const br = (pose === 'stand' || sit) && (f === 1 || f === 2) ? -1 : 0;            // breathing
+  const bob = walk && (f === 1 || f === 3) ? -1 : 0;
+  const oy = (sit ? 9 : 0) + br + bob;                                               // upper body offset
+  const ph = f * 1.57 + (walk ? 1 : 0);
+  // ---- cape: the old MASA suit, hanging from his shoulders ----
+  const cTop = 15 + oy, cBot = sit ? 56 : 55;
+  for (let y = cTop; y <= cBot + 1; y++) {
+    const k = (y - cTop) / (cBot - cTop), sway = Math.round(Math.sin(ph + y * 0.18) * k * (walk ? 2 : 1.2));
+    const x0 = 20 - 9 - k * 9 + sway, x1 = 19 + 9 + k * 9 + sway;
+    for (let x = Math.round(x0); x <= Math.round(x1); x++) {
+      const hem = cBot + Math.round(Math.sin(x * 0.55 + ph * 1.3));
+      if (y > hem) continue;
+      const u = (x - x0) / (x1 - x0);
+      let c = u < 0.08 ? 'W' : u > 0.9 ? 'V' : u > 0.78 ? 'v' : 'w';
+      for (const fu of [0.25, 0.47, 0.66]) if (Math.abs(u - (fu + Math.sin(ph + fu * 9) * 0.03) ) < 0.018 + k * 0.012) c = u > 0.6 ? 'v' : 'W';
+      if (y === hem) c = c === 'w' ? 'W' : 'v';
+      set(x, y, c);
+    }
   }
-  P(1, capeBot, 30, 1, 'v');
-  P(3, 31 + dy, 5, 3, 'r'); P(4, 32 + dy, 3, 1, 'w');
-  // legs
+  { const px = Math.round(20 - 9 - 0.75 * 9) + 3, py = Math.round(cTop + 0.72 * (cBot - cTop)); row(py, px, px + 4, 'r'); row(py + 1, px, px + 4, 'r'); row(py + 2, px, px + 4, 'q'); row(py + 1, px + 1, px + 3, 'w'); }
+  // ---- legs ----
+  const leg = (x0, top, len, lift) => {
+    const bot = top + len - lift;
+    for (let y = top; y <= bot; y++) { const t = (y - top) / len, w = t < 0.45 ? 5 : 4, xx = x0 + (t < 0.45 ? 0 : 0.5); row(y, xx, xx + w - 1, 'a'); set(xx, y, 'A'); set(xx + w - 1, y, 'b'); }
+    const kn = top + Math.round(len * 0.45) - Math.round(lift / 2); row(kn, x0, x0 + 4, 'G'); row(kn + 1, x0, x0 + 4, 'g'); row(kn + 2, x0 + 1, x0 + 3, 'd');
+    const by = bot + 1; row(by, x0, x0 + 4, 'G'); row(by + 1, x0 - 1, x0 + 5, 'g'); row(by + 2, x0 - 1, x0 + 5, 'g'); row(by + 3, x0, x0 + 5, 'd');
+  };
   if (sit) {
-    P(9, 36, 14, 3, 'a'); P(9, 36, 14, 1, 'A');
-    for (const lx of [10, 18]) { P(lx, 39, 4, 2, 'a'); P(lx, 39, 1, 2, 'A'); P(lx - 1, 41, 6, 3, 'g'); P(lx - 1, 41, 6, 1, 'G'); }
+    for (let y = 42; y <= 45; y++) { row(y, 12, 27, 'a'); set(12, y, 'A'); set(27, y, 'b'); } row(42, 13, 26, 'A');
+    for (const kx of [13, 22]) { oval(kx + 2.5, 46, 2.6, 1.6, 'g', 'G', 'd'); }
+    leg(14, 48, 5, 0); leg(22, 48, 5, 0);
   } else {
-    for (const lx of [11, 17]) { P(lx, 31, 4, 9, 'a'); P(lx, 31, 1, 9, 'A'); P(lx + 3, 31, 1, 9, 'b'); P(lx, 35, 4, 1, 'b'); P(lx - 1, 40, 6, 4, 'g'); P(lx - 1, 40, 6, 1, 'G'); P(lx - 1, 43, 6, 1, 'd'); }
+    const liftL = walk && f === 0 ? 3 : 0, liftR = walk && f === 2 ? 3 : 0;
+    leg(14, 40 + bob, 13 - bob, liftL); leg(21, 40 + bob, 13 - bob, liftR);
   }
-  // torso
-  P(10, 14 + dy, 12, 17, 'a'); P(10, 14 + dy, 2, 17, 'A'); P(20, 14 + dy, 2, 17, 'b');
-  P(11, 21 + dy, 10, 1, 'g'); // chest trim
-  P(14, 23 + dy, 4, 3, 'G'); P(15, 24 + dy, 2, 1, 'a'); P(15, 26 + dy, 2, 2, 'G'); P(17, 27 + dy, 1, 1, 'G'); // key sigil
-  P(10, 29 + dy, 12, 2, 'g'); P(10, 29 + dy, 12, 1, 'G'); P(15, 29 + dy, 2, 2, 'd'); // belt
+  // ---- hips and belt ----
+  for (let y = 36 + oy; y <= 40 + oy; y++) { const w = 7 + (y - 36 - oy) * 0.4; row(y, 20 - w, 19 + w, 'b'); set(20 - w, y, 'a'); }
+  row(40 + oy, 13, 26, 'g'); row(36 + oy, 19, 20, 'g'); for (let y = 37 + oy; y <= 40 + oy; y++) { set(19, y, 'd'); set(20, y, 'n'); }
+  row(33 + oy, 13, 26, 'G'); row(34 + oy, 13, 26, 'g'); row(35 + oy, 13, 26, 'd'); oval(19.5, 34 + oy, 1.6, 1.4, 'G', null, 'd');
+  // ---- torso: broad chest tapering to the waist ----
+  for (let y = 17 + oy; y <= 32 + oy; y++) {
+    const t = (y - 17 - oy) / 15, hw = 10 - t * 3.2, x0 = 20 - hw, x1 = 19 + hw;
+    row(y, x0, x1, 'a'); set(x0, y, 'A'); set(x0 + 1, y, 'A'); set(x1, y, 'b'); set(x1 - 1, y, t > 0.3 ? 'b' : 'a');
+    if (t < 0.4) { set(x0 + 2, y, 'B'); if (t < 0.2) set(x0 + 3, y, 'B'); }
+  }
+  for (let y = 21 + oy; y <= 25 + oy; y++) set(19.5 + (y % 2 ? 0 : 0), y, 'b');
+  row(27 + oy, 17, 22, 'b'); row(30 + oy, 17, 22, 'b'); set(19, 28 + oy, 'b'); set(20, 31 + oy, 'b');
+  for (let i = 0; i <= 6; i++) { set(13 + i, 18 + oy + i, 'g'); set(26 - i, 18 + oy + i, 'g'); }                  // gold chevron
+  oval(19.5, 27 + oy, 1.6, 1.4, 'G', null, 'd'); set(19, 27 + oy, 'a'); set(20, 27 + oy, 'a'); row(29 + oy, 19, 20, 'G'); set(21, 30 + oy, 'G'); // key sigil
   // the suit's sleeves, knotted across his chest
-  P(8, 12 + dy, 16, 2, 'w'); P(8, 13 + dy, 16, 1, 'W');
-  for (let i = 0; i < 6; i++) { P(9 + i, 14 + dy + i, 2, 1, 'w'); P(21 - i, 14 + dy + i, 2, 1, 'w'); P(9 + i, 15 + dy + i, 1, 1, 'W'); P(22 - i, 15 + dy + i, 1, 1, 'W'); }
-  P(14, 19 + dy, 4, 2, 'w'); P(15, 20 + dy, 2, 1, 'W');
+  row(15 + oy, 12, 27, 'w'); row(16 + oy, 11, 28, 'W');
+  for (let i = 0; i < 6; i++) { set(13 + i, 17 + oy + i, 'w'); set(14 + i, 17 + oy + i, 'W'); set(26 - i, 17 + oy + i, 'w'); set(25 - i, 17 + oy + i, 'v'); }
+  oval(19.5, 23 + oy, 2.2, 1.3, 'w', null, 'W'); set(18, 25 + oy, 'w'); set(21, 25 + oy, 'W'); set(17, 26 + oy, 'W'); set(22, 26 + oy, 'v');
   // shoulder plates
-  for (const sx of [6, 22]) { P(sx, 13 + dy, 4, 3, 'g'); P(sx, 13 + dy, 4, 1, 'G'); P(sx, 15 + dy, 4, 1, 'd'); }
-  // arms
-  const arm = (ax, side) => { P(ax, 16 + dy, 3, 10, 'a'); P(ax, 16 + dy, 1, 10, side < 0 ? 'A' : 'a'); P(ax, 24 + dy, 3, 2, 'g'); P(ax, 26 + dy, 3, 3, 's'); P(ax + (side < 0 ? 0 : 2), 26 + dy, 1, 3, 'S'); };
-  arm(6, -1);
-  if (pose === 'grab') { P(23, 2, 3, 12, 'a'); P(23, 2, 1, 12, 'A'); P(23, 3, 3, 2, 'g'); P(22, 0, 5, 3, 's'); P(22, 0, 1, 3, 'S'); }
-  else if (pose === 'punch') { P(22, 17 + dy, 7, 3, 'a'); P(22, 17 + dy, 7, 1, 'A'); P(26, 17 + dy, 2, 3, 'g'); P(28, 16 + dy, 4, 5, 's'); P(28, 20 + dy, 4, 1, 'S'); }
-  else arm(23, 1);
-  // neck + head
-  P(14, 11 + dy, 4, 2, 'S');
-  P(12, 4 + dy, 8, 8, 's'); P(12, 4 + dy, 1, 8, 'S'); P(19, 4 + dy, 1, 8, 'S'); P(13, 5 + dy, 1, 5, 'l');
-  P(12, 3 + dy, 8, 2, 'h'); P(12, 5 + dy, 1, 2, 'h'); P(19, 5 + dy, 1, 2, 'h');
-  P(13, 6 + dy, 2, 1, 'h'); P(17, 6 + dy, 2, 1, 'h'); // brows, angled down to the middle
-  P(14, 6 + dy, 1, 1, 'h'); P(17, 6 + dy, 1, 1, 'h');
-  P(13, 7 + dy, 2, 1, 'y'); P(17, 7 + dy, 2, 1, 'y');
-  P(15, 8 + dy, 2, 2, 'S'); P(14, 10 + dy, 4, 1, 'm'); P(13, 11 + dy, 6, 1, 'S');
+  oval(9.5, 18 + oy, 3.4, 2.4, 'g', 'G', 'd'); oval(29.5, 18 + oy, 3.4, 2.4, 'g', 'G', 'd');
+  // ---- arms ----
+  const swing = walk ? (f === 0 ? 1 : f === 2 ? -1 : 0) : 0;
+  const armDown = (x, side, sw) => {
+    for (let y = 20 + oy; y <= 28 + oy; y++) { row(y, x, x + 3, 'a'); set(side < 0 ? x : x + 3, y, side < 0 ? 'A' : 'b'); }
+    for (let y = 29 + oy; y <= 33 + oy; y++) { const xx = x + (side < 0 ? -1 : 1) * 0 + sw; row(y, xx, xx + 3, 'a'); set(side < 0 ? xx : xx + 3, y, side < 0 ? 'A' : 'b'); }
+    row(33 + oy, x + sw, x + 3 + sw, 'G'); row(34 + oy, x + sw, x + 3 + sw, 'g'); row(35 + oy, x + sw, x + 3 + sw, 'd');
+    oval(x + 1.5 + sw, 37.5 + oy, 2, 1.8, 's', 'l', 'S');
+  };
+  const armRest = (x, side) => { // seated: forearm out to the armrest
+    for (let y = 20 + oy; y <= 27 + oy; y++) { row(y, x, x + 3, 'a'); set(side < 0 ? x : x + 3, y, side < 0 ? 'A' : 'b'); }
+    const hx = side < 0 ? x - 4 : x + 4; for (let y = 28 + oy; y <= 31 + oy; y++) row(y, Math.min(x, hx), Math.max(x, hx) + 3, 'a');
+    row(31 + oy, hx, hx + 3, 'g'); oval(hx + 1.5, 33 + oy, 2, 1.6, 's', 'l', 'S');
+  };
+  if (sit) { armRest(7, -1); armRest(29, 1); }
+  else armDown(7, -1, swing);
+  if (pose === 'grab') { const sh = f % 2; for (let y = 6; y <= 19 + oy; y++) { row(y, 30 + sh, 33 + sh, 'a'); set(30 + sh, y, 'A'); } row(9, 30 + sh, 33 + sh, 'G'); row(10, 30 + sh, 33 + sh, 'g'); oval(31.5 + sh, 4, 2.5, 2.4, 's', 'l', 'S'); }
+  else if (pose === 'punch' && f === 0) { for (let y = 20 + oy; y <= 25 + oy; y++) { row(y, 28, 31, 'a'); set(31, y, 'b'); } oval(27.5, 26 + oy, 2.3, 2, 's', 'l', 'S'); row(24 + oy, 27, 30, 'g'); }
+  else if (pose === 'punch') { for (let y = 20 + oy; y <= 23 + oy; y++) { row(y, 30, 35, 'a'); set(y === 20 + oy ? 32 : 40, y, 'A'); } row(20 + oy, 30, 35, 'A'); row(20 + oy, 33, 35, 'G'); for (let y = 21 + oy; y <= 23 + oy; y++) row(y, 33, 35, 'g'); oval(37.5, 21.5 + oy, 1.8, 2.3, 's', 'l', 'S'); }
+  else if (!sit) armDown(29, 1, -swing);
+  // ---- neck and head ----
+  row(13 + oy, 18, 21, 'S'); row(14 + oy, 18, 21, 'S'); set(21, 13 + oy, 'D'); set(21, 14 + oy, 'D');
+  const HW = { 3: 4, 4: 6, 5: 8, 6: 8, 7: 8, 8: 8, 9: 8, 10: 8, 11: 6, 12: 4 };
+  for (const yy in HW) { const y = +yy + oy, w = HW[yy], x0 = 20 - w / 2, x1 = 19 + w / 2; row(y, x0, x1, 's'); set(x0, y, 'l'); set(x1, y, 'S'); }
+  set(17, 9 + oy, 'L'); set(17, 10 + oy, 'l'); set(22, 10 + oy, 'S');
+  row(3 + oy, 18, 21, 'h'); row(4 + oy, 17, 22, 'h'); row(5 + oy, 16, 23, 'h'); set(16, 6 + oy, 'h'); set(23, 6 + oy, 'h');
+  set(15, 8 + oy, 'l'); set(15, 9 + oy, 's'); set(24, 8 + oy, 'S'); set(24, 9 + oy, 'D');
+  row(7 + oy, 17, 18, 'h'); row(7 + oy, 21, 22, 'h'); set(18, 8 + oy, 'h'); set(21, 8 + oy, 'h');   // brows, angled in
+  const blink = (pose === 'sit' || pose === 'stand') && f === 3;
+  if (blink) { row(8 + oy, 17, 18, 'S'); row(8 + oy, 21, 22, 'S'); } else { set(17, 8 + oy, 'Y'); set(18, 8 + oy, 'y'); set(21, 8 + oy, 'y'); set(22, 8 + oy, 'Y'); set(18, 8 + oy, 'y'); }
+  set(20, 9 + oy, 'S'); set(20, 10 + oy, 'D'); set(19, 10 + oy, 'S');
+  row(11 + oy, 18, 21, 'D'); set(18, 12 + oy, 'S'); set(21, 12 + oy, 'S');
   // crown
-  P(12, 2 + dy, 8, 2, 'g'); P(12, 2 + dy, 8, 1, 'G'); P(12, 3 + dy, 8, 1, 'd');
-  P(12, 0 + dy, 1, 2, 'g'); P(19, 0 + dy, 1, 2, 'g'); P(15, -1 + dy, 2, 3, 'g'); P(15, 0 + dy, 2, 1, 'r'); P(13, 1 + dy, 1, 1, 'g'); P(18, 1 + dy, 1, 1, 'g');
-  // outline every edge so he reads clearly at any size
-  const id = g.getImageData(0, 0, 32, 44), D = id.data, op = (x, y) => x >= 0 && y >= 0 && x < 32 && y < 44 && D[(y * 32 + x) * 4 + 3] > 0, out = [];
-  for (let y = 0; y < 44; y++) for (let x = 0; x < 32; x++) if (!op(x, y) && (op(x - 1, y) || op(x + 1, y) || op(x, y - 1) || op(x, y + 1))) out.push([x, y]);
-  for (const [x, y] of out) P(x, y, 1, 1, 'k');
+  row(2 + oy, 16, 23, 'G'); row(3 + oy, 16, 23, 'g'); set(16, 3 + oy, 'd'); set(23, 3 + oy, 'd');
+  set(16, 1 + oy, 'g'); set(16, 0 + oy, 'g'); set(23, 1 + oy, 'g'); set(23, 0 + oy, 'g'); set(18, 1 + oy, 'g'); set(21, 1 + oy, 'g');
+  row(0 + oy, 19, 20, 'G'); row(1 + oy, 19, 20, 'r'); if (oy < 0) row(-1 + oy, 19, 20, 'G');
+  // ---- soft coloured outline: each edge is a darker shade of what it touches ----
+  const out = [];
+  for (let y = 0; y < Ht; y++) for (let x = 0; x < Wd; x++) {
+    if (G[y][x]) continue;
+    let nb = null; for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < Ht && xx >= 0 && xx < Wd && G[yy][xx] && !G[yy][xx].startsWith('_')) { nb = G[yy][xx]; break; } }
+    if (nb) out.push([x, y, nb]);
+  }
+  for (const [x, y, nb] of out) G[y][x] = '_' + (RP_DARK[nb] || 'K');
+  return G;
+}
+function renderRegent(G, mode) {
+  const c = document.createElement('canvas'); c.width = 40; c.height = 58; const g = c.getContext('2d');
+  for (let y = 0; y < 58; y++) for (let x = 0; x < 40; x++) {
+    let k = G[y][x]; if (!k) continue; const edge = k[0] === '_'; if (edge) k = k.slice(1);
+    let col = RP[k];
+    if (mode === 'shadow') col = (k === 'y' || k === 'Y') && !edge ? '#ffd54f' : edge ? '#c8902e' : '#1a1016';
+    else if (mode === 'flash') { const n = parseInt(col.slice(1), 16); const r = Math.min(255, (n >> 16) + 130), gg = Math.min(255, ((n >> 8) & 255) + 130), b = Math.min(255, (n & 255) + 130); col = `rgb(${r},${gg},${b})`; }
+    g.fillStyle = col; g.fillRect(x, y, 1, 1);
+  }
   return c;
 }
-function regentVariant(src, kind) { // 'shadow' = silhouette with a gold rim and glowing eyes; 'flash' = hit flash
-  const c = document.createElement('canvas'); c.width = 32; c.height = 44; const g = c.getContext('2d'); g.drawImage(src, 0, 0);
-  const id = g.getImageData(0, 0, 32, 44), D = id.data, A = i => D[i * 4 + 3] > 0;
-  for (let y = 0; y < 44; y++) for (let x = 0; x < 32; x++) {
-    const i = y * 32 + x; if (!A(i)) continue;
-    const eye = D[i * 4] === 255 && D[i * 4 + 1] === 213 && D[i * 4 + 2] === 79;
-    if (kind === 'flash') { D[i * 4] = Math.min(255, D[i * 4] + 140); D[i * 4 + 1] = Math.min(255, D[i * 4 + 1] + 140); D[i * 4 + 2] = Math.min(255, D[i * 4 + 2] + 140); continue; }
-    if (eye) continue;
-    const edge = x === 0 || y === 0 || !A(i - 1) || !A(i - 32);
-    const [r, gg, b] = edge ? [200, 150, 60] : [24, 16, 22];
-    D[i * 4] = r; D[i * 4 + 1] = gg; D[i * 4 + 2] = b;
-  }
-  g.putImageData(id, 0, 0); return c;
-}
 SPR.regentPose = {};
-for (const pose of ['stand', 'sit', 'grab', 'punch']) { const base = buildRegent(pose); SPR.regentPose[pose] = { base, shadow: regentVariant(base, 'shadow'), flash: regentVariant(base, 'flash') }; }
-SPR.regent.portrait = (() => { const c = document.createElement('canvas'); c.width = 16; c.height = 12; const g = c.getContext('2d'); g.fillStyle = '#2a1a10'; g.fillRect(0, 0, 16, 12); g.drawImage(SPR.regentPose.stand.base, 8, 0, 16, 12, 0, 0, 16, 12); return c; })();
-// x = centre, y = feet. s is the old size knob; he is drawn at a whole-number scale so his pixels stay square
+for (const [pose, n] of [['stand', 4], ['walk', 4], ['sit', 4], ['grab', 2], ['punch', 2]]) {
+  SPR.regentPose[pose] = [];
+  for (let f = 0; f < n; f++) { const G = regentGrid(pose, f); SPR.regentPose[pose].push({ base: renderRegent(G), shadow: renderRegent(G, 'shadow'), flash: renderRegent(G, 'flash') }); }
+}
+SPR.regent.portrait = (() => { const c = document.createElement('canvas'); c.width = 16; c.height = 12; const g = c.getContext('2d'); g.fillStyle = '#2a1a10'; g.fillRect(0, 0, 16, 12); g.drawImage(SPR.regentPose.stand[0].base, 12, 0, 16, 12, 0, 0, 16, 12); return c; })();
+// x = centre, y = feet. He is drawn at a whole-number scale so his pixels stay square, and animates with t
 function drawRegent(g, x, y, s, t, o = {}) {
-  const pose = o.punch ? 'punch' : o.grab ? 'grab' : o.sit ? 'sit' : 'stand';
-  const set = SPR.regentPose[pose], img = o.shadow ? set.shadow : o.flash ? set.flash : set.base;
-  const k = Math.max(1, Math.round(s * 0.9)), dx = Math.round(x), dy = Math.round(y);
-  g.save(); g.imageSmoothingEnabled = false; g.translate(dx, dy); if (o.flip) g.scale(-1, 1);
-  g.drawImage(img, -16 * k, -44 * k, 32 * k, 44 * k); g.restore();
+  let pose = 'stand', f = Math.floor(t * 1.8) % 4;
+  if (o.punch) { pose = 'punch'; f = o.punch < 0.5 ? 0 : 1; }
+  else if (o.grab) { pose = 'grab'; f = Math.floor(t * 14) % 2; }
+  else if (o.walk) { pose = 'walk'; f = Math.floor(t * 7) % 4; }
+  else if (o.sit) { pose = 'sit'; f = Math.floor(t * 1.5) % 4; }
+  const fr = SPR.regentPose[pose][f], img = o.shadow ? fr.shadow : o.flash ? fr.flash : fr.base;
+  const k = Math.max(1, Math.round(s * 0.75));
+  g.save(); g.imageSmoothingEnabled = false; g.translate(Math.round(x), Math.round(y)); if (o.flip) g.scale(-1, 1);
+  g.drawImage(img, -20 * k, -58 * k, 40 * k, 58 * k); g.restore();
 }
 // a golden throne built out of Keys
 function drawKeyThrone(g, cx, base, s, t) {
@@ -206,7 +264,7 @@ Object.assign(Cut, {
       g.save(); g.beginPath(); g.rect(170, 24, 140, 128); g.clip();
       R(g, 170, 24, 140, 128, '#2a0c06'); R(g, 214, 120, 52, 32, '#7a1010');
       for (const sx of [186, 294]) { R(g, sx - 2, 70, 4, 26, '#5d4037'); g.fillStyle = Math.floor(t * 8) % 2 ? '#ff9800' : '#ffd54f'; g.beginPath(); g.ellipse(sx, 68, 4, 6, 0, 0, TAU); g.fill(); }
-      drawKeyThrone(g, 240, 148, 1.2, t);
+      drawKeyThrone(g, 240, 148, 1.55, t);
       if (p.ahmedOn !== false && !p.ax) drawRegent(g, 240, 144, 1.3, t, { sit: true, eyeCol: p.eyes });
       g.restore();
     } else if (!p.door) {
@@ -215,13 +273,13 @@ Object.assign(Cut, {
       for (let i = 0; i < (p.tries || 0); i++) R(g, 180 + i * 8, 136, 5, 5, '#ff5252');
       if (p.rumble) FX.doShake(1);
     }
-    if (p.ax) drawRegent(g, p.ax, p.ay || 156, 1.3, t, { sit: false, grab: p.grab, punch: p.punch, flip: p.aflip !== false, eyeCol: p.eyes });
+    if (p.ax) drawRegent(g, p.ax, p.ay || 156, 1.3, t, { grab: p.grab, punch: p.punch, walk: p.awalk, flip: p.aflip !== false });
     const crew = p.crew || C5CREW;
     crew.forEach((id, i) => {
       const c = (p.pos && p.pos[id]) || {}, x = c.x != null ? c.x : 30 + i * 26, y = c.y != null ? c.y : 158;
       if (c.gone) return;
       const im = SPR[id].side[c.walk ? Math.floor(t * 6 + i) % 2 : 0];
-      g.save(); g.translate(Math.round(x), Math.round(y)); if (c.rot) g.rotate(c.rot); if (c.down) g.rotate(-Math.PI / 2); g.scale(-1, 1);
+      g.save(); g.translate(Math.round(x), Math.round(y)); if (c.rot) g.rotate(c.rot); if (c.down) g.rotate(-Math.PI / 2); if (!c.left) g.scale(-1, 1);
       g.drawImage(im, -16, -32, 32, 32);
       if (c.noArm) { R(g, -10, -16, 6, 10, '#1a1006'); R(g, -6, -16, 2, 2, '#b71c1c'); }
       if (c.hole) { R(g, -4, -14, 7, 5, '#1a1006'); R(g, -5, -15, 1, 7, '#b71c1c'); R(g, 3, -15, 1, 7, '#b71c1c'); }

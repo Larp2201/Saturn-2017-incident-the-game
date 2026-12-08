@@ -377,10 +377,11 @@ function* gC5Palace(fromSave) {
   C5.flags.inHall = false; Story.roomTrig.hall = function* () { C5.flags.inHall = true; };
   yield freeRoam(() => C5.flags.inHall);
   yield say('none', 'A golden hall. Red banners. A Key on every one.');
-  yield say('guard', 'INTRUDERS! PROTECT THE GRAND REGENT!');
-  yield say('ollie', 'The grand WHO?');
+  yield say('guard', 'INTRUDERS! PROTECT THE HALL!');
+  yield say('ollie', 'Why are the Keys wearing HATS?');
   if (!(yield* venusFight({ spawns: [[11, 16], [30, 15], [20, 14], [20, 19], [30, 19]], max: 8, rate: t => Math.max(0.7, 1.5 - t * 0.02), total: 22, killAll: true, enemyHp: 3, guardChance: 0.6 }, 'The royal guard overwhelms the crew'))) return;
-  yield say('dj', 'That door. Whatever the Grand Regent is, it\'s behind that door.');
+  yield say('dj', "Big door. Probably where they keep the Key eggs.");
+  yield say('blake', "Then we get it open and torch the lot.");
   yield* gC5Door(false);
 }
 // the great door: they try six times to open it
@@ -417,13 +418,25 @@ function* gC5Throne() {
   Story.ch = 6; Story.checkpoint('throne');
   yield fadeOut(0.6);
   Scene.set('throne', { tries: 6, pos: c5Pos() }); Music.stop(); yield fadeIn(0.6);
-  yield say('dj', "Six tries. Nothing. Maybe there's another way ro-");
-  Scene.p.rumble = true; sfx('rumble'); FX.doShake(3); yield wait(1);
+  const P = Scene.p.pos;
+  yield say('dj', "Six tries. SIX. It's not opening.");
+  yield say('junior', "Hang on, HQ's on the radio...");
+  yield say('boss', "(radio) MASA Five, the army's searched half the Moon. No sign of Ahmed. We need more eyes up there.");
+  yield say('boss', "(radio) You've hit their barracks. That'll do. Get to the Moon.");
+  yield say('thommas', "Fine by me. This planet smells like eggs.");
+  yield say('blake', "Shame. I wanted to see what was behind that door.");
+  yield say('dj', "Probably just more Keys. Alright, everyone. Back to the ship. Next stop, the Moon.");
+  for (const id of C5CREW) { P[id].left = true; P[id].walk = true; }
+  { let wt = 0; yield { update(dt) { wt += dt; for (const id of C5CREW) P[id].x -= dt * 16; return wt >= 1.6; } }; }
+  for (const id of C5CREW) P[id].walk = false;
+  yield say('ollie', "Bye, door. You were a rubbish door.");
+  Scene.p.rumble = true; sfx('rumble'); FX.doShake(3); yield wait(1.2);
   yield say('ollie', '...Did the door just MOVE?');
+  for (const id of C5CREW) P[id].left = false;
   Scene.p.rumble = false;
   sfx('explode'); FX.doFlash('#fff', 1); FX.doShake(10);
   Scene.p.door = { x: 240, y: 88, r: 0 }; Scene.p.doorGone = true; Scene.p.smoke = 0.9;
-  const P = Scene.p.pos; yield tween(Scene.p.door, { x: -120, y: 40, r: -2.2 }, 0.7);
+  yield tween(Scene.p.door, { x: -120, y: 40, r: -2.2 }, 0.7);
   Scene.p.door = null; for (const id of C5CREW) P[id].down = true;
   yield say('none', 'The door blows off its hinges. It flies right over their heads.');
   yield tween(Scene.p, { smoke: 0 }, 2.2);
@@ -434,7 +447,8 @@ function* gC5Throne() {
   yield say('regent', 'Six times.');
   yield say('regent', 'You knocked on my door SIX times.');
   yield say('junior', "...Ahmed? You're supposed to be on the MOON.");
-  yield say('regent', 'The Moon? Ha. I let your telescope see what I wanted it to see.');
+  yield say('thommas', "We were LITERALLY about to fly to the Moon to look for you!");
+  yield say('regent', 'I know. I let your telescope see what I wanted it to see.');
   yield say('regent', 'Ahmed A. Alamin is dead. He died on Saturn in 2017.');
   yield say('regent', 'I am GRAND REGENT AHMED. PROTECTOR OF KEYS. Ruler of Venus.');
   yield say('regent', 'Your Key Emperor was a coward. So I ended him. And took his chair.');
@@ -495,7 +509,7 @@ function* gC5Defeat() {
   yield tween(P.blake, { x: 150 }, 0.9); P.blake.walk = false;
   yield say('blake', 'This is for Ollie!');
   sfx('hurt'); FX.doShake(3); yield say('none', "Blake throws everything he's got into one punch. Ahmed doesn't even blink.");
-  Scene.p.punch = 0; yield tween(Scene.p, { punch: 1 }, 0.15);
+  Scene.p.punch = 0.2; yield wait(0.5); Scene.p.punch = 1;
   sfx('explode'); FX.doFlash('#b71c1c', 0.7); FX.doShake(10); Parts.add(152, 140, 40, ['#b71c1c', '#e53935', '#ffcdd2'], 90, 0.8, 2, 50);
   P.blake.hole = true;
   yield say('none', "Ahmed's fist goes straight through Blake's stomach.");
@@ -541,17 +555,17 @@ function* gC5End() {
   Combat.spawnAt = function (x, y, opt) { const e = _spawn.call(this, x, y, opt); const k = this.en[this.en.length - 1]; if (k && !k.cult && this.cfg.guardChance && Math.random() < this.cfg.guardChance) Object.assign(k, { img: SPR.guardkey, hp: (this.cfg.enemyHp || 3) + 2 }); return e; };
   Combat.dmgBoss = function (n, fl) {
     const B = this.boss; if (!B || this.cfg.bossType !== 'regent') return _dmg.call(this, n, fl);
-    B.flash = 0.05; B.nofx -= 1; if (B.nofx <= 0) { this.floaters.push({ x: B.x + rnd(-10, 10), y: B.y - 44, t: 0.9, text: pick(['NO EFFECT', 'NOTHING', 'HA.', '...']) }); B.nofx = 8; }
+    B.flash = 0.05; B.nofx -= 1; if (B.nofx <= 0) { this.floaters.push({ x: B.x + rnd(-10, 10), y: B.y - 60, t: 0.9, text: pick(['NO EFFECT', 'NOTHING', 'HA.', '...']) }); B.nofx = 8; }
   };
   Combat.updBoss = function (dt) { if (this.cfg.bossType === 'regent') return this.updRegent(dt); return _upd.call(this, dt); };
   Combat.drawables = function (list, g, cx, cy) {
-    if (this.active && this.boss && this.cfg.bossType === 'regent') { const B = this.boss; this.boss = null; _draw.call(this, list, g, cx, cy); this.boss = B; list.push({ y: B.y, d: () => { const P = World.player; g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(Math.round(B.x - cx - 10), Math.round(B.y - cy - 2), 20, 3); if (B.state === 'tele' && Math.floor(B.st * 14) % 2) { g.fillStyle = 'rgba(255,214,90,0.4)'; g.beginPath(); g.arc(Math.round(B.x - cx), Math.round(B.y - cy - 14), 20, 0, TAU); g.fill(); } drawRegent(g, Math.round(B.x - cx), Math.round(B.y - cy), 0.8, B.anim, { flip: P.x < B.x, flash: B.flash > 0 }); } }); }
+    if (this.active && this.boss && this.cfg.bossType === 'regent') { const B = this.boss; this.boss = null; _draw.call(this, list, g, cx, cy); this.boss = B; list.push({ y: B.y, d: () => { const P = World.player; g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(Math.round(B.x - cx - 10), Math.round(B.y - cy - 2), 20, 3); if (B.state === 'tele' && Math.floor(B.st * 14) % 2) { g.fillStyle = 'rgba(255,214,90,0.4)'; g.beginPath(); g.arc(Math.round(B.x - cx), Math.round(B.y - cy - 14), 20, 0, TAU); g.fill(); } drawRegent(g, Math.round(B.x - cx), Math.round(B.y - cy), 0.8, B.anim, { flip: P.x < B.x, flash: B.flash > 0, walk: B.walking, punch: B.state === 'tele' ? 0.2 : B.state === 'dash' ? 1 : 0, grab: B.armT > 0 }); } }); }
     else _draw.call(this, list, g, cx, cy);
   };
   Combat.drawHUD = function () { _hud.call(this); if (this.active && this.boss && this.cfg.bossType === 'regent' && Math.floor(World.t * 2) % 2) txt('YOU CANNOT WIN THIS', W / 2, 20, '#ff8a80', 6, 'center'); };
 }
 Combat.updRegent = function (dt) {
-  const B = this.boss, p = World.player; B.anim += dt; B.flash = Math.max(0, B.flash - dt); B.st -= dt; B.hp = B.max;
+  const B = this.boss, p = World.player; B.anim += dt; B.flash = Math.max(0, B.flash - dt); B.st -= dt; B.hp = B.max; B.walking = false; B.armT = Math.max(0, (B.armT || 0) - dt);
   if (B.state === 'dash') {
     const mx = B.vx * dt, my = B.vy * dt;
     if (boxFree(B.x + mx, B.y, 6, 4)) B.x += mx; else B.st = 0;
@@ -561,14 +575,14 @@ Combat.updRegent = function (dt) {
   }
   if (B.state === 'tele') { if (B.st <= 0) { const d = dist(B.x, B.y, p.x, p.y) || 1; B.vx = (p.x - B.x) / d * 210; B.vy = (p.y - B.y) / d * 210; B.state = 'dash'; B.st = 0.5; sfx('rumble'); } return; }
   const dx = p.x - B.x, dy = p.y - B.y, d = Math.hypot(dx, dy) || 1;
-  if (d > 30) { const s = 16 * dt; if (boxFree(B.x + dx / d * s, B.y, 6, 4)) B.x += dx / d * s; if (boxFree(B.x, B.y + dy / d * s, 6, 4)) B.y += dy / d * s; }
+  if (d > 30 && B.armT <= 0) { const s = 16 * dt; if (boxFree(B.x + dx / d * s, B.y, 6, 4)) { B.x += dx / d * s; B.walking = true; } if (boxFree(B.x, B.y + dy / d * s, 6, 4)) { B.y += dy / d * s; B.walking = true; } }
   if (d < 16) this.hurt(dx, dy, d);
   if (B.st > 0) return;
   const r = Math.random();
-  if (r < 0.3) { const n = 16; for (let i = 0; i < n; i++) { const a = i / n * TAU + B.anim; this.ep.push({ x: B.x, y: B.y - 14, vx: Math.cos(a) * 85, vy: Math.sin(a) * 85, a: 0, life: 3 }); } this.floaters.push({ x: B.x, y: B.y - 44, t: 1, text: 'KNEEL.' }); sfx('explode'); FX.doShake(4); B.st = 1.5; }
-  else if (r < 0.55) { const a0 = Math.atan2(p.y - 7 - (B.y - 14), p.x - B.x); for (let i = -3; i <= 3; i++) { const a = a0 + i * 0.16; this.ep.push({ x: B.x, y: B.y - 14, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, a: 0, life: 3 }); } sfx('keys'); B.st = 1.2; }
-  else if (r < 0.75 && this.en.length < 4) { for (let i = 0; i < 2; i++) this.spawnAt(B.x + rnd(-18, 18), B.y + rnd(-6, 10)); this.floaters.push({ x: B.x, y: B.y - 44, t: 1.3, text: 'GUARDS.' }); sfx('keys'); B.st = 1.6; }
-  else { B.state = 'tele'; B.st = 0.7; this.floaters.push({ x: B.x, y: B.y - 44, t: 0.8, text: 'COME HERE.' }); }
+  if (r < 0.3) { const n = 16; for (let i = 0; i < n; i++) { const a = i / n * TAU + B.anim; this.ep.push({ x: B.x, y: B.y - 14, vx: Math.cos(a) * 85, vy: Math.sin(a) * 85, a: 0, life: 3 }); } this.floaters.push({ x: B.x, y: B.y - 60, t: 1, text: 'KNEEL.' }); sfx('explode'); FX.doShake(4); B.st = 1.5; B.armT = 0.6; }
+  else if (r < 0.55) { B.armT = 0.4; const a0 = Math.atan2(p.y - 7 - (B.y - 14), p.x - B.x); for (let i = -3; i <= 3; i++) { const a = a0 + i * 0.16; this.ep.push({ x: B.x, y: B.y - 14, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, a: 0, life: 3 }); } sfx('keys'); B.st = 1.2; }
+  else if (r < 0.75 && this.en.length < 4) { for (let i = 0; i < 2; i++) this.spawnAt(B.x + rnd(-18, 18), B.y + rnd(-6, 10)); this.floaters.push({ x: B.x, y: B.y - 60, t: 1.3, text: 'GUARDS.' }); B.armT = 0.5; sfx('keys'); B.st = 1.6; }
+  else { B.state = 'tele'; B.st = 0.7; this.floaters.push({ x: B.x, y: B.y - 60, t: 0.8, text: 'COME HERE.' }); }
 };
 
 // ---- interactions ----
