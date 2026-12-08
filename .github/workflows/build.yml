@@ -2,7 +2,7 @@ name: Build APK and IPA
 
 on:
   push:
-    branches: [main]
+    branches: [main, 3d-ch2]
   workflow_dispatch:
 
 jobs:
@@ -70,12 +70,18 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
+      - name: Replace the previous newest version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete newest-3d --repo ${{ github.repository }} --cleanup-tag --yes || true
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Saturn Incident 3D Edition (build ${{ github.run_number }})
+          tag_name: newest-3d
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          name: Saturn Incident 3D Edition (Newest version)
           body: |
-            The 3D Edition: the 2017 story, rebuilt in first-person 3D. It installs next to the classic edition.
+            The 3D Edition: 2017 and 2019 in first-person 3D. It installs next to the 2D edition.
             Android: download Saturn-Incident-3D.apk on your phone and install it.
             iPhone: open Saturn-Incident-3D.ipa in Feather, sign it with your certificate, then install.
           files: |
