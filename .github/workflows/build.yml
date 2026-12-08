@@ -2,7 +2,7 @@ name: Build APK and IPA
 
 on:
   push:
-    branches: [main]
+    branches: [main, chapter-venus]
   workflow_dispatch:
 
 jobs:
@@ -70,11 +70,18 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
+      - name: Replace the previous newest version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete newest-2d --repo ${{ github.repository }} --cleanup-tag --yes || true
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Saturn Incident (build ${{ github.run_number }})
+          tag_name: newest-2d
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          name: Saturn Incident 2D (Newest version)
           body: |
+            The classic 2D edition with every chapter, up to Part 5: The Venus Mission.
             Android: download Saturn-Incident.apk on your phone and install it.
             iPhone: open Saturn-Incident.ipa in Feather, sign it with your certificate, then install.
           files: |
