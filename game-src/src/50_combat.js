@@ -32,7 +32,7 @@ const Combat = {
       if (d < 11) this.hurt(dx, dy, d);
     }
     this.chantT -= dt;
-    if (this.chantT <= 0 && (this.en.length || this.boss)) {
+    if (this.chantT <= 0 && (this.en.length || (this.boss && this.cfg.bossType !== 'meshach3'))) {
       this.chantT = rnd(2.2, 4); const e = this.en.length ? pick(this.en) : this.boss;
       this.floaters.push({ x: e.x, y: e.y - (this.boss === e ? 44 : 22), t: 1.6, text: pick(CHANTS) });
       if (Math.random() < 0.5) sfx('keys');

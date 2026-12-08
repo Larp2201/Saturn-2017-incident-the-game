@@ -166,14 +166,12 @@ function closeUpOf(f) {
   return c;
 }
 function* inspect(id, who, text, custom) {
-  const s = SPOTS[id];
-  if (custom) UI.closeup = { draw: custom, label: s ? s.label : '' };
-  else if (s && s.f && s.f.kind !== 'none') UI.closeup = { img: closeUpOf(s.f), label: s.label };
-  if (UI.closeup) sfx('select');
+  UI.closeup = null; sfx('select');
   yield say(who, text);
   UI.closeup = null;
 }
 UI.drawCloseup = function () {
+  return; // the 3D edition has no 2D close-ups: you look at things in the world
   const c = this.closeup; if (!c) return;
   box(80, 6, 160, 118, 'rgba(6,8,20,0.96)', '#ffd54f');
   if (c.draw) c.draw(ctx, 84, 18, 152, 102);

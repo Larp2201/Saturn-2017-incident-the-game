@@ -41,7 +41,7 @@ const UI = {
     box(bx, by, bw, bh, d.who === 'keys' || d.who === 'keyahmed' ? 'rgba(40,6,6,0.94)' : undefined, d.who === 'keys' || d.who === 'keyahmed' ? '#ff5252' : undefined);
     let tx = bx + 7;
     if (por) {
-      R(ctx, bx + 4, by + 4, 36, 39, '#1a2050');
+      R(ctx, bx + 4, by + 4, 36, 39, d.who === 'keys' || d.who === 'keyahmed' ? '#ff5252' : '#7f93ff');
       if (por !== 'key' && photoOf(d.who === 'keyahmed' ? 'keyahmed' : por)) drawPhoto(d.who === 'keyahmed' ? 'keyahmed' : por, bx + 5, by + 5, 34, 37); else ctx.drawImage(por === 'key' ? SPR.keyPortrait : SPR[por].portrait, bx + 6, by + 12, 32, 24); tx = bx + 46;
     }
     if (name) txt(name, tx, by + 4, NAME_COL[d.who] || '#ffd54f', 7.5);
@@ -97,9 +97,8 @@ function photoOf(id) {
 }
 // a photo on the blue studio backdrop, like the status screen in the video
 function drawPhoto(id, x, y, w, h) {
-  const c = photoOf(id); R(ctx, x, y, w, h, '#4b6585');
-  const k = Math.min(w / c.width, h / c.height), dw = c.width * k, dh = c.height * k;
-  ctx.imageSmoothingEnabled = false; ctx.drawImage(c, x + (w - dw) / 2, y + h - dh, dw, dh);
+  const c = photoOf(id), k = Math.max(w / c.width, h / c.height), sw = w / k, sh = h / k;
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(c, (c.width - sw) / 2, Math.max(0, c.height - sh) * 0.6, sw, sh, x, y, w, h); ctx.imageSmoothingEnabled = false;
 }
 function say(who, text) { return { start() { UI.open(who, text); }, update() { if (UI.dlg && UI.dlg.done) { UI.dlg = null; return true; } return !UI.dlg; } }; }
 function ask(who, text, choices) { return { start() { UI.open(who, text, { choices }); }, update() { if (UI.dlg && UI.dlg.done) { this.value = UI.dlg.value; UI.dlg = null; return true; } return false; } }; }

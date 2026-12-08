@@ -14,7 +14,7 @@ const View3D = {
   muzzle: 0, kick: 0, swing: 0, hurtT: 0, fires: [], ghost: null, scare: null, eye: [0, 1.6, 0], VP: null, P: null, V: null, t: 0, res: 1,
   FL: { x: 300, y: 78, r: 11 }, RUN: { x: 256, y: 122, r: 11 },
   stam: 1, restT: 0, exhausted: false, sprinting: false, runLock: false, ranThisFrame: false, fovK: 0, gapS: 2, hitT: 0, killT: 0, prevHits: 0, prevKills: 0, lock: null,
-  active() { return Story.ch === 1 && Game.mode === 'play' && (Scene.bg === 'ship' || !!SC3[Scene.bg]) && this.ready(); },
+  active() { return (Story.ch === 1 || Story.ch === 2) && Game.mode === 'play' && (Scene.bg === 'ship' || !!SC3[Scene.bg]) && this.ready(); },
   ready() { if (this.failed) return false; if (!GL3.ok && !GL3.init()) { this.failed = true; return false; } if (!this.sky) this.initRes(); return true; },
   initRes() {
     this.sky = new FMesh().sphere(400, 24, 12).upload();
@@ -63,7 +63,7 @@ const View3D = {
     document.addEventListener('mouseup', e => { if (this.locked && e.button === 0) Input.kb.a = false; });
   },
   lockFailed() { if (this.noLock) return; this.noLock = true; if (this.on) UI.toast('Hold the mouse button and drag to look. Click = use', '#ffd54f'); },
-  canLook() { return Scene.bg === 'ship' && !Mini.active && !UI.board && !Game.paused; },
+  canLook() { return Scene.bg === 'ship' && !(World.player && World.player.hidden) && !Mini.active && !UI.board && !Game.paused; },
   toggleFlash() { this.flashUser = !this.flashOn(); sfx('select'); },
   flashOn() { if (this.flashUser != null) return this.flashUser; return Ship.dark || this.roomDark(); },
   roomDark() { const r = World.room, S = MAP && MAP.style3 && MAP.style3[r]; return !!(S && S.lights === false); },
@@ -185,6 +185,7 @@ const View3D = {
     this.VP = M4.mul(this.P, this.V);
   },
   useLit(lights, opt = {}) {
+    this.lastLit = [lights, opt];
     const gl = GL3.gl, L = GL3.lit, u = L.u; gl.useProgram(L.p);
     gl.uniformMatrix4fv(u.uVP, false, opt.VP || this.VP);
     const lp = new Float32Array(24), lc = new Float32Array(32), n = Math.min(8, lights.length);
@@ -318,8 +319,17 @@ const View3D = {
       const talk = UI.dlg && (UI.dlg.who === n.id || (UI.dlg.who === 'keyahmed' && n.who === 'keyahmed'));
       this.drawPerson(n.who, n.x * U3, (n.y - 6) * U3, n.ry3, { swing: n.moving ? Math.sin(n.anim * 9) * 0.55 : 0, talk, dead: n.dead, armUp: n.gun ? -1.2 : 0 });
     }
+    // the medbay body scan: a hologram over the scanner, with something key-shaped inside
+    if (this.holo) {
+      const h = this.holo, hx = h.x * U3, hz = h.y * U3, spin = this.t * 0.8;
+      this.drawPerson('ahmed', hx, hz, spin, { tint: [0.15, 0.6, 1.0, 0.18], lift: 0.25 });
+      this.drawMesh(Models.key(), M4.chain(M4.T(hx, 1.45, hz), M4.RY(-spin), M4.RZ(Math.sin(this.t * 3) * 0.15), M4.S(0.75)), [1, 0.85, 0.3, 0.35 + 0.25 * Math.abs(Math.sin(this.t * 5))]);
+    }
+    if (typeof C2S !== 'undefined' && C2S.active) C2S.draw3(this);
     // combat
     this.beginBB();
+    if (typeof C2S !== 'undefined' && C2S.active) C2S.drawBB(this);
+    if (this.holo) { const h = this.holo; for (let i = 0; i < 10; i++) this.bb(h.x * U3 + Math.sin(this.t * 2 + i) * 0.35, 0.3 + ((this.t * 0.6 + i / 10) % 1) * 2.0, h.y * U3 + Math.cos(this.t * 2 + i) * 0.35, 0.05, [0.4, 0.85, 1, 0.8]); this.bb(h.x * U3, 1.45, h.y * U3, 0.35, [1, 0.8, 0.2, 0.45]); }
     if (Combat.active) {
       const K = Models.key();
       for (const e of Combat.en) {
@@ -330,9 +340,10 @@ const View3D = {
       const B = Combat.boss;
       if (B && B.hp > 0 && B.state !== 'blink') {
         const bx = B.x * U3, bz = (B.y - 8) * U3, face = Math.atan2(p.y - B.y, p.x - B.x);
-        this.drawPerson('keyahmed', bx, bz, face, { scale: 1.35, swing: Math.sin(this.t * 6) * 0.3, armUp: B.state === 'tele' || B.state === 'spiral' ? -1.6 : 0, tint: B.flash > 0 ? [1, 1, 1, 0.5] : null });
-        for (let i = 0; i < 6; i++) { const a = this.t * 1.5 + i / 6 * TAU; this.drawMesh(K, M4.chain(M4.T(bx + Math.cos(a) * 1.3, 1.6 + Math.sin(a * 2) * 0.3, bz + Math.sin(a) * 1.3), M4.RY(-a), M4.S(1.1))); }
-        this.bb(bx, 2.2, bz, 1.6, [1, 0.8, 0.2, 0.25]);
+        if (Combat.cfg.bossType === 'meshach3') { this.drawPerson('meshach', bx, bz, face, { scale: 1.1, swing: Math.sin(this.t * 6) * 0.3, armUp: -1.2 }); this.bb(bx, 1.2, bz, 0.9, [0.8, 0.4, 1, 0.18]); }
+        else this.drawPerson('keyahmed', bx, bz, face, { scale: 1.35, swing: Math.sin(this.t * 6) * 0.3, armUp: B.state === 'tele' || B.state === 'spiral' ? -1.6 : 0, tint: B.flash > 0 ? [1, 1, 1, 0.5] : null });
+        if (Combat.cfg.bossType !== 'meshach3') for (let i = 0; i < 6; i++) { const a = this.t * 1.5 + i / 6 * TAU; this.drawMesh(K, M4.chain(M4.T(bx + Math.cos(a) * 1.3, 1.6 + Math.sin(a * 2) * 0.3, bz + Math.sin(a) * 1.3), M4.RY(-a), M4.S(1.1))); }
+        if (Combat.cfg.bossType !== 'meshach3') this.bb(bx, 2.2, bz, 1.6, [1, 0.8, 0.2, 0.25]);
       }
       for (const q of Combat.pel) { const c = hexRGB(q.col || '#fff59d'); this.bb(q.x * U3, 1.3, q.y * U3, q.rocket ? 0.35 : q.big ? 0.22 : 0.12, [c[0], c[1], c[2], 1]); }
       for (const q of Combat.ep) this.bb(q.x * U3, 1.3, q.y * U3, 0.22, q.bolt ? [1, 0.3, 0.3, 1] : [1, 0.75, 0.2, 1]);

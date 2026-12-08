@@ -11,10 +11,12 @@ The crew have their real faces, taken from the original 2017 Saturn Incident vid
 - **Scares and fights:** something in the vents, a body scan that shows a key inside Ahmed, an empty bunk and a figure in the doorway, wrench fights with the Keys at night, a blackout in the maintenance tunnel, and a Key nest in the cargo hold.
 - **The last day:** the pod crash, Boyd and Christy's deaths, Anthony's last stand, the vent crawl, Ahmed turning, Anthony's guns, restarting the reactor to break into the bridge, a corridor full of Keys, then the three-phase Keys Ahmed boss.
 - **Three endings:** good, alternate and bad.
-- **Chapter Select** on the title screen jumps straight into any day or any part of the last day. Playing from there doesn't change your saved game.
+- **Chapter 2: The 2019 Retrieval Mission, in 3D.** Callum flies back to Saturn on the brand-new MASA Two with Thommas and Marcus. Five days of tasks and problems, two Key attacks, stops at Mars, Rock 19 and Io, a sneaking mission through the frozen 2017 ship, a Key swarm in the rings, and whatever is in Thommas's suitcase. Four endings, including a secret one.
+- **No 2D picture scenes.** Every story scene (the news studio, the launch, the funeral, MASA HQ, Mars, Io, Saturn's rings) happens in 3D, and inspecting things just tells you about them.
+- **Chapter Select** on the title screen jumps straight into any day or any part of either chapter. Playing from there doesn't change your saved game.
 - Crewmates walk around the ship and do their own thing while you work.
 
-This edition is just the 2017 story. The classic 2D edition (with the 2019, 2021 and 2023 chapters) is release build 12, and its code is commit `a3ce1e7` in this repo's history. The two editions have different app IDs, so both can be installed at the same time.
+This edition has the 2017 and 2019 stories. The classic 2D edition (with the 2019, 2021 and 2023 chapters) is release build 12, and its code is commit `a3ce1e7` in this repo's history. The two editions have different app IDs, so both can be installed at the same time.
 
 ## Getting the APK and IPA
 

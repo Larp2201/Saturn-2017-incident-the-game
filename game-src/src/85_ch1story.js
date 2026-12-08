@@ -48,7 +48,7 @@ function resetWorld3(day, px = 20, py = 5, who = 'callum') {
   useMap('masa1x');
   Ship.pod1 = true; Ship.pod2 = true; Ship.damaged = false; Ship.dark = false; Ship.red = false; Ship.frost = false; Ship.blocked.clear(); Ship.dirty = true; Ship.flicker = 0;
   const core = FURN.find(f => f.id === 'core'); if (core) core.off = false;
-  Combat.stop(); Parts.list = []; World.reset(); View3D.fires = []; View3D.ghost = null; HOLD3.cur = null;
+  Combat.stop(); Parts.list = []; World.reset(); View3D.fires = []; View3D.ghost = null; View3D.holo = null; View3D.flashUser = null; HOLD3.cur = null;
   World.player = makeActor('player', who, px, py, 'down'); View3D.yaw = Math.PI / 2; View3D.pitch = 0;
   if (C1.wrench) World.player.wrench = true;
   S.status = { boyd: 'alive', chris: 'alive', anthony: 'alive', ahmed: day >= 8 ? 'unknown' : 'alive', callum: 'alive' };
@@ -75,9 +75,10 @@ function* hScratch(n) {
 }
 function* hScanAhmed() {
   yield* T('callum', "Crew health scans... Boyd: fine. Chris: fine. Anthony: tired. Me: fine.", 'Ahmed...');
-  UI.closeup = { label: 'Ahmed A. Alamin - body scan', draw: (g, x, y, w, h) => { R(g, x, y, w, h, '#06121a'); g.strokeStyle = '#4fc3f7'; g.lineWidth = 2; g.beginPath(); g.ellipse(x + w / 2, y + h * 0.22, w * 0.12, h * 0.13, 0, 0, TAU); g.stroke(); g.strokeRect(x + w * 0.33, y + h * 0.36, w * 0.34, h * 0.4); const k = SPR.key; g.globalAlpha = 0.85; g.drawImage(k, x + w * 0.4, y + h * 0.42, w * 0.2, w * 0.2); g.globalAlpha = 1; txt('FOREIGN OBJECT DETECTED', x + w / 2, y + h - 16, '#ff5252', 7, 'center'); } };
+  { const sc = FURN.find(f => f.id === 'scanner'); View3D.holo = sc ? { x: sc.x + sc.w / 2, y: sc.y + sc.h / 2, t: 0 } : null; }
+  sfx('select'); yield say('none', 'A blue hologram of Ahmed rises out of the scanner and turns slowly.');
   sfx('keys'); yield say('callum', "There's something INSIDE him. Shaped like a key.");
-  UI.closeup = null;
+  View3D.holo = null;
   yield* T('callum', "...That has to be a glitch. Chris said the scanner glitches.", "...Right?");
 }
 function* hValve(id) {
@@ -724,7 +725,7 @@ function* hBadEnding() {
 // ---------------- the intro (news report + launch) ----------------
 function* hIntro() {
   Story.checkpoint('intro'); Story.day = 1;
-  Scene.set('news', { talker: null }); Music.play('news'); yield fadeIn(1);
+  Scene.set('news', { talker: null, guest: 'callum' }); Music.play('news'); yield fadeIn(1);
   yield* N('anchor', "Good evening! I'm reporting LIVE from MASA headquarters.");
   yield* N('anchor', 'Tomorrow, five brave astronauts will begin a ten-day journey to SATURN.');
   yield* N('anchor', "And with me is the mission's newest astronaut... Callum B. Cheese!");

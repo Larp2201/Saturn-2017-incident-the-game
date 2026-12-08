@@ -4,10 +4,14 @@ const EDITION = { name: '3D EDITION', version: 'v2.0' };
 const CREDITS = ['THE 2017 SATURN INCIDENT', '3D EDITION', '', 'STARRING', 'Callum B. Cheese', 'Ahmed A. Alamin', 'Boyd O. Algo', 'Christopher T.', 'Anthony Was', '', 'AND INTRODUCING', 'The Keys', '',
   'BASED ON', 'The original 2017 Saturn Incident video', '', 'STORY', 'The 2017 Saturn Incident crew', '', 'GAME BUILT WITH', 'Claude', '', 'No keys were harmed in the making of this game.', '...Okay, LOTS of keys were harmed.', '', 'THANKS FOR PLAYING!'];
 const ENDINGS = [['good', 'GOOD ENDING', 'Home with the crew', '#69f0ae'], ['alt', 'ALTERNATE ENDING', 'One came home', '#80deea'], ['bad', 'BAD ENDING', 'The keys win', '#ff5252']];
-const ENDINGS_ALL = ENDINGS.length;
-const endFound = () => ENDINGS.filter(e => Save.d.endings[e[0]]).length;
+const ENDINGS2 = [['good', 'GOOD ENDING', 'Put it back', '#69f0ae'], ['alt', 'ALTERNATE ENDING', 'Still out there', '#80deea'], ['bad', 'BAD ENDING', 'Mission success?', '#ff5252'], ['secret', 'SECRET ENDING', 'Fresh air', '#ce93d8']];
+const CREDITS2 = ['THE 2019 SATURN RETRIEVAL MISSION', '3D EDITION', '', 'STARRING', 'Callum B. Cheese', 'Thommas M.', 'Marcus K.', '', 'AND', 'Meshach', '(in the suitcase)', '', 'ALSO STARRING', 'MASA Control', 'Olly Voss', 'The Keys', '',
+  'STORY', 'The Saturn Incident crew', '', 'GAME BUILT WITH', 'Claude', '', 'No suitcases were harmed in the making of this game.', '', 'THANKS FOR PLAYING!'];
+const ENDINGS_ALL = ENDINGS.length + ENDINGS2.length;
+const endFound = () => ENDINGS.filter(e => Save.d.endings[e[0]]).length + ENDINGS2.filter(e => (Save.d.endings2 || {})[e[0]]).length;
+const STAGE2 = { briefing: 'MASA HQ', arrive: 'DAY 5 SATURN', wreck: 'THE 2017 SHIP', swarm: 'THE RINGS', meshach: 'MESHACH' };
 const STAGE_NAMES = { intro: 'The opening', crash10: 'Day 10: the crash', anthony10: "Anthony's last stand", vents10: 'Day 10: the vents', find10: 'Day 10: the pod bay', gun10: "Day 10: Anthony's gun", reactor10: 'Day 10: the reactor', nest10: 'Day 10: the nest', boss10: 'Day 10: Keys Ahmed' };
-function saveLabel() { const cp = Save.d.cp; if (!cp) return ''; if (cp.stage === 'day') return 'DAY ' + (cp.day || 1); return (STAGE_NAMES[cp.stage] || '').replace(/^Day 10: /, 'DAY 10 '); }
+function saveLabel() { if ((Save.d.lastCh || 1) === 2 && Save.d.cp2) { const c = Save.d.cp2; return '2019 ' + (c.stage === 'day' ? 'DAY ' + (c.day || 1) : STAGE2[c.stage] || ''); } const cp = Save.d.cp; if (!cp) return ''; if (cp.stage === 'day') return 'DAY ' + (cp.day || 1); return (STAGE_NAMES[cp.stage] || '').replace(/^Day 10: /, 'DAY 10 '); }
 // sci-fi panel: dark glass, thin cyan edge, gold corner brackets
 function panel2(x, y, w, h, title, accent = '#ffd54f') {
   ctx.fillStyle = 'rgba(5,8,20,0.88)'; ctx.fillRect(x, y, w, h);
@@ -21,9 +25,11 @@ const Game = {
   clearPlay() { Script.clear(); Combat.stop(); Story.zeroG = false; UI.dlg = null; UI.board = null; Mini.active = false; Story.hud = false; Story.clockOn = false; Story.banner = null; this.paused = false; Input.pad = false; Parts.list = []; },
   toTitle(now) { const f = () => { this.clearPlay(); this.mode = 'title'; this.buildTitle(); Music.play('title'); FX.fadeTo(0, 0.8); Scene.set('black'); }; if (now) f(); else this.pending = f; },
   restart(fn, ...a) { this.pending = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 1; Script.run(fn, ...a); }; },
-  openCredits(fromEnd) { this.pending = () => { this.clearPlay(); this.mode = 'credits'; this.credits = { y: H + 6, lines: CREDITS }; Music.play(fromEnd ? 'victory' : 'title'); FX.fadeTo(0, 0.6); }; },
+  restart2(fn, ...a) { this.pending = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 2; Script.run(fn, ...a); }; },
+  cont2(now) { const f = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 2; Script.run(gC2Continue, Save.d.cp2); }; if (now) f(); else this.pending = f; },
+  openCredits(fromEnd, ch) { this.pending = () => { this.clearPlay(); this.mode = 'credits'; this.credits = { y: H + 6, lines: ch === 2 ? CREDITS2 : CREDITS }; Music.play(fromEnd ? 'victory' : 'title'); FX.fadeTo(0, 0.6); }; },
   buildTitle() {
-    const has = !!Save.d.cp;
+    const has = !!(Save.d.cp || Save.d.cp2);
     this.menu = makeMenu([
       { label: 'Continue', sub: saveLabel(), dis: !has, fn: () => this.cont() },
       { label: 'New Game', fn: () => this.newGame() },
@@ -33,9 +39,10 @@ const Game = {
       { label: 'Credits', fn: () => this.openCredits(false) }]);
     this.menu.sel = has ? 0 : 1;
   },
-  newGame() { if (Save.d.cp) this.confirm = { text: 'Start a new game? Your saved progress will be replaced.', yes: () => this.startNew(), sel: 0 }; else this.startNew(); },
-  startNew() { this.clearPlay(); this.mode = 'play'; Save.d.cp = null; Save.d.lastCh = 1; Save.write(); Story.ch = 1; Script.run(gStart); },
-  cont() { this.clearPlay(); this.mode = 'play'; Story.ch = 1; Script.run(gContinue, Save.d.cp); },
+  newGame() { this.mode = 'chapters'; this.cmenu = makeMenu([{ label: 'Chapter 1: The 2017 Saturn Incident', fn: () => this.newCh(1) }, { label: 'Chapter 2: The 2019 Retrieval Mission', fn: () => this.newCh(2) }, { label: 'Back', fn: () => { this.mode = 'title'; } }]); },
+  newCh(ch) { const has = ch === 2 ? Save.d.cp2 : Save.d.cp; this.mode = 'title'; if (has) this.confirm = { text: `Start Chapter ${ch} again? Your saved progress in it will be replaced.`, yes: () => this.startNew(ch), sel: 0 }; else this.startNew(ch); },
+  startNew(ch = 1) { this.clearPlay(); this.mode = 'play'; if (ch === 2) { Save.d.cp2 = null; Save.d.lastCh = 2; Save.write(); Story.ch = 2; Script.run(gC2Start); return; } Save.d.cp = null; Save.d.lastCh = 1; Save.write(); Story.ch = 1; Script.run(gStart); },
+  cont() { if ((Save.d.lastCh === 2 && Save.d.cp2) || (!Save.d.cp && Save.d.cp2)) { this.cont2(true); return; } this.clearPlay(); this.mode = 'play'; Story.ch = 1; Script.run(gContinue, Save.d.cp); },
   openSettings(from) {
     this.settingsFrom = from; this.showSettings = true;
     const items = [
@@ -59,7 +66,7 @@ const Game = {
     if (this.mode !== 'play' || this.paused) return; this.paused = true; sfx('select'); Input.pad = false; Input.vt = {};
     const crew = Scene.bg === 'ship' && !Combat.active ? [{ label: 'Crew status', fn: () => { this.paused = false; Script.run(function* () { yield board(null, null, 'CREW STATUS'); }); } }] : [];
     this.pmenu = makeMenu([{ label: 'Resume', fn: () => { this.paused = false; } }, ...crew, { label: 'Settings', fn: () => this.openSettings('pause') },
-      { label: 'Restart checkpoint', dis: !Save.d.cp, fn: () => { this.confirm = { text: 'Go back to your last checkpoint?', sel: 0, yes: () => this.restart(gContinue, Save.d.cp) }; } },
+      { label: 'Restart checkpoint', dis: Story.ch === 2 ? !Save.d.cp2 : !Save.d.cp, fn: () => { this.confirm = { text: 'Go back to your last checkpoint?', sel: 0, yes: () => Story.ch === 2 ? this.cont2() : this.restart(gContinue, Save.d.cp) }; } },
       { label: 'Quit to title', fn: () => { this.confirm = { text: 'Quit to the title screen? Continue will start you from your last checkpoint.', sel: 0, yes: () => this.toTitle(true) }; } }]);
   },
   updConfirm() {
@@ -76,7 +83,8 @@ const Game = {
     if (this.confirm) { this.updConfirm(); return; }
     if (this.showSettings) { if (Input.pressed('b')) { this.closeSettings(); sfx('back'); } else menuUpdate(this.smenu); return; }
     if (this.mode === 'title') { Input.pad = false; menuUpdate(this.menu); return; }
-    if (this.mode === 'endings') { if (Input.pressed('a') || Input.pressed('b') || Input.eatTap()) { this.mode = 'title'; sfx('back'); } return; }
+    if (this.mode === 'chapters') { Input.pad = false; if (Input.pressed('b')) { this.mode = 'title'; sfx('back'); return; } menuUpdate(this.cmenu); return; }
+    if (this.mode === 'endings') { if (Input.pressed('left') || Input.pressed('right')) { this.endPage = (this.endPage || 0) ^ 1; sfx('select'); return; } if (Input.pressed('a') || Input.pressed('b')) { this.mode = 'title'; sfx('back'); return; } const tp = Input.eatTap(); if (tp) { if (tp.y > 140 && tp.x > 200) { this.endPage = (this.endPage || 0) ^ 1; sfx('select'); } else { this.mode = 'title'; sfx('back'); } } return; }
     if (this.mode === 'credits') { const L = this.credits.lines || CREDITS; this.credits.y -= dt * 16; if (Input.pressed('a') || Input.pressed('b') || Input.eatTap() || this.credits.y < -L.length * 13 - 10) this.toTitle(true); return; }
     if (this.mode === 'play') this.updPlay(dt);
   },
@@ -152,14 +160,15 @@ const Game = {
   },
   drawEndings() {
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H);
-    panel2(30, 12, 260, 156, 'ENDINGS');
-    ENDINGS.forEach((e, i) => {
-      const got = Save.d.endings[e[0]], y = 36 + i * 34; box(40, y, 240, 28, got ? 'rgba(20,30,50,0.8)' : 'rgba(15,15,25,0.8)', got ? e[3] : '#37474f');
+    const pg = this.endPage || 0, list = pg ? ENDINGS2 : ENDINGS, got0 = pg ? (Save.d.endings2 || {}) : Save.d.endings, rh = pg ? 26 : 34;
+    panel2(30, 12, 260, 156, pg ? 'ENDINGS: CHAPTER 2 (2019)' : 'ENDINGS: CHAPTER 1 (2017)');
+    list.forEach((e, i) => {
+      const got = got0[e[0]], y = 34 + i * rh; box(40, y, 240, rh - 4, got ? 'rgba(20,30,50,0.8)' : 'rgba(15,15,25,0.8)', got ? e[3] : '#37474f');
       txt(got ? e[1] : '? ? ? ? ? ?', 48, y + 4, got ? e[3] : '#555', 8.5); txt(got ? e[2] : 'Not found yet', 48, y + 16, got ? '#ddd' : '#555', 6.5);
-      txt(`${i + 1}/3`, 272, y + 4, '#607d8b', 6.5, 'right');
+      txt(`${i + 1}/${list.length}`, 272, y + 4, '#607d8b', 6.5, 'right');
     });
-    txt(`Chess wins vs Boyd: ${Save.d.chessWins || 0}`, 40, 140, '#64b5f6', 7);
-    txt('tap / B to go back', 160, 156, '#777', 6.5, 'center');
+    if (!pg) txt(`Chess wins vs Boyd: ${Save.d.chessWins || 0}`, 40, 140, '#64b5f6', 7);
+    txt('B: back', 40, 156, '#777', 6.5); txt(pg ? '< Chapter 1' : 'Chapter 2 >', 280, 156, '#ffd54f', 6.5, 'right');
   },
   draw() {
     const v3 = this.mode === 'play' && (View3D.on = View3D.active());
@@ -176,10 +185,11 @@ const Game = {
       if (FX.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${FX.fade})`; ctx.fillRect(0, 0, W, H); }
       if (FX.flash > 0) { ctx.globalAlpha = Math.min(1, FX.flash); ctx.fillStyle = FX.flashC; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
       UI.drawCloseup(); UI.draw(); Mini.draw(); UI.drawBoard(); UI.drawToasts(); drawPad();
-      if (!Mini.active && !UI.board) { drawPauseBtn(); if (this.testing) txt('CHAPTER SELECT', Input.P.x - 4, Input.P.y + 5, '#80deea', 5.5, 'right'); }
+      if (!Mini.active && !UI.board) { drawPauseBtn(); if (this.testing) txt('CHAPTER SELECT', Input.P.x + Input.P.w / 2, Input.P.y + Input.P.h + 2, '#80deea', 4.5, 'center'); }
       if (this.paused) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H); const n = this.pmenu.items.length, h = n * 14 + 26; panel2(92, (H - h) / 2, 136, h, 'PAUSED'); menuDraw(this.pmenu, 98, (H - h) / 2 + 21, 124, 14, 8); }
     } else if (this.mode === 'title') this.drawTitle();
     else if (this.mode === 'endings') this.drawEndings();
+    else if (this.mode === 'chapters') { this.drawTitle(); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); panel2(40, 46, 240, 82, 'NEW GAME: PICK A CHAPTER'); menuDraw(this.cmenu, 48, 68, 224, 15, 8); }
     else if (this.mode === 'test') this.drawTest();
     else if (this.mode === 'credits') {
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);

@@ -7,6 +7,9 @@ const PEOPLE = {
   chris: { cap: [1.68, 1.84, 0.13], boots: '#cfd3d8' },
   anthony: { cap: [1.68, 1.85, 0.135], boots: '#cfd3d8' },
   ahmed: { cap: [1.64, 1.9, 0.15], boots: '#cfd3d8' },
+  thommas: { cap: [1.66, 1.86, 0.14], boots: '#cfd3d8' }, marcus: { cap: [1.67, 1.84, 0.135], boots: '#cfd3d8' },
+  meshach: { cap: [1.7, 1.8, 0.125], suit: '#7b2b93', boots: '#2a1a30', glove: '#5a3a26' }, olly: { cap: [1.66, 1.86, 0.14], suit: '#f39c34', boots: '#5d4037' },
+  masa: { cap: [1.68, 1.84, 0.13], suit: '#2c3e7a', boots: '#1a1a1a', glove: '#e6b99a' }, anchor: { cap: [1.66, 1.86, 0.135], suit: '#22346a', boots: '#1a1a1a', glove: '#e9be9c' },
   keyahmed: { face: 'ahmed', cap: [1.64, 1.9, 0.15], suit: '#7a4a9a', boots: '#3a2050', glove: '#ffd54f' }
 };
 // low-res textures for the crew, painted from the original video (FACES in 79_faces.js)
@@ -25,7 +28,7 @@ const PEOPLE = {
   const flag = (x, y, x0, y0) => { const fx = x - x0, fy = y - y0; if (fx < 0 || fy < 0 || fx > 8 || fy > 5) return null; if (fx < 4 && fy < 3) return (fx + fy) % 2 ? '#e8ecf5' : '#22336b'; return fy % 2 ? '#f2f2f2' : '#c62828'; };
   const patch = (x, y, cx, cy) => { const d = Math.hypot(x - cx, y - cy); if (d > 3.6) return null; if (Math.abs((x - cx) - (y - cy) * -0.8) < 0.9 && d > 1) return '#d32f2f'; if (d < 1.4 && (x + y) % 2) return '#ffffff'; return '#1b3f9e'; };
   const add = [];
-  for (const id of ['callum', 'boyd', 'chris', 'anthony', 'ahmed']) { add.push(['face_' + id, face(id)]); add.push(['side_' + id, side(id)]); }
+  for (const id of ['callum', 'boyd', 'chris', 'anthony', 'ahmed', 'thommas', 'marcus', 'meshach', 'masa', 'anchor', 'olly']) { add.push(['face_' + id, face(id)]); add.push(['side_' + id, side(id)]); }
   add.push(['face_keyahmed', face('ahmed', (r, g, b, x, y) => { if (y === 21 && (x === 6 || x === 7 || x === 16 || x === 17)) return [255, 40, 40]; const l = (r * 0.3 + g * 0.59 + b * 0.11) / 255 * 1.6 + 0.15; return [Math.min(255, 255 * l), Math.min(255, 196 * l), Math.min(255, 60 * l)]; })]);
   add.push(['side_keyahmed', (t) => { side('ahmed')(t); t.d.fillStyle = 'rgba(224,176,48,0.55)'; t.d.fillRect(t.x, t.y, t.s, t.s); }]);
   add.push(['hair', (t) => { t.fill('#ffffff', 0.08, 128); px(t, 16, 16, (x, y) => { const v = Math.round(255 * (0.78 + 0.22 * hash(x, y * 3))); return `rgb(${v},${v},${v})`; }); }]);

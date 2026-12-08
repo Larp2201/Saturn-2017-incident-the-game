@@ -877,7 +877,7 @@ const UI = {
     box(bx, by, bw, bh, d.who === 'keys' || d.who === 'keyahmed' ? 'rgba(40,6,6,0.94)' : undefined, d.who === 'keys' || d.who === 'keyahmed' ? '#ff5252' : undefined);
     let tx = bx + 7;
     if (por) {
-      R(ctx, bx + 4, by + 4, 36, 39, '#1a2050');
+      R(ctx, bx + 4, by + 4, 36, 39, d.who === 'keys' || d.who === 'keyahmed' ? '#ff5252' : '#7f93ff');
       if (por !== 'key' && photoOf(d.who === 'keyahmed' ? 'keyahmed' : por)) drawPhoto(d.who === 'keyahmed' ? 'keyahmed' : por, bx + 5, by + 5, 34, 37); else ctx.drawImage(por === 'key' ? SPR.keyPortrait : SPR[por].portrait, bx + 6, by + 12, 32, 24); tx = bx + 46;
     }
     if (name) txt(name, tx, by + 4, NAME_COL[d.who] || '#ffd54f', 7.5);
@@ -933,9 +933,8 @@ function photoOf(id) {
 }
 // a photo on the blue studio backdrop, like the status screen in the video
 function drawPhoto(id, x, y, w, h) {
-  const c = photoOf(id); R(ctx, x, y, w, h, '#4b6585');
-  const k = Math.min(w / c.width, h / c.height), dw = c.width * k, dh = c.height * k;
-  ctx.imageSmoothingEnabled = false; ctx.drawImage(c, x + (w - dw) / 2, y + h - dh, dw, dh);
+  const c = photoOf(id), k = Math.max(w / c.width, h / c.height), sw = w / k, sh = h / k;
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(c, (c.width - sw) / 2, Math.max(0, c.height - sh) * 0.6, sw, sh, x, y, w, h); ctx.imageSmoothingEnabled = false;
 }
 function say(who, text) { return { start() { UI.open(who, text); }, update() { if (UI.dlg && UI.dlg.done) { UI.dlg = null; return true; } return !UI.dlg; } }; }
 function ask(who, text, choices) { return { start() { UI.open(who, text, { choices }); }, update() { if (UI.dlg && UI.dlg.done) { this.value = UI.dlg.value; UI.dlg = null; return true; } return false; } }; }
@@ -1907,6 +1906,164 @@ MG.count = {
   }
 };
 
+// ---- the ships, outside (for the flying minigame) ----
+function drawShip2(g, x, y, t, o = {}) { // MASA Two: orange stripes, teal nose
+  drawShip(g, x, y, t, Object.assign({ pod1: false, pod2: false }, o));
+  x = Math.round(x); y = Math.round(y);
+  poly(g, '#26a69a', [x + 54, y + 8, x + 74, y + 15, x + 54, y + 22]);
+  R(g, x + 8, y + 12, 10, 2, '#ff7043'); R(g, x, y + 17, 54, 1, '#ff7043');
+  R(g, x + 40, y + 9, 1, 12, '#cfd8dc');
+}
+function drawWreck(g, x, y, t) { // the frozen 2017 ship
+  drawShip(g, x, y, t, { pod1: false, hole: true, noFlame: true });
+  x = Math.round(x); y = Math.round(y);
+  g.fillStyle = 'rgba(180,220,255,0.35)'; g.fillRect(x - 4, y + 6, 80, 18);
+  for (let i = 0; i < 10; i++) R(g, x + hash(i, 4) * 70, y + 6 + hash(i, 5) * 18, 3, 1, '#e3f2fd');
+  if (Math.floor(t * 2) % 2) R(g, x + 66, y + 14, 2, 2, '#ff5252');
+}
+function drawJupiter(g, cx, cy, r) {
+  g.fillStyle = '#d7a86e'; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill();
+  g.save(); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.clip();
+  const bands = ['#e8c99a', '#b9804a', '#f0dcb8', '#a8693a', '#e6c290', '#c78f57'];
+  for (let i = -6; i < 6; i++) R(g, cx - r, cy + i * r * 0.18, r * 2, r * 0.12, bands[(i + 12) % bands.length]);
+  g.fillStyle = '#b5432c'; g.beginPath(); g.ellipse(cx + r * 0.3, cy + r * 0.35, r * 0.2, r * 0.11, 0, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(cx + r * 0.45, cy - r, r, r * 2);
+  g.restore();
+}
+
+// ================= 2019 MINIGAMES: flying the ship, the vending machine =================
+const FLY_THEMES = {
+  junk: { bg: '#05060f', speed: 80, rate: 0.75, kinds: ['junk', 'junk', 'rock'], keys: 0, pickups: 0.3 },
+  belt: { bg: '#07060c', speed: 95, rate: 0.55, kinds: ['rock', 'rock', 'rock', 'junk'], keys: 0, pickups: 0.25 },
+  rings: { bg: '#05060f', speed: 100, rate: 0.5, kinds: ['ice', 'ice', 'rock'], keys: 0.35, pickups: 0.15, saturn: true },
+  swarm: { bg: '#0a0408', speed: 100, rate: 0.55, kinds: ['ice'], keys: 0.5, pickups: 0.1, saturn: true, maxHits: 6 },
+  endless: { bg: '#05060f', speed: 75, rate: 0.9, kinds: ['rock', 'junk', 'ice'], keys: 0.2, pickups: 0.35 }
+};
+const FLY_SHIP = { x: 34, w: 38, h: 15 };
+MG.fly = {
+  init(o) {
+    o.th = FLY_THEMES[o.theme] || FLY_THEMES.junk; o.y = 90; o.vy = 0; o.t = 0; o.ob = []; o.shots = []; o.spawnT = 1; o.hits = 0; o.inv = 0; o.cd = 0; o.kills = 0;
+    o.dur = o.dur || 30; o.maxHits = o.maxHits || o.th.maxHits || 4; o.pulse = 0;
+    if (o.endless) { o.hull = 100; o.fuel = 100; o.days = 1; o.dayT = 0; o.score = 0; o.dur = 0; }
+    o.canShoot = o.th.keys > 0 || o.endless;
+  },
+  spawn(o) {
+    const th = o.th, lvl = o.endless ? Math.min(1.8, 1 + o.days * 0.06) : 1;
+    if (Math.random() < th.pickups) { const kind = o.endless ? pick(['fuel', 'fuel', 'repair']) : 'fuel'; o.ob.push({ x: 336, y: rnd(26, 168), r: 5, vx: -th.speed * 0.8, kind, pick: true }); }
+    else if (Math.random() < th.keys * (o.endless ? Math.min(1, 0.4 + o.days * 0.05) : 1)) o.ob.push({ x: 336, y: rnd(26, 168), r: 7, vx: -th.speed * 0.7 * lvl, kind: 'key', hp: 2, a: rnd(0, TAU) });
+    else { const k = pick(th.kinds), r = k === 'junk' ? rnd(5, 8) : k === 'ice' ? rnd(4, 9) : rnd(6, 12); o.ob.push({ x: 340, y: rnd(24, 170), r, vx: -th.speed * rnd(0.8, 1.25) * lvl, vy: rnd(-8, 8), kind: k, rot: rnd(0, TAU), spin: rnd(-2, 2) }); }
+  },
+  update(o, dt) {
+    o.t += dt; o.inv = Math.max(0, o.inv - dt); o.cd -= dt; o.pulse = Math.max(0, o.pulse - dt);
+    let up = Input.held('up'), down = Input.held('down'), fire = Input.held('a');
+    const P = Input.ptr;
+    let target = null;
+    if (P.down) { if (P.x < 220) target = P.y; else fire = true; }
+    Input.taps.length = 0;
+    if (target != null) { o.vy = clamp((target - o.y) * 6, -140, 140); }
+    else { const ax = Input.axis(); o.vy = (down ? 120 : up ? -120 : ax.y * 120); }
+    o.y = clamp(o.y + o.vy * dt, 24, 168);
+    if (o.canShoot && fire && o.cd <= 0) { o.cd = 0.22; o.shots.push({ x: FLY_SHIP.x + 38, y: o.y, vx: 260 }); Snd.tone(900, 0.05, 'square', 0.06, 400); }
+    o.spawnT -= dt;
+    if (o.spawnT <= 0) { this.spawn(o); const r = o.th.rate * (o.endless ? Math.max(0.45, 1 - o.days * 0.04) : 1); o.spawnT = rnd(r * 0.6, r * 1.3); }
+    for (const s of o.shots) s.x += s.vx * dt;
+    o.shots = o.shots.filter(s => s.x < 330);
+    const sx = FLY_SHIP.x + FLY_SHIP.w / 2;
+    for (const b of o.ob) {
+      b.x += b.vx * dt; b.y += (b.vy || 0) * dt; if (b.rot != null) b.rot += b.spin * dt;
+      if (b.kind === 'key') { b.a += dt * 4; b.y += clamp(o.y - b.y, -30, 30) * dt * 0.9; }
+      if (b.y < 22 || b.y > 172) b.vy = -(b.vy || 0);
+      for (const s of o.shots) if (b.kind === 'key' && Math.abs(s.x - b.x) < 9 && Math.abs(s.y - b.y) < 9) { s.x = 999; b.hp--; Parts.add(b.x, b.y, 3, '#ffd54f', 40, 0.2); if (b.hp <= 0) { b.dead = true; o.kills++; sfx('kill'); Parts.add(b.x, b.y, 12, ['#e0b030', '#ffd54f', '#fff'], 70, 0.5); } }
+      const dx = Math.abs(b.x - sx), dy = Math.abs(b.y - o.y);
+      if (!b.dead && dx < FLY_SHIP.w / 2 + b.r - 2 && dy < FLY_SHIP.h / 2 + b.r - 3) {
+        if (b.pick) { b.dead = true; sfx('pickup'); if (o.endless) { if (b.kind === 'fuel') o.fuel = Math.min(100, o.fuel + 22); else o.hull = Math.min(100, o.hull + 12); o.score += 10; } }
+        else if (o.inv <= 0) {
+          b.dead = b.kind === 'key'; o.hits++; o.inv = 1.0; FX.doShake(4); FX.doFlash('#ff0000', 0.3); sfx('hurt'); o.pulse = 0.3;
+          if (o.endless) o.hull -= b.kind === 'key' ? 8 : 12;
+        }
+      }
+    }
+    o.ob = o.ob.filter(b => !b.dead && b.x > -30);
+    if (o.endless) {
+      o.dayT += dt; o.fuel -= dt * 2.4; o.score += dt;
+      if (o.dayT >= 25) { o.dayT = 0; o.days++; sfx('task'); o.msg = 'DAY ' + o.days; o.msgT = 1.6; }
+      o.msgT = Math.max(0, (o.msgT || 0) - dt);
+      if (o.hull <= 0 || o.fuel <= 0) { o.why = o.hull <= 0 ? 'The hull gave out.' : 'You ran out of fuel.'; o.doneT = 1.2; o.res = 'over'; sfx('explode'); }
+      return;
+    }
+    if (o.hits >= o.maxHits) { o.doneT = 1.0; o.res = 'lose'; sfx('lose'); return; }
+    if (o.t >= o.dur) { o.doneT = 0.9; o.res = 'win'; sfx('task'); }
+  },
+  drawObj(b) {
+    const x = Math.round(b.x), y = Math.round(b.y);
+    if (b.kind === 'fuel') { R(ctx, x - 4, y - 5, 8, 10, '#fdd835'); R(ctx, x - 2, y - 7, 4, 2, '#9e9e9e'); R(ctx, x - 4, y - 1, 8, 2, '#f57f17'); return; }
+    if (b.kind === 'repair') { R(ctx, x - 5, y - 5, 10, 10, '#eceff1'); R(ctx, x - 1, y - 4, 2, 8, '#e53935'); R(ctx, x - 4, y - 1, 8, 2, '#e53935'); return; }
+    if (b.kind === 'key') { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(b.a) * 0.4); ctx.drawImage(SPR.key, -8, -8); ctx.restore(); return; }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(b.rot || 0);
+    if (b.kind === 'junk') { R(ctx, -b.r, -b.r / 2, b.r * 2, b.r, '#90a4ae'); R(ctx, -b.r * 0.4, -b.r, b.r * 0.8, b.r * 2, '#546e7a'); R(ctx, -b.r, -1, b.r * 2, 2, '#4fc3f7'); }
+    else { ctx.fillStyle = b.kind === 'ice' ? '#cfe3f0' : '#6d6a73'; ctx.beginPath(); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, rr = b.r * (0.75 + hash(i, b.r) * 0.35); ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.fill();
+      ctx.fillStyle = b.kind === 'ice' ? '#ffffff' : '#4e4b54'; ctx.fillRect(-b.r * 0.3, -b.r * 0.3, b.r * 0.3, b.r * 0.3); }
+    ctx.restore();
+  },
+  draw(o) {
+    R(ctx, 0, 0, W, H, o.th.bg); drawStars(ctx, o.t * o.th.speed * 0.6);
+    if (o.th.saturn) drawSaturn(ctx, 270, 30, 26);
+    if (o.theme === 'swarm') { ctx.fillStyle = `rgba(255,0,30,${0.08 + 0.05 * Math.sin(o.t * 6)})`; ctx.fillRect(0, 0, W, H); }
+    for (const b of o.ob) this.drawObj(b);
+    for (const s of o.shots) R(ctx, s.x, s.y - 1, 6, 2, '#4fc3f7');
+    if (!(o.inv > 0 && Math.floor(o.inv * 12) % 2)) { ctx.save(); ctx.translate(FLY_SHIP.x, o.y - 8); ctx.scale(0.5, 0.5); drawShip2(ctx, 0, 0, o.t); ctx.restore(); }
+    Parts.draw(ctx, 0, 0);
+    box(4, 4, W - 40, 16, 'rgba(8,10,28,0.85)', '#4a5aa8');
+    if (o.endless) {
+      txt('DAY ' + o.days, 10, 8, '#ffd54f', 8);
+      txt('HULL', 62, 8, '#fff', 7); R(ctx, 86, 9, 60, 5, '#333'); R(ctx, 86, 9, 60 * clamp(o.hull / 100, 0, 1), 5, o.hull > 40 ? '#69f0ae' : '#ff5252');
+      txt('FUEL', 154, 8, '#fff', 7); R(ctx, 178, 9, 60, 5, '#333'); R(ctx, 178, 9, 60 * clamp(o.fuel / 100, 0, 1), 5, o.fuel > 30 ? '#fdd835' : '#ff5252');
+      if (o.msgT > 0) txt(o.msg, 160, 70, '#ffd54f', 18, 'center');
+      if (o.res === 'over') { box(70, 66, 180, 40, 'rgba(40,6,6,0.95)', '#ff5252'); txt(o.why, 160, 72, '#fff', 8, 'center'); txt(`You lasted ${o.days} day${o.days > 1 ? 's' : ''}`, 160, 86, '#ffd54f', 9, 'center'); }
+    } else {
+      txt(o.title || 'Fly!', 10, 8, '#ffd54f', 7.5);
+      const k = clamp(o.t / o.dur, 0, 1); R(ctx, 160, 10, 70, 5, '#333'); R(ctx, 160, 10, 70 * k, 5, '#69f0ae');
+      for (let i = 0; i < o.maxHits; i++) ctx.drawImage(i < o.maxHits - o.hits ? SPR.heart : SPR.heartE, 238 + i * 9, 8, 7, 6);
+      if (o.res === 'lose') { box(80, 70, 160, 30, 'rgba(40,6,6,0.95)', '#ff5252'); txt('TOO MANY HITS!', 160, 80, '#ff8a80', 10, 'center'); }
+    }
+    if (o.t < 3.5) txt(Input.touch ? (o.canShoot ? 'Drag on the left to steer, touch the right side to shoot' : 'Drag your finger up and down to steer') : (o.canShoot ? 'Up/Down to steer, A to shoot' : 'Up/Down to steer'), 160, 160, '#fff', 7.5, 'center');
+  }
+};
+
+// ---- the Rock 19 vending machine ----
+MG.shop = {
+  init(o) {
+    const buy = (cost, fn, name) => () => {
+      if (C2.credits < cost) { sfx('error'); o.msg = "Not enough credits."; return; }
+      C2.credits -= cost; fn(); sfx('pickup'); o.msg = 'You bought: ' + name;
+    };
+    o.msg = 'The machine hums. A sign says: NO REFUNDS. NO QUESTIONS.';
+    o.menu = makeMenu([
+      { label: 'Ammo pack (+15)    10cr', fn: buy(10, () => { C2.ammo += 15; }, 'ammo pack') },
+      { label: 'Snacks (calm crew)  5cr', fn: buy(5, () => { C2.snacks++; }, 'snacks') },
+      { label: 'Repair kit (+10 hull) 12cr', fn: buy(12, () => { C2.hull = Math.min(100, C2.hull + 10); }, 'repair kit') },
+      { label: 'Minigun            20cr', fn: () => { if (Arms.owned.includes('minigun')) { o.msg = 'You already have one.'; sfx('error'); return; } buy(20, () => Arms.give('minigun'), 'a MINIGUN')(); } },
+      { label: 'Rockets (x3)        8cr', fn: buy(8, () => Arms.give('rocket', 3), '3 rockets') },
+      { label: '???  (all your credits)', fn: () => {
+        if (C2.brassKey) { o.msg = 'SOLD OUT.'; sfx('error'); return; }
+        if (C2.credits < 1) { o.msg = 'Not enough credits.'; sfx('error'); return; }
+        C2.credits = 0; C2.brassKey = true; sfx('keys'); o.msg = 'A single brass key drops out. It is warm.';
+      } },
+      { label: 'Leave', fn: () => { o.doneT = 0.01; o.res = 'win'; } }
+    ]);
+    o.noComplete = true;
+  },
+  update(o) { menuUpdate(o.menu); },
+  draw(o) {
+    box(30, 6, 260, 168, 'rgba(30,6,8,0.96)', '#ff5252');
+    txt('ROCK 19 VENDING', 160, 12, '#ffd54f', 10, 'center');
+    txt(`Credits: ${C2.credits}   Ammo: ${C2.ammo}   Snacks: ${C2.snacks}   Hull: ${C2.hull}%`, 160, 28, '#80deea', 7, 'center');
+    menuDraw(o.menu, 40, 38, 240, 13, 7.5);
+    wrapText(o.msg, 236, 7.5).slice(0, 2).forEach((l, i) => txt(l, 160, 138 + i * 9, '#fff', 7, 'center'));
+    txt(Input.touch ? 'Tap an item to buy' : 'A to buy, B to leave', 160, 158, '#9fa8da', 7, 'center');
+  }
+};
+
 // ================= COMBAT: keys monsters, the shotgun, the Keys Ahmed boss =================
 SPR.keyHitBig = mk(SP_TOP.down.concat(LEG_F[0]), { k: '#fff', h: '#fff', s: '#fff', e: '#fff', m: '#fff', w: '#fff', c: '#fff', g: '#fff', d: '#fff', b: '#fff' });
 const CHANTS = ['KEYS KEYS KEYS', 'O ALGO', 'O ALGO O ALGO', 'keys... keys...', 'KEYS!'];
@@ -1941,7 +2098,7 @@ const Combat = {
       if (d < 11) this.hurt(dx, dy, d);
     }
     this.chantT -= dt;
-    if (this.chantT <= 0 && (this.en.length || this.boss)) {
+    if (this.chantT <= 0 && (this.en.length || (this.boss && this.cfg.bossType !== 'meshach3'))) {
       this.chantT = rnd(2.2, 4); const e = this.en.length ? pick(this.en) : this.boss;
       this.floaters.push({ x: e.x, y: e.y - (this.boss === e ? 44 : 22), t: 1.6, text: pick(CHANTS) });
       if (Math.random() < 0.5) sfx('keys');
@@ -2215,14 +2372,12 @@ function closeUpOf(f) {
   return c;
 }
 function* inspect(id, who, text, custom) {
-  const s = SPOTS[id];
-  if (custom) UI.closeup = { draw: custom, label: s ? s.label : '' };
-  else if (s && s.f && s.f.kind !== 'none') UI.closeup = { img: closeUpOf(s.f), label: s.label };
-  if (UI.closeup) sfx('select');
+  UI.closeup = null; sfx('select');
   yield say(who, text);
   UI.closeup = null;
 }
 UI.drawCloseup = function () {
+  return; // the 3D edition has no 2D close-ups: you look at things in the world
   const c = this.closeup; if (!c) return;
   box(80, 6, 160, 118, 'rgba(6,8,20,0.96)', '#ffd54f');
   if (c.draw) c.draw(ctx, 84, 18, 152, 102);
@@ -3247,10 +3402,14 @@ const EDITION = { name: '3D EDITION', version: 'v2.0' };
 const CREDITS = ['THE 2017 SATURN INCIDENT', '3D EDITION', '', 'STARRING', 'Callum B. Cheese', 'Ahmed A. Alamin', 'Boyd O. Algo', 'Christopher T.', 'Anthony Was', '', 'AND INTRODUCING', 'The Keys', '',
   'BASED ON', 'The original 2017 Saturn Incident video', '', 'STORY', 'The 2017 Saturn Incident crew', '', 'GAME BUILT WITH', 'Claude', '', 'No keys were harmed in the making of this game.', '...Okay, LOTS of keys were harmed.', '', 'THANKS FOR PLAYING!'];
 const ENDINGS = [['good', 'GOOD ENDING', 'Home with the crew', '#69f0ae'], ['alt', 'ALTERNATE ENDING', 'One came home', '#80deea'], ['bad', 'BAD ENDING', 'The keys win', '#ff5252']];
-const ENDINGS_ALL = ENDINGS.length;
-const endFound = () => ENDINGS.filter(e => Save.d.endings[e[0]]).length;
+const ENDINGS2 = [['good', 'GOOD ENDING', 'Put it back', '#69f0ae'], ['alt', 'ALTERNATE ENDING', 'Still out there', '#80deea'], ['bad', 'BAD ENDING', 'Mission success?', '#ff5252'], ['secret', 'SECRET ENDING', 'Fresh air', '#ce93d8']];
+const CREDITS2 = ['THE 2019 SATURN RETRIEVAL MISSION', '3D EDITION', '', 'STARRING', 'Callum B. Cheese', 'Thommas M.', 'Marcus K.', '', 'AND', 'Meshach', '(in the suitcase)', '', 'ALSO STARRING', 'MASA Control', 'Olly Voss', 'The Keys', '',
+  'STORY', 'The Saturn Incident crew', '', 'GAME BUILT WITH', 'Claude', '', 'No suitcases were harmed in the making of this game.', '', 'THANKS FOR PLAYING!'];
+const ENDINGS_ALL = ENDINGS.length + ENDINGS2.length;
+const endFound = () => ENDINGS.filter(e => Save.d.endings[e[0]]).length + ENDINGS2.filter(e => (Save.d.endings2 || {})[e[0]]).length;
+const STAGE2 = { briefing: 'MASA HQ', arrive: 'DAY 5 SATURN', wreck: 'THE 2017 SHIP', swarm: 'THE RINGS', meshach: 'MESHACH' };
 const STAGE_NAMES = { intro: 'The opening', crash10: 'Day 10: the crash', anthony10: "Anthony's last stand", vents10: 'Day 10: the vents', find10: 'Day 10: the pod bay', gun10: "Day 10: Anthony's gun", reactor10: 'Day 10: the reactor', nest10: 'Day 10: the nest', boss10: 'Day 10: Keys Ahmed' };
-function saveLabel() { const cp = Save.d.cp; if (!cp) return ''; if (cp.stage === 'day') return 'DAY ' + (cp.day || 1); return (STAGE_NAMES[cp.stage] || '').replace(/^Day 10: /, 'DAY 10 '); }
+function saveLabel() { if ((Save.d.lastCh || 1) === 2 && Save.d.cp2) { const c = Save.d.cp2; return '2019 ' + (c.stage === 'day' ? 'DAY ' + (c.day || 1) : STAGE2[c.stage] || ''); } const cp = Save.d.cp; if (!cp) return ''; if (cp.stage === 'day') return 'DAY ' + (cp.day || 1); return (STAGE_NAMES[cp.stage] || '').replace(/^Day 10: /, 'DAY 10 '); }
 // sci-fi panel: dark glass, thin cyan edge, gold corner brackets
 function panel2(x, y, w, h, title, accent = '#ffd54f') {
   ctx.fillStyle = 'rgba(5,8,20,0.88)'; ctx.fillRect(x, y, w, h);
@@ -3264,9 +3423,11 @@ const Game = {
   clearPlay() { Script.clear(); Combat.stop(); Story.zeroG = false; UI.dlg = null; UI.board = null; Mini.active = false; Story.hud = false; Story.clockOn = false; Story.banner = null; this.paused = false; Input.pad = false; Parts.list = []; },
   toTitle(now) { const f = () => { this.clearPlay(); this.mode = 'title'; this.buildTitle(); Music.play('title'); FX.fadeTo(0, 0.8); Scene.set('black'); }; if (now) f(); else this.pending = f; },
   restart(fn, ...a) { this.pending = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 1; Script.run(fn, ...a); }; },
-  openCredits(fromEnd) { this.pending = () => { this.clearPlay(); this.mode = 'credits'; this.credits = { y: H + 6, lines: CREDITS }; Music.play(fromEnd ? 'victory' : 'title'); FX.fadeTo(0, 0.6); }; },
+  restart2(fn, ...a) { this.pending = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 2; Script.run(fn, ...a); }; },
+  cont2(now) { const f = () => { this.clearPlay(); this.mode = 'play'; Story.ch = 2; Script.run(gC2Continue, Save.d.cp2); }; if (now) f(); else this.pending = f; },
+  openCredits(fromEnd, ch) { this.pending = () => { this.clearPlay(); this.mode = 'credits'; this.credits = { y: H + 6, lines: ch === 2 ? CREDITS2 : CREDITS }; Music.play(fromEnd ? 'victory' : 'title'); FX.fadeTo(0, 0.6); }; },
   buildTitle() {
-    const has = !!Save.d.cp;
+    const has = !!(Save.d.cp || Save.d.cp2);
     this.menu = makeMenu([
       { label: 'Continue', sub: saveLabel(), dis: !has, fn: () => this.cont() },
       { label: 'New Game', fn: () => this.newGame() },
@@ -3276,9 +3437,10 @@ const Game = {
       { label: 'Credits', fn: () => this.openCredits(false) }]);
     this.menu.sel = has ? 0 : 1;
   },
-  newGame() { if (Save.d.cp) this.confirm = { text: 'Start a new game? Your saved progress will be replaced.', yes: () => this.startNew(), sel: 0 }; else this.startNew(); },
-  startNew() { this.clearPlay(); this.mode = 'play'; Save.d.cp = null; Save.d.lastCh = 1; Save.write(); Story.ch = 1; Script.run(gStart); },
-  cont() { this.clearPlay(); this.mode = 'play'; Story.ch = 1; Script.run(gContinue, Save.d.cp); },
+  newGame() { this.mode = 'chapters'; this.cmenu = makeMenu([{ label: 'Chapter 1: The 2017 Saturn Incident', fn: () => this.newCh(1) }, { label: 'Chapter 2: The 2019 Retrieval Mission', fn: () => this.newCh(2) }, { label: 'Back', fn: () => { this.mode = 'title'; } }]); },
+  newCh(ch) { const has = ch === 2 ? Save.d.cp2 : Save.d.cp; this.mode = 'title'; if (has) this.confirm = { text: `Start Chapter ${ch} again? Your saved progress in it will be replaced.`, yes: () => this.startNew(ch), sel: 0 }; else this.startNew(ch); },
+  startNew(ch = 1) { this.clearPlay(); this.mode = 'play'; if (ch === 2) { Save.d.cp2 = null; Save.d.lastCh = 2; Save.write(); Story.ch = 2; Script.run(gC2Start); return; } Save.d.cp = null; Save.d.lastCh = 1; Save.write(); Story.ch = 1; Script.run(gStart); },
+  cont() { if ((Save.d.lastCh === 2 && Save.d.cp2) || (!Save.d.cp && Save.d.cp2)) { this.cont2(true); return; } this.clearPlay(); this.mode = 'play'; Story.ch = 1; Script.run(gContinue, Save.d.cp); },
   openSettings(from) {
     this.settingsFrom = from; this.showSettings = true;
     const items = [
@@ -3302,7 +3464,7 @@ const Game = {
     if (this.mode !== 'play' || this.paused) return; this.paused = true; sfx('select'); Input.pad = false; Input.vt = {};
     const crew = Scene.bg === 'ship' && !Combat.active ? [{ label: 'Crew status', fn: () => { this.paused = false; Script.run(function* () { yield board(null, null, 'CREW STATUS'); }); } }] : [];
     this.pmenu = makeMenu([{ label: 'Resume', fn: () => { this.paused = false; } }, ...crew, { label: 'Settings', fn: () => this.openSettings('pause') },
-      { label: 'Restart checkpoint', dis: !Save.d.cp, fn: () => { this.confirm = { text: 'Go back to your last checkpoint?', sel: 0, yes: () => this.restart(gContinue, Save.d.cp) }; } },
+      { label: 'Restart checkpoint', dis: Story.ch === 2 ? !Save.d.cp2 : !Save.d.cp, fn: () => { this.confirm = { text: 'Go back to your last checkpoint?', sel: 0, yes: () => Story.ch === 2 ? this.cont2() : this.restart(gContinue, Save.d.cp) }; } },
       { label: 'Quit to title', fn: () => { this.confirm = { text: 'Quit to the title screen? Continue will start you from your last checkpoint.', sel: 0, yes: () => this.toTitle(true) }; } }]);
   },
   updConfirm() {
@@ -3319,7 +3481,8 @@ const Game = {
     if (this.confirm) { this.updConfirm(); return; }
     if (this.showSettings) { if (Input.pressed('b')) { this.closeSettings(); sfx('back'); } else menuUpdate(this.smenu); return; }
     if (this.mode === 'title') { Input.pad = false; menuUpdate(this.menu); return; }
-    if (this.mode === 'endings') { if (Input.pressed('a') || Input.pressed('b') || Input.eatTap()) { this.mode = 'title'; sfx('back'); } return; }
+    if (this.mode === 'chapters') { Input.pad = false; if (Input.pressed('b')) { this.mode = 'title'; sfx('back'); return; } menuUpdate(this.cmenu); return; }
+    if (this.mode === 'endings') { if (Input.pressed('left') || Input.pressed('right')) { this.endPage = (this.endPage || 0) ^ 1; sfx('select'); return; } if (Input.pressed('a') || Input.pressed('b')) { this.mode = 'title'; sfx('back'); return; } const tp = Input.eatTap(); if (tp) { if (tp.y > 140 && tp.x > 200) { this.endPage = (this.endPage || 0) ^ 1; sfx('select'); } else { this.mode = 'title'; sfx('back'); } } return; }
     if (this.mode === 'credits') { const L = this.credits.lines || CREDITS; this.credits.y -= dt * 16; if (Input.pressed('a') || Input.pressed('b') || Input.eatTap() || this.credits.y < -L.length * 13 - 10) this.toTitle(true); return; }
     if (this.mode === 'play') this.updPlay(dt);
   },
@@ -3395,14 +3558,15 @@ const Game = {
   },
   drawEndings() {
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H);
-    panel2(30, 12, 260, 156, 'ENDINGS');
-    ENDINGS.forEach((e, i) => {
-      const got = Save.d.endings[e[0]], y = 36 + i * 34; box(40, y, 240, 28, got ? 'rgba(20,30,50,0.8)' : 'rgba(15,15,25,0.8)', got ? e[3] : '#37474f');
+    const pg = this.endPage || 0, list = pg ? ENDINGS2 : ENDINGS, got0 = pg ? (Save.d.endings2 || {}) : Save.d.endings, rh = pg ? 26 : 34;
+    panel2(30, 12, 260, 156, pg ? 'ENDINGS: CHAPTER 2 (2019)' : 'ENDINGS: CHAPTER 1 (2017)');
+    list.forEach((e, i) => {
+      const got = got0[e[0]], y = 34 + i * rh; box(40, y, 240, rh - 4, got ? 'rgba(20,30,50,0.8)' : 'rgba(15,15,25,0.8)', got ? e[3] : '#37474f');
       txt(got ? e[1] : '? ? ? ? ? ?', 48, y + 4, got ? e[3] : '#555', 8.5); txt(got ? e[2] : 'Not found yet', 48, y + 16, got ? '#ddd' : '#555', 6.5);
-      txt(`${i + 1}/3`, 272, y + 4, '#607d8b', 6.5, 'right');
+      txt(`${i + 1}/${list.length}`, 272, y + 4, '#607d8b', 6.5, 'right');
     });
-    txt(`Chess wins vs Boyd: ${Save.d.chessWins || 0}`, 40, 140, '#64b5f6', 7);
-    txt('tap / B to go back', 160, 156, '#777', 6.5, 'center');
+    if (!pg) txt(`Chess wins vs Boyd: ${Save.d.chessWins || 0}`, 40, 140, '#64b5f6', 7);
+    txt('B: back', 40, 156, '#777', 6.5); txt(pg ? '< Chapter 1' : 'Chapter 2 >', 280, 156, '#ffd54f', 6.5, 'right');
   },
   draw() {
     const v3 = this.mode === 'play' && (View3D.on = View3D.active());
@@ -3419,10 +3583,11 @@ const Game = {
       if (FX.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${FX.fade})`; ctx.fillRect(0, 0, W, H); }
       if (FX.flash > 0) { ctx.globalAlpha = Math.min(1, FX.flash); ctx.fillStyle = FX.flashC; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
       UI.drawCloseup(); UI.draw(); Mini.draw(); UI.drawBoard(); UI.drawToasts(); drawPad();
-      if (!Mini.active && !UI.board) { drawPauseBtn(); if (this.testing) txt('CHAPTER SELECT', Input.P.x - 4, Input.P.y + 5, '#80deea', 5.5, 'right'); }
+      if (!Mini.active && !UI.board) { drawPauseBtn(); if (this.testing) txt('CHAPTER SELECT', Input.P.x + Input.P.w / 2, Input.P.y + Input.P.h + 2, '#80deea', 4.5, 'center'); }
       if (this.paused) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H); const n = this.pmenu.items.length, h = n * 14 + 26; panel2(92, (H - h) / 2, 136, h, 'PAUSED'); menuDraw(this.pmenu, 98, (H - h) / 2 + 21, 124, 14, 8); }
     } else if (this.mode === 'title') this.drawTitle();
     else if (this.mode === 'endings') this.drawEndings();
+    else if (this.mode === 'chapters') { this.drawTitle(); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); panel2(40, 46, 240, 82, 'NEW GAME: PICK A CHAPTER'); menuDraw(this.cmenu, 48, 68, 224, 15, 8); }
     else if (this.mode === 'test') this.drawTest();
     else if (this.mode === 'credits') {
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
@@ -3459,18 +3624,23 @@ const TEST_PARTS = {};
 Object.assign(Game, {
   testing: false, testBak: null,
   openTest() {
-    this.mode = 'test';
-    this.tmenu = makeMenu((TEST_PARTS[1] || []).map(([label, cp]) => ({ label, fn: () => this.startTest(cp) })).concat([{ label: 'Back', fn: () => { this.mode = 'title'; } }]));
+    this.mode = 'test'; this.tch = 0;
+    this.tmenu = makeMenu([{ label: 'Chapter 1: The 2017 Saturn Incident', fn: () => this.openTestParts(1) }, { label: 'Chapter 2: The 2019 Retrieval Mission', fn: () => this.openTestParts(2) }, { label: 'Back', fn: () => { this.mode = 'title'; } }]);
   },
-  startTest(cp) {
-    if (!this.testing) { this.testBak = { cp: Save.d.cp, lastCh: Save.d.lastCh }; this.testing = true; }
-    this.clearPlay(); this.mode = 'play'; Story.ch = 1;
+  openTestParts(ch) {
+    this.tch = ch;
+    this.tmenu = makeMenu((TEST_PARTS[ch] || []).map(([label, cp]) => ({ label, fn: () => this.startTest(cp, ch) })).concat([{ label: 'Back', fn: () => this.openTest() }]));
+  },
+  startTest(cp, ch = 1) {
+    if (!this.testing) { this.testBak = { cp: Save.d.cp, cp2: Save.d.cp2, lastCh: Save.d.lastCh }; this.testing = true; }
+    this.clearPlay(); this.mode = 'play'; Story.ch = ch;
+    if (ch === 2) { const c = Object.assign({ state: testState2(cp) }, cp); Save.d.cp2 = c; Save.d.lastCh = 2; Script.run(gC2Continue, c); return; }
     Save.d.cp = cp; Save.d.lastCh = 1; Script.run(gContinue, cp);
   },
   drawTest() {
     ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, H);
-    panel2(34, 8, 252, 164, 'CHAPTER SELECT');
-    txt('Jump into any day or part of the story', 278, 7.5, '#80deea', 5.5, 'right', null);
+    panel2(34, 8, 252, 164, this.tch ? `CHAPTER SELECT: ${this.tch === 2 ? '2019' : '2017'}` : 'CHAPTER SELECT');
+    txt(this.tch ? 'Jump into any day or part of the story' : 'Pick a chapter', 278, 7.5, '#80deea', 5.5, 'right', null);
     menuDrawScroll(this.tmenu, 40, 29, 240, 12, 7.5, 10);
     const m = this.tmenu; this.tscroll = { up: { x: 258, y: 26, w: 26, h: 20 }, dn: { x: 258, y: 140, w: 26, h: 20 } };
     if (m.off > 0) txt('^', 271, 30, '#ffd54f', 9, 'center');
@@ -3486,7 +3656,7 @@ Object.assign(Game, {
   Game.update = function (dt) {
     if (this.mode === 'test' && !this.confirm && !this.showSettings) {
       this.t += dt; Input.pad = false;
-      if (Input.pressed('b')) { sfx('back'); this.mode = 'title'; return; }
+      if (Input.pressed('b')) { sfx('back'); if (this.tch) this.openTest(); else this.mode = 'title'; return; }
       const tp = Input.taps[0];
       if (tp && this.tscroll) { if (inRect(tp, this.tscroll.up)) { Input.eatTap(); this.tmenu.sel = Math.max(0, this.tmenu.sel - 1); sfx('select'); return; } if (inRect(tp, this.tscroll.dn)) { Input.eatTap(); this.tmenu.sel = Math.min(this.tmenu.items.length - 1, this.tmenu.sel + 1); sfx('select'); return; } }
       menuUpdate(this.tmenu); return;
@@ -3527,6 +3697,60 @@ function menuDrawScroll(m, x, y, w, rh, sz, rows) {
 
 // ================= FACES: low-res crew photos from the original 2017 video (24x30 RGB) =================
 const FACES = {"boyd": {"w": 24, "h": 30, "d": "qFgsqFgsqFgsqFgsqFgsp1gsqFgrqVgqrlkqq1otp1kvqlovqVovq1otqlgrp1gsp1gtp1gtqFgsqFgsqFgsqFgsqFgsqFgsqFgsqFgsqFgsp1gsqlgrrlkrqFkuoVo1jFQ3eU87Y0Y4aUMvXz4ubU5BolkwrVgqrlkqq1gpqFgsqFgsqFgsqFgsqFgsqFgsqFgsqFgsp1gsr1kqn1cwflA5Z0c2XT4uTTUoTTEhVDQkUTInOR4UPiwlW0c9hVM5gFU8k1w+qlgrqFgrqFgsqFgsqFgsqFgsqFgsp1gsrFosilEyY0U4Xj8wVTMeRCMSSCYWVjYoXj80VTUrSTAlWz4veFVGfFxMfWBOdFxQgVhDq1grqFgsqFgsqFgsqFgsp1gsrFkqllMuTz01aUUvb0YsWzUhTy4dPyITOBsOMhYMPCIWUjgtVzkvcE07hFtEhVlBjF5FbVA/gVQ5rlksp1grqFgsqFgsqFgrq1svdE89dlA9f1U9ckwyakMsSSgXOh4NLRQHJBAGKhYMLRULQSUbSSwbYz8pbUUudEsycUswVzwphFQ5rFksp1gsqFgsrFkrjFAwXUEzflE6d0w2cEgxYDslQR8PRCUUMRkLLBYOLBUNLxQMNRgMOx0MVjMddEsyXjklZ0IvakIpTTotlFY2rFgqp1gspVcuQSUaSSoYbEQsdEs0bEQuTSgTWDUgSSgVOhsLRCUWOh0OOhsMQyEQUi8dWzQgXzghdkw0aEEsVzMeTTEdbkgzrFsup1csTywdNR4XaUUwakQqbEMtd0w2YjolakIsZj0oVy8aSiIORx8MWTAcaj0obT8pglM9bEAsXzQgZT0mTS0YTS4YTzYnn1gxq1grLh4WRCsfTyoWZTojfE43eU04dEs0cUgwcUYvbkMqcEEmdUImjFY6ll1CgEgtklxBqHNcXTEcUisUUzMdSSkUPykbhVA1rlorPCUZQCQUSiUVc0UwlWBJc0cwcEYwbEEpcEUugFI5h1U5kFg5r3FStXZYjFAzm2FEu4BngU02UicQSicSPCAPNiEVdUkzsFssMhwQPR8SUygXf006cDwlXzQedko1c0Quek03glI6kVo/o2VHundYtXNUj1AyoGNGxIVtoGVOajkgRCAMOBoOKBULeU01sFssLhkQNBkNYDIehE05USAMVikVe0oydEMrajsjgEszqGpPqGZJx4Rlr25PmVo7rXBUzY13jVI9WigNQyAONxgKKBgTmVg0rFkrNSAaOh4RXTQdmGBKbzglXSoVdD4oXioTdkEqq29au3hgsmxRw4BiqGVGpGRHyIt0zI98jlRCazopQB4QJg8FTC4jqlwxp1UoWjotQyYXRx4JjllFjVE7XSUObDMdpmxX1ZeE3KCLx4ZwyYZu2Zh/zYpy4KGN46qY0ZaEvIFvtX5tYzYnDgAAXjknt2Q2qVwymnVoKRMIgVVDm2RShko1i086tXdg4aKO6qyZ3Z+K0I1525qGyI16tHxrtYFuvot5vYd1sHlnrXhqZUE1KBcUgmlj3qiU3KWQzqCRRDMwlGlds39xvYp9u4l9pnFmn2lcu4Jx36KQ6KqYyI9+oG5gh1hNgVZKjV1TlWdcj2JYiGhhWUI+flVLmGBVy52O5a+c26iWjnt4fWBYjGFYlmleiFtTcEtEhV5Wpndow5SE1aWUsYFyroJ1pHlyZUtFfVxTiFlPqXxwsX9ygk9Ak15OsmlexZSH46+a3q2cd1VRdlVLiGNYiV5Sl2tldVpTqoiBxJiPvY5/3KeXuId5zqGT06KUzZyNxJeIvYp70JqLwIZ1hU88omRUt3hu0p+O466b4K6dk25qhFtTpntvt4Jxy5iL2q2h2qyjx5mPw4p55KSTxY5+1aCR6bOm6bWr5LGk2aGS0JOFsnZnmmVWt3Bgun9y2aiX4quY5K2ZyZ2RnGtisn1u0pKB3Z+Q5rGi5rapwop8yoZ356KRyIp3zpKB6bSk6biq5rGh3aCQ0JOFpmtcoG1cwH1uomti5LCc36qX4qyY2aeXsX1yrXxuypOD3qCQ46ub2KKTtXZl1Y5/8qmczIJxxYNx26CP05aH1JaHzY1/xIV3omhYrXdkw4d2n3Jn466b36qX4auY2qmYt42DqHJktXxtwYVz1ZeD2JqHvXxr05GC77CixH5uvHhn7LCd7LSh5KeV1JOEvX1uqnFgYz0yp3hq8bql3qmW4KuY4KuY4ayYz56Qq3tutHtq1JKC6KaT6KqWwoR0hEo9omhbkldHr25c7K6a77ij46qY1ZaFvX5upm9eTjUswpaG5q+b36qX4KuY4KuY36qY6LCcyZ2Pp3Zpyot536OS5q2Z2puIyYt74KOU4KeV5KeU66+c67Gc4aeSy5B+uH1qlGFQoHVn57Cd36qX4KuY4KuY4KuY4KuY4KuY3KmYpXluvoRy1puK3qKP4aiR3qaR4qeV1ZmK1JyM26aT4KaS2Z2Jxox6snhmiltMuol45rCc36qX4KuY4KuY4KuY4KuY36qX5a+cuYx+rXhpyY+A152MsnhnnVFIuWZht1xYqlRPx4Z73KaTypR+vINvo2tbjmRSuod14q2b36qX4KuY4KuY4KuY4KuY4KqY4q2Z2aaUpXhst4JxzJiHwYJ0w2pm1Xp31Hl0z3hw1I6AzpaCwY12rXZkmGlYqHxosn1q4q2a4KuY4KuY4KuY4KuY4KuY4KuY36qX5a+bx5mJo3hqtoVzu4Nwv4JvwYJyyox8zJOBypJ8zZaAtIJtoHFgr4VztIFtsXpm3KmX4ayY4KuY4KuY4KuY4KuY4KuY4KuY4KuY4ayZqYB1qHxuvIh12KGL67Sg6K+d5q6b36iSx5N9rHxquYt6u4x6uoNwsnlmz6GRzqSU46yY36uY", "hair": "#a8582c", "skin": "#e0ab98"}, "chris": {"w": 24, "h": 30, "d": "blI2blI2blI2blI2blI2blI2blI2blI2blI2blI2blAya04wbE8xblAyblE1blI2blI3blI2blI2blI2blI2blI2blI2blI2blI2blI2blI2blI2blI2blI2blE1blI1b1EzbVE0cV1Je2hWd2RRbFxLbFM6bVE2blAzblI2blI2blI2blI2blI2blI2blI2blI2blI2blI2blI2bVI2cFM1b1Q4bVQ7a1dGYE9Ga11Ye2lhlYF2j3xxeWhbZ11VbFpGcFQ4cFI1blI2blI2blI2blI2blI2blI2blI2blI2bVI2cVQ2ZEw3WEtFW09IVEQ9SDYuUT4yPisgQS0gZ09BjXRkgGtcXU9HWEtBZlE6b1E0blI2blI2blI2blI2blI2blI2bVI2cFQ3YkozS0A8T0A3PSogJhYMJxoQLB0UJBgRJBkTPS0oUkE1V0I0RzInMyYfV1FMcVlCblEzblI3blI2blI2blI2blI2b1I2blI3PzYwOSshNyUaKxwTHBEMKRwVMyQbMyQdMiQcLB8WJhgSOCoiUEE3VUY8TEA6X1FJcVY8blE0blI2blI2blI2bVI2cFQ3VkQzPS0lQC4kQzEnNyggOCokQTAnQS8lOSceLx4VJRcMNCQZMCEXPS4jU0U7VUc/TD82X1NKcFU7bVE1blI2bVI2clQ3XEcxSTw0dF5ObFVJW0U6U0E1UD4wWEU5YEtBUj4zMR4UMyEVOioeKhsQKBgNJhcLKh4WQzUuXlJPcF1NblAzblI3blI2b1I0T0AxZ1VIaVBBfGJQeV5OZ1JAYks8Z1A/XEQyY0o4clhHYUg1SzQiTTcmRjAeKxkKJhgQIRQMOiwkX1BHb1Q6blI1cVQ2XUo5TD01LRsNPCUZXkU0X0UzYEY1W0AxcVRCh2RQq35unnFeg1lFhl9LjWdSclA6UzkmWT8wJxcMIhUMTD42cFY+bVE0cFI0XU5BUkE4LhsLZko3clFAo4Jxp4Bwc08/k2xb2qqX6bqpyJuIx5uH1KWRzZyIp3ljmHJfhV5KRjMkIBQMNyoiaFRCb1I0cVQ2V0Y3Tz0yYkUyr4dz27Cf88i59c6+5r2u5rmp7sOx8Mi28cq47cez47qn1aSSwJB6tol0mXJdZ08+KhoRLSIcYVJGcFI0dFc5TjwuTjwxpoNvxZiF16mW47Wk68Sy78i48si37sWz6cKw576r57yo4bSh16eUz5+KvY96qX5qbE48MR4TNysjYVFDcVM1clU3SjcoTz4yuJF/y5yI2qmW57Wj68Gu7sSy78a07cWz6sGv67+s6byq5LWi36yZ16aQxJR9p3lmZEQxPSscOCwgXk09b1I0e1w/VEExRzQprINz1KSS4bGg6buq7cGw7L6u7cKy7MGw6b6r5bim6Lmp6rqp6Lel3qyWx5N9pXViY0EuQi8gNikeX009eVs+5rWhfWJXNCAXq4By26qZ5rin4rKi26yb26ud3a+f3rCe16mWz56MzpyK0J+L3KyY3a2XypaArYBshl9MQScYMiMaj3No47Of8L6qiGpiQC0ns4h9uo5/y6KTt4p7pXZmoXVj0KGP772r3KmWpXNkj2NUgVhIk2panHRlglpLfllLeFRHQCUYIxcMlnxy77yo5rWjw5mIOSsnbFVNj25mh2VfYkI+TDQwak1Ig2BVmXNpf1tRh2JZgmJaUT44RzYxZ0hBb05GMRoUMyIcMiEdTDsyqY+J3bCg4rOg0KqgSzk1Tzs2hGBYelVLimtneWRhq4eDd1hQVz02WUA8r4x/soV6sYyGvpuSrIR4nnVmlG1hoXZobkw/sX5wlFBDpnZuzaWYj11UlWBWgl5VonRm1KaV47ip16uh26uhiGde3bOkm3Rkontr2q2d3K2g57Wm4a2dw5B9tod3r3tof1ZDwod4o1dKo2JVs5GKikg9uHhtlWpgx5GC67Wj6rqq98i516mdimRb6ryvwo9/i2BR88i3+MW1876t7bSks3trtoV0q3ZkjF5NpWVWtmpclldKyqGUtXZry4V2o3Rrqndr3qmZ47Ok3KydnnFkvI1/88Gx3aaWp3hmlmxbwZCBx5KEsHlssnptxIl5oW9dqHZos3FitGlcrn5w4rShwpKHxX9yvIh5tX10qnNru4qBoXBmmGZZpnNko29el2RRpHFfmGhYsn9v0pqN1JqMzY6Bu31tnm5gr3trunVnxo1/6byp4rKf0qiZvouDt4Fzx4yB46ab5q2gxI1/yZiLsoJ0uIt8tot6tYZ2zJqLzJeI4KOV3J2Pw4R3s3dom2tetYBvuXpn2amY37Ge37Ce3rGevJSNtoJ4rHhsw4l+uX9xw45/5bao5LOk47Kj3q+f0J+P06STzZ+OvId2voNztnxurHdpnXBjtn5vxIt74LKg36+d3rCe4bKfyaCTsoF2onRotIF1wY19rn1sjV9TnWZXuH9vv4d4rHpqg1REkGNSzZ6LzZmIuoN0qndpr4F04bGf37Gf37Ce37Ce37Ce37Ce47Og1KmZo3pzvot+366czJyKiVRLqXRn2baizaWTtINznGdXxpKE7cCr2aeXvYZ3qXZoxZeG5LWj3q+d37Ce37Ce37Ce37Ce3q+d4rOhtIyBsYJ116eW7sGv1aKWwXtyy4N7yH51yHhwzo2A5LKi6b2r0aKQuoZ2rXptvpSF36+e37Ce37Ce37Ce37Ce37Ce3q+e4rOg0KWVpHtyz5+Q37Oi1KaVyJaGypKEy5KFzZiJ0KCP3bGf4bWixpmFqnxptol6rId74LGf4LGe37Ce37Ce37Ce37Ce37Ce3q+d47Shso2FsIV50qWV4ral4LSk67+u67+v4rOj6Lek4LCcyJqHrIFxroJxuI+Aonxuzama16yc4LCe37Ce", "hair": "#6e5236", "skin": "#dfb09e"}, "anthony": {"w": 24, "h": 30, "d": "x5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcyZxZypxXy55ZzZ9bx5xdxptcxpxcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcxpxcxptcx5xbyZxZuppquZ52sJNqqY1jx5tZzJ9by55ayJxbxpxcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcxpxcy55czJ9byqBfpI9vnIuEjnhogmtbi3dur5RzrI1hr5JqxJ5iyp1ax5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcx5xcyp5bsZFhqIxqh3VfXE5CfV9JfF5DgmRJm3xhjHVdjntoe2ZWmop5pItsyZxYx5xcx5xcx5xcx5xcx5xcx5xcx5xcxptczKBdmoNjdGZfhm9idFxLbFRAZk48hm1ae2JPYkk2iGxTtZl+pIZre19IindorpV0xppZyJxcx5xcx5xcx5xcx5xcxpxcyp1buZVeaVtUgWRUdlhDVz0sTjYmNRsNXkUyblVAXEIxd1xIfGBKq5B3tJd/lXdfl4N2q5Jvyp1ax5xcx5xcx5xcx5xcxZtc0aNejXpceWNSg2JJVjUdPyIPSTAfOh8RRCoXb1M7bVE9RSoWaEszg2VJm3xfk3RbkHNagWxdn4VhzaBcxptcx5xcxZpb0aNfkHZQbl9Uo39dh2BDZkAnUjEcVjsoRSkYTzMgZkkyZUcxXUAqa0wxiWZHimpKiGpMblE7XUArc15PpYlgzJ9cxptczaBdqYpbRzkxoH9hs4dimWxNkmRKflQ+b0szXjolcE04ck01eVM5i2NHgVk7kmpKl3NRbk80elxFb1Y/Zk46eGdUxp1eyJxc0aRibVc/aVA/p4FgoXJQvIVmxYxvp3RYlWhLfVI3j2ZNh15DlmpMuYhnsYJgqXxaqH9cckw0fFxEkXRZWkQtcmBPpIddzaBcroxdc1xNgF5Dh1w7t4Zk1Jp61Jp6u4ZiuIdknm9OrHtZr39cu4po2aSEyJRyuIdjrn1bpXZYglpAkHBVYEcuX0w9jXdbz6Jdnn9Xdl1Mgls8nG1MwYpn2p9+wYdmx49uyZRyvotnwItnw4xpyZVy4q2OyJJxuYRhp3RTo29Oo3VYhmhKYEYuTjkor41bzJ9dmntSZk08nnhYrn9dwoVhtnZVun9g3KKFuIBhyJBt26SF2aOGtXxZ4KqJ26SEs3hWq3ZVlmRCnnBQf15AVjwmTTglvJRZyp5dmn1Ua1RElG1PpndXwIJhuHdZ4aaL1Jl/05l936SG7rqi9cazz5Z4zZV25KyQz5Rzq3VVqHNUkmBDck4zaE01STYlknhU0KJdnIFdXkk7gVg9q3pdzpR66a+Y8L2m8sCq+Mq06rum8MKw9My78MKt0JyEy5V9zpl8uIRnq3ZanWhPb0YtYEQsQy4fhGtL0qVkqIl9RTImf1Y/rntkwop00ZuHwY58x5iG5Lem8MSy78Sx5Leluot5qndizJeA16KLtIFqoW1Wo3BZc0YvRy0XRCoXbVpN3a6Wo4Z8NyYee1E/qXlmv4p416GQzZmJuYZ1wpF+5rai7sKuz52Ls39szJiFz5qHvIRysXtoonFbpnVehlZATC0ZTSwZeFxT366bzaGPTDYsd04/r4Btr3xsq3dnnG5elmpZonFf2qmT9sm1vIp2oWtWlnBgWUM6d05BmWJRs4JrrXtjjFxHWTombUAugWNa262a5LGdaE9JdE0/uoh1mmdWhVdHaE5EeGJarX5wypeB7L2ptIJtv4lzvI59ooBztop7wo15z5uDt4NrillFXT4qkVtLoXds3q+a6bSeoHtwdVBCxI95zpaCzJqIy52NyZmL0JyKxI954KiUuIBr05yI2J6P3aST4rCc4K2W0JmAtH1lh1VCjGNPn2RVwY5+6LOc5rGZyp6PiV5SuIJt3aSQ57Cd5a6d6bOj1KCOxo555aqWu4Br1JuH7bim7bil7bij4ayUzpZ8r3dhiVtIrnpnl1xNmXFn7Leg5K+Y2amXpHdusntl1puH6rKd8rup9sOy2qSTy5F+67KfwYNwz5SA+MKv872q7rak4KeTzJF5pW5ajmNQtH1rp3JgtYp66LOd5K+Z26qWu5OItIFtz5SC6a6c9sCw9MCwy5KB0piG+8Gzw4d1snlj5rCd8buo6bGf3KGNwIVtoGpVhVxJrnxq5K+Z6rWe4a2X4a2Y5rGZyp6PpHdpwYV04aOS7rWk2J+Nr3Vjn2dYuYN1kFlInGNRxY573aaU3qWUyo15sHRenmpWdVBAzZyI6LOd36uW4q6Y4q6Y4a2X57Kbsol+p3JlzpOC0ZeGyI98zJeEq3lriVtOonBgwox70pyIzJeFy5SCvIJwr3VjmGdXqn5s6bWe4KyW4q6Y4q6Y4q6Y4a2Y6LGayJ6PnnFluYJxuYRywYx4z56K1KCO2KKR0ZyIy5aDsYBusIFt0J+HypSBs31sl2ZX1KKN5bGb4a2X4q6Y4q6Y4q6Y4q6Y46+Z3auWonlsvYt42KaQtodyeEY8lF9RuIBwr3lpl2VXgE1Gt4d24bGWzpyFqXRjuYZz6LSd4a2X4q6Y4q6Y4q6Y4q6Y4q6Y4a2X5rKbtIp7rHxr3qyW6rymvIB3wHRu04+G0I2Eu25ozYV+6bWk262VvYp0sntp0J6J06KN5LCa4a2Y4q6Y4q6Y4q6Y4q6Y4a2Y5bCZ2KeTn3RnxZN/3a2Uz5mHwn1yvm9ov3BqxX92zpaE2KmS0KKMqXllyZaCs4Zz0Z+J6bOc4a2X4q6Y4q6Y4q6Y4q6Y4q6Y4a2X6LOcw5WEqHxs0aCH36yW16aU3KqZ3aqZ3KyZ4rKb1qWNs4ZxuYp1yZuHn3VhwZWCz6aW46+Y4q6Y4q6Y", "hair": "#c79c5c", "skin": "#e2ae98"}, "ahmed": {"w": 24, "h": 30, "d": "FhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQZFhQaFhQaFRMZFRMZFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFxUbFxYcFhQaFxUcGRcdGRcdFhQaFRMZFRMZFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFRMZGxohHBwhHBoeHRwhHBwgHh0iHhwgHhwhGRgeFxUbFRMZFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFxUcGRgeHh0hHhsgHBseFhUYHBsdISAjFRQWGhkcISEjISMnGxoeHBshFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhQaFhUbGxwiFhUaFxYaFhUZDg0RCAcLDg0QFxYZGxodGhkcGBcaFxYYGRgbFBQYHh0iGRceFhQaFhQaFhQaFhQaFhQaFhQaFhQaFxYcGRgcDxAUDQwPDAsOEg8TEA4RFRQXDw4RERATDQwPExIVERATCAYJFBMUISAlGhodFRQYFxYcFhQaFhQaFhQaFhQaFBMaFBQYFhUXFRQYEA8SDw0REA8SDAsPDw4RCAcKDAsOCwoNFhUYFRQXDQwPFRQXGxoeDw4RFBQWGx0iFhQaFhQaFhQaFhQaFBMZEQ8TDQwPERAUDQwPCwoNDQwPCAcKCQgLCgkMDAsOCwsNCQgLDQwPDgwPDAsOBwYJCAcKERAUEREVFhUaFhQaFxQbERIXERAUEA8TDAsODQwPDQsOCwoNDQwODAsODQwOCwoNDw0QDAsNCwoNDw4RDQ0QCQkMBgYJBgUIEREUEhMWGxsfFhQaFxUbEBEWDQ4RDw4RDgwQDQoODg0PCgoMCQkNDg0RCwsOCAkNCQoOBwcKCgoNDQwPDA0PBwgKCgoNBQUICQgLDQ4RFRUZFhQaFhQbDA8VCgkNEA8SCgoNBQYJEQ8QJiAgLCMlHBcXHRgYNSgkMyUgKB4cGhUUEAwLBQUFBgYJCgkMBQYJBwcKCQcKEhEWFhQaFhQbDA4TDAsOCgkNFRETNCcjWUI4dllKg2RWcVVKblFFd1E/dEo4bUg3Xj8xPygfKxsTFw4KBQQIBwgLBwcKBwYJEBAUFhQaEREXDAwSDw4RCgoNPi4lZUEufFRAlW1ZnnZlmnBhkmZWilxKglVBfFI9b0c1WTcmTS4eNBwRCQYGCAgMBgUIBQQHDQwRGhcbGhYbDg0SCgkNHhgYUzYnaD4riFxKqn1sr4NzqX5voHJimGdTkWBLiFxIck07WzwrUDEfPSESFw4KBwgKBwgKBQQHExMYVTcqWjotLiAcBAYKKR8cXDgnbEEujWBMr4JvtYh2soZ0p3Zjn2tUlmJNiFhGd049YUAwUDEfRCUWIBIOCgsLBQYIBwYJEBEWWjosYD0uOCgiBQgNKxwZYTklb0IskWNMsYJsvY16uop1qXVgp3FZoGpSlWJNg1dEbEc2VTMiQyMUHxAKCAkJBggJAwMHJBkXWjosXDstUTUpCgoNKhoYaT4qgFE5o3BWtH9mtoJprnlgqXJZqXFWpGxQoGxSlWZOeU87XjgnRSMSKxULCggHBwgKAgMHKx0aWjosXDstUzYqBwgMNyUfXzYkXTkqb0o6f1I7j1xBm2NGmmNDlV1BdkMrVi8aTi8fWjwuTC8gPyIRPyEUFQsIBgYJBAUINSkmWjosWzosVzgrExATOCYdUi4gZEY6Wj0wTSsaXzYhf080hlU2cEImUysUTi4daEk5cE88VTUjQyYVSigXIhEKAAIEExITT0A6WjosWjksXTwuHRcVPS4kYzwnZj8pYEAvTTEiUC4aflA4nm1SckguVTEacVFCUTkyOSAXQCITRicUUS8aKBULCQgIOSUYPCYhWjosWjosWjstIRgUTjkuVCwXOiUcKiEgQTQyak5ChVQ9tX1jeUkvZUIwfmZfQTU0PDAtMh4XUDMkWzcjOx8RPyojXjopRy0jWjosWTosXTwtUTQnXDwucUUzXj4vX0Q3c1dOg1pJlF0/rm9PfkkpfE83eVJBbUg4dE08d1A9bkg1VzIhVDMkXj4vWjosXDwtWjosWjosWjosWjotYjsqhVI+pG1Wn3BcpHNmjlc/m18+t3VUfEAkg1E3n2tRl2FGm2VKoWpPekowVzEfWDgqYEAxWzosWjosWjosWjosWjosWzsuXTorgk00tXZavIRvvIRykVdAq3BS05N0klY5dkYsqnJXsnVVrG9QqGxOeUYpWjUjWjstXDwuWjosWjosWjosWjosWjosWjosWTksd0guqW1OwYdvr3Vegk43ckQxiVQ5YTIdXTUjmGRNt3petHZYoGVHckEoWjkqWjotWTosWjosWjosWjosWjosWjosWzosWDksaEEunGBBtXpfrXZdlGRPfVNEgFdFcUo4d008lGFMoWZPoWRKjVI4ZTsoWTosWjosWjosWjosWjosWjosWjosWjosWjosWzosVzkrfEozn2ZLpG9blmFPnmtVpnBblWRPhFZDfE06fU04f0w2cUIuWjosWjosWjosWjosWjosWjosWjosWjosWjosWjosWjosWTosWjkrcUUyb0MzZj4scks8dEc6aEEyWjcpRSUZSCkbYz4uWzosWTosWjosWjosWjosWjosWjosWjosWjosWjosWjosWjosWjosWTosWjorSy0hUzYslmRftn17pm9rfk1GVTQrX0E3WzosWjosWjosWjosWjosWjosWjosWjos", "hair": "#16141a", "skin": "#5a3a2c"}, "callum": {"w": 24, "h": 30, "d": "LiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQfLSIeLSIeLSMfLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiMfLiMfLyYiMysoMyspMCckLSIeLiUhLiQgLiUhLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLyQgLiYjMCspOjQ1Pzc2NiwqNjIvNC0qLCEcLSIdKyEcLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLyQgLyUhLiQgMSwrLygnIxkULyYhLSQeKCAaMSwoNTEvNzAvNC0tOzQzLiMgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLiQgLyQgKiIgKyYlKiMhKSAcLiMeJBoWHxkTGRELEQsIJB8bNSkkQjk6KSMiSUZHSEZHLSIeLiQgLiQgLiQgLiQgLiQgLiQgLyQgLCMgHRsaIxsULSIcOC4oNSslOzAqMiolIRkWGRQRHBYTKyEdJRkVJxwWHhgTOjY0MyonLSMfLiQhLiQgLiQgLiQgLiQgLyQfJyEfMSglMichIRgSHBMNJx4YKCAaFxEMFRAMIh0aIRsXLSQgOi8qQTYwRTcyJRkTKCAcMScjLSIeLiQgLiQgLiQgLiQgLyclLyYjKiEaHBUQGREMJyAbKSIeEwwKBwUCDQwHFhEOFhANFQ4MMigkOS4oOSsnQDMuOS4nMysnNS8tLSIeLiQgLiMfKyUkJyAdLSIaHhYPEA0JEA0KKCEcHBUQFhENDwsIEA4KDwoHEw8LDgwIGxUSJR0ZGxMPJBsXPDAqJBoUKyYjMSckLiMeMSwsJSMkGxMOFQ4JGxMPFxEOEg8MFxENGhMOGxUPEg0JDwoIDgoHFBANEw8LIBwaGBMTJR4bJB0aHhcRIhsVGhMOMCopLiQgNi4uIBkXJB0YGhMOHxgTHhcTHhcSJx4ZHBQQEAoGBwIADQcFFxENGRMQFAwIIBkXHBYUHhcVHRYTDgcDGhQQEQoGIx4cMCYhLCgpGRIQKyAcJBoWGRENLCAbMCEcKBsXHxUSGBAMEwsJKhwYOCcjJBkUHRYRKSIeLickFQ4NEgsKFA8LEAwJCgUCKCQiLyUgLSYnJB0dKB0YKR4aOSokRDMsMSIaIhYSIhkUJhoWMyQeUz42Vj01MB4XIBgTLSYiKiMfIhoYEQkHFA8LJSAdHhYSKCUjLCIeKCAfGBANFw0JJBgUQy8oTjgvPiwiIhoVIBYTPiolYko/ZU1CXkI5SDAoLh8YKSAbHhcSGRIPEQoICAMCFxIPKSAdMi0sOi0oNiwoFw8OEAYCFgwJLx4XRC4mPiokHBALHRANXkM9iGRZdlZKhWRYcVBGRzEoMCMbIRgTCgQBDwkHBwMBCQQBEQwJLikmzaGN0qaRQTQzCAIBFgsHQi4nSC8pNSEcRC0makxGelZNgltPmXNksYd3pHlrbk1BOiUcIRMODQQDEgsKDQgFCgQCEw8MpIV22auV57aeoIBzEAoMKh0XXkU/MhcTKBMMUjkupH93mG9hhFtMuY5+pHhof1ZHWDYpMhsSHAwJJBcUMSIdDgcECAYCIh8dx6GO2KqU3K6Xx52JGRESYEtHcFFLfWNfe2FddVxUjWxiv5WEvJB9soZ0jmVYfVxRgWNac1lRRjEtZExBcldMEQgGAwMCSzkz4LKc2KqU4bCZxJyHMi0vgWloq4uGv6CYqoiBpoN5rIl6x5+N26+dwJaDupKIq4d+pX91n3lwkXFpi2xifmRbKiAfAAAAW1BJ6Lmh2quV1KmVrYuCi3Nwc19cmXlzeFlVOyYlQS8plXhssIt7v5SDqYBxpH12dVdUKx0ZTzo1dVZMfF1Xa1BIPSwoWUM+f15YtIt/4LCYuJSHkl5Yq3dsdFlShWJVlHNsnIGClHl3vJqTtIx+1aSSp3lrpoB1r42GnYF8mHx2f2BTjG1hhmNTOyQbnXNqpWlceEM93q+YvZeJxomBu4FzlHBlp31uwZeH37Wt0qikzKOaw5WE2aOLtYFvu41/0aKX262iy56Qsot4q4V0iV9MdldJw5WDtntto2xh26yVz6aTyJSJtXZmpnxwtYt70aCM4bam4ripx5iLxZJ/3qWRtH5pvI144bGf4rCf0qGPw5aDroRyg1pJnXRm2KqVuYJyu4d32auV2ayWvZCGwoV0rYBxuYt5xZeD0qWS06eVs4d1zZuI67SluYRwoHBdyZeEzpuGxZN9v496pnhkimNRr4Nxvox8q3NkypqG2KuV3K2Ww5yPypaJv4lzt4Zxx5J9xpF90qCQy52MkmRUonJlgFJEonJh1KCPz5uHx5R/tIFqm2tVpXxns4Z1pG5dvIp33bCZ2auV2qyV1KiTuZSLuIh5sH1q0JmE4q+Z5bSk06OTuYd3wY9/qHRkt4Jy4KqY57Ge0JyGsn9pnW9axZmEuYx4vIp12ayW2auV2auV2auV2qyV1KmUwZaGrH9uyZR/26mT4bGe2KiU5rWh7L6p4a+b1J+M2qWS3qmWyZR/rHhipndi2KuV3K6X266Y2auV2auV2auV2auV2auV3K2V2ayWpn1vu4ly0Z6HzJ2Iw5J+wo17wop6uYRyu4d0u4x3yJaCw5B8pHJdt4dz3K+Z2KmU2KqU2auV2auV2auV2auV2auV2KqU3K6YrYN2r4BuyJuFrIJuh1NLeDs4f0A+fUA9dz86oXBjw5eCuIl1o3JeyZqF3K6Y2KqU2auV2auV2auV2auV2auV2auV2KqU3q+YwZeHoXlswpaCzaGRvIB7xXl5zoGBxXt6u3l2yJSIxpyFrYBupXhm1aeS2qyW2auV2auV2auV2auV", "hair": "#2e2420", "skin": "#d9ab95"}};
+
+// ================= FACES for the 2019 crew and MASA staff: painted to match the 2017 photos (24x30 RGB) =================
+// Thommas, Marcus and Meshach weren't in the 2017 video, so their faces are painted in the same framing and soft style.
+{
+  const paint = (o) => {
+    const c = document.createElement('canvas'); c.width = 24; c.height = 30; const g = c.getContext('2d');
+    g.fillStyle = o.bg; g.fillRect(0, 0, 24, 30);
+    const sk = o.skin, hr = o.hair;
+    // neck and shoulders
+    g.fillStyle = o.shade; g.fillRect(8, 26, 8, 4); g.fillStyle = o.top || '#e9ecef'; g.fillRect(0, 28, 24, 2); g.fillRect(3, 27, 18, 1);
+    // head
+    g.fillStyle = sk; g.beginPath(); g.ellipse(12, 17, 7.6, 10, 0, 0, Math.PI * 2); g.fill();
+    // ears
+    g.beginPath(); g.ellipse(4.3, 18, 1.3, 2.2, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(19.7, 18, 1.3, 2.2, 0, 0, Math.PI * 2); g.fill();
+    // soft light from the left, shadow on the right and under the chin
+    const sh = g.createLinearGradient(5, 0, 20, 0); sh.addColorStop(0, 'rgba(255,255,255,0.12)'); sh.addColorStop(0.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.22)');
+    g.fillStyle = sh; g.beginPath(); g.ellipse(12, 17, 7.6, 10, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.ellipse(12, 26.5, 5.5, 1.6, 0, 0, Math.PI * 2); g.fill();
+    // hair
+    g.fillStyle = hr; o.hairShape(g);
+    // brows, eyes, nose, mouth
+    g.fillStyle = o.brow || hr; g.fillRect(7, 15, 4, 1); g.fillRect(13, 15, 4, 1);
+    g.fillStyle = '#f2efe9'; g.fillRect(7, 17, 4, 2); g.fillRect(13, 17, 4, 2);
+    g.fillStyle = o.eye || '#3b2a20'; g.fillRect(8, 17, 2, 2); g.fillRect(14, 17, 2, 2);
+    g.fillStyle = 'rgba(0,0,0,0.85)'; g.fillRect(9, 17, 1, 1); g.fillRect(15, 17, 1, 1);
+    if (o.glasses) { g.strokeStyle = o.glasses; g.lineWidth = 0.8; g.strokeRect(6.4, 16.2, 5.2, 3.6); g.strokeRect(12.4, 16.2, 5.2, 3.6); g.beginPath(); g.moveTo(11.6, 17.5); g.lineTo(12.4, 17.5); g.stroke(); }
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(12, 19, 1, 3); g.fillRect(11, 22, 3, 1);
+    g.fillStyle = o.lip || 'rgba(120,50,40,0.75)'; g.fillRect(9, 24, 6, 1); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(10, 25, 4, 1);
+    if (o.beard) { g.fillStyle = o.beard; g.globalAlpha = 0.55; g.beginPath(); g.ellipse(12, 24.5, 6, 3.6, 0, 0, Math.PI); g.fill(); g.globalAlpha = 1; }
+    if (o.freckles) { g.fillStyle = 'rgba(170,90,50,0.6)'; for (const [x, y] of [[8, 20], [10, 21], [14, 21], [16, 20], [9, 22], [15, 22]]) g.fillRect(x, y, 1, 1); }
+    if (o.extra) o.extra(g);
+    // a touch of noise so it sits with the real photos
+    const im = g.getImageData(0, 0, 24, 30), d = im.data; let bin = '';
+    for (let i = 0; i < 24 * 30; i++) { const n = (hash(i % 24, Math.floor(i / 24) + 7) - 0.5) * 10; for (let k = 0; k < 3; k++) bin += String.fromCharCode(clamp(Math.round(d[i * 4 + k] + n), 0, 255)); }
+    return { w: 24, h: 30, d: btoa(bin), hair: o.hairHex, skin: o.skinHex };
+  };
+  const shortHair = (g) => { g.beginPath(); g.ellipse(12, 9.5, 8.2, 6, 0, Math.PI, Math.PI * 2); g.fill(); g.fillRect(4, 9, 16, 3); g.fillRect(4, 9, 2, 6); g.fillRect(18, 9, 2, 6); };
+  const messyHair = (g) => { shortHair(g); for (const [x, y] of [[5, 5], [9, 3], [13, 3], [17, 5], [7, 12], [15, 12], [11, 12]]) g.fillRect(x, y, 2, 2); };
+  const sidePart = (g) => { shortHair(g); g.fillRect(4, 8, 9, 5); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(7, 6, 6, 1); };
+  const buzz = (g) => { g.beginPath(); g.ellipse(12, 10.5, 7.8, 4.6, 0, Math.PI, Math.PI * 2); g.fill(); g.fillRect(4.6, 10, 14.8, 1.5); };
+  Object.assign(FACES, {
+    thommas: paint({ bg: '#cf7a3a', skin: '#efc3a4', skinHex: '#efc3a4', shade: '#c99a7c', hair: '#c4561c', hairHex: '#c4561c', hairShape: messyHair, eye: '#3e6b2a', freckles: true, top: '#ffffff' }),
+    marcus: paint({ bg: '#5b7f86', skin: '#f0c9a8', skinHex: '#f0c9a8', shade: '#c9a384', hair: '#d8bd62', hairHex: '#d8bd62', hairShape: sidePart, eye: '#2f5e8c', glasses: '#2b2b2b', top: '#ffffff' }),
+    meshach: paint({ bg: '#3b2a4a', skin: '#5a3a26', skinHex: '#5a3a26', shade: '#3e2618', hair: '#120c0c', hairHex: '#120c0c', hairShape: buzz, eye: '#1a0f0a', brow: '#0a0606', lip: 'rgba(60,25,20,0.9)', beard: '#1a1010', top: '#8e24aa' }),
+    masa: paint({ bg: '#2c3e50', skin: '#e6b99a', skinHex: '#e6b99a', shade: '#b88d70', hair: '#a7a9ac', hairHex: '#a7a9ac', hairShape: sidePart, eye: '#4a3a30', glasses: '#90a4ae', top: '#283593' }),
+    anchor: paint({ bg: '#22346a', skin: '#e9be9c', skinHex: '#e9be9c', shade: '#bf9375', hair: '#4a2e1c', hairHex: '#4a2e1c', hairShape: sidePart, eye: '#3a2a20', top: '#1e3a8a' }),
+    olly: paint({ bg: '#4a4a52', skin: '#f1c6a0', skinHex: '#f1c6a0', shade: '#c99a7c', hair: '#6d4c41', hairHex: '#6d4c41', hairShape: messyHair, eye: '#4a3a30', top: '#ff9800' })
+  });
+  Object.assign(CREW_PAL, {
+    thommas: { h: '#e0702a', s: '#f6cfb0', c: '#ff7043' }, marcus: { h: '#e0c76b', s: '#f4caa6', c: '#26a69a' },
+    meshach: { h: '#140e0c', s: '#5c3a24', c: '#8e24aa', w: '#e8ecf2' }, olly: { h: '#6d4c41', s: '#f1c6a0', c: '#ff9800', w: '#ffb74d', g: '#e65100' }
+  });
+  for (const id of ['thommas', 'marcus', 'meshach', 'olly']) if (!SPR[id]) SPR[id] = buildCrew(id);
+}
 
 // ================= 3D ENGINE: WebGL renderer for the 2017 chapter =================
 // Map pixels -> metres: one 16px tile is 2m. World X = map x, world Z = map y, Y is up.
@@ -3821,6 +4045,9 @@ const PEOPLE = {
   chris: { cap: [1.68, 1.84, 0.13], boots: '#cfd3d8' },
   anthony: { cap: [1.68, 1.85, 0.135], boots: '#cfd3d8' },
   ahmed: { cap: [1.64, 1.9, 0.15], boots: '#cfd3d8' },
+  thommas: { cap: [1.66, 1.86, 0.14], boots: '#cfd3d8' }, marcus: { cap: [1.67, 1.84, 0.135], boots: '#cfd3d8' },
+  meshach: { cap: [1.7, 1.8, 0.125], suit: '#7b2b93', boots: '#2a1a30', glove: '#5a3a26' }, olly: { cap: [1.66, 1.86, 0.14], suit: '#f39c34', boots: '#5d4037' },
+  masa: { cap: [1.68, 1.84, 0.13], suit: '#2c3e7a', boots: '#1a1a1a', glove: '#e6b99a' }, anchor: { cap: [1.66, 1.86, 0.135], suit: '#22346a', boots: '#1a1a1a', glove: '#e9be9c' },
   keyahmed: { face: 'ahmed', cap: [1.64, 1.9, 0.15], suit: '#7a4a9a', boots: '#3a2050', glove: '#ffd54f' }
 };
 // low-res textures for the crew, painted from the original video (FACES in 79_faces.js)
@@ -3839,7 +4066,7 @@ const PEOPLE = {
   const flag = (x, y, x0, y0) => { const fx = x - x0, fy = y - y0; if (fx < 0 || fy < 0 || fx > 8 || fy > 5) return null; if (fx < 4 && fy < 3) return (fx + fy) % 2 ? '#e8ecf5' : '#22336b'; return fy % 2 ? '#f2f2f2' : '#c62828'; };
   const patch = (x, y, cx, cy) => { const d = Math.hypot(x - cx, y - cy); if (d > 3.6) return null; if (Math.abs((x - cx) - (y - cy) * -0.8) < 0.9 && d > 1) return '#d32f2f'; if (d < 1.4 && (x + y) % 2) return '#ffffff'; return '#1b3f9e'; };
   const add = [];
-  for (const id of ['callum', 'boyd', 'chris', 'anthony', 'ahmed']) { add.push(['face_' + id, face(id)]); add.push(['side_' + id, side(id)]); }
+  for (const id of ['callum', 'boyd', 'chris', 'anthony', 'ahmed', 'thommas', 'marcus', 'meshach', 'masa', 'anchor', 'olly']) { add.push(['face_' + id, face(id)]); add.push(['side_' + id, side(id)]); }
   add.push(['face_keyahmed', face('ahmed', (r, g, b, x, y) => { if (y === 21 && (x === 6 || x === 7 || x === 16 || x === 17)) return [255, 40, 40]; const l = (r * 0.3 + g * 0.59 + b * 0.11) / 255 * 1.6 + 0.15; return [Math.min(255, 255 * l), Math.min(255, 196 * l), Math.min(255, 60 * l)]; })]);
   add.push(['side_keyahmed', (t) => { side('ahmed')(t); t.d.fillStyle = 'rgba(224,176,48,0.55)'; t.d.fillRect(t.x, t.y, t.s, t.s); }]);
   add.push(['hair', (t) => { t.fill('#ffffff', 0.08, 128); px(t, 16, 16, (x, y) => { const v = Math.round(255 * (0.78 + 0.22 * hash(x, y * 3))); return `rgb(${v},${v},${v})`; }); }]);
@@ -4081,7 +4308,7 @@ const View3D = {
   muzzle: 0, kick: 0, swing: 0, hurtT: 0, fires: [], ghost: null, scare: null, eye: [0, 1.6, 0], VP: null, P: null, V: null, t: 0, res: 1,
   FL: { x: 300, y: 78, r: 11 }, RUN: { x: 256, y: 122, r: 11 },
   stam: 1, restT: 0, exhausted: false, sprinting: false, runLock: false, ranThisFrame: false, fovK: 0, gapS: 2, hitT: 0, killT: 0, prevHits: 0, prevKills: 0, lock: null,
-  active() { return Story.ch === 1 && Game.mode === 'play' && (Scene.bg === 'ship' || !!SC3[Scene.bg]) && this.ready(); },
+  active() { return (Story.ch === 1 || Story.ch === 2) && Game.mode === 'play' && (Scene.bg === 'ship' || !!SC3[Scene.bg]) && this.ready(); },
   ready() { if (this.failed) return false; if (!GL3.ok && !GL3.init()) { this.failed = true; return false; } if (!this.sky) this.initRes(); return true; },
   initRes() {
     this.sky = new FMesh().sphere(400, 24, 12).upload();
@@ -4130,7 +4357,7 @@ const View3D = {
     document.addEventListener('mouseup', e => { if (this.locked && e.button === 0) Input.kb.a = false; });
   },
   lockFailed() { if (this.noLock) return; this.noLock = true; if (this.on) UI.toast('Hold the mouse button and drag to look. Click = use', '#ffd54f'); },
-  canLook() { return Scene.bg === 'ship' && !Mini.active && !UI.board && !Game.paused; },
+  canLook() { return Scene.bg === 'ship' && !(World.player && World.player.hidden) && !Mini.active && !UI.board && !Game.paused; },
   toggleFlash() { this.flashUser = !this.flashOn(); sfx('select'); },
   flashOn() { if (this.flashUser != null) return this.flashUser; return Ship.dark || this.roomDark(); },
   roomDark() { const r = World.room, S = MAP && MAP.style3 && MAP.style3[r]; return !!(S && S.lights === false); },
@@ -4252,6 +4479,7 @@ const View3D = {
     this.VP = M4.mul(this.P, this.V);
   },
   useLit(lights, opt = {}) {
+    this.lastLit = [lights, opt];
     const gl = GL3.gl, L = GL3.lit, u = L.u; gl.useProgram(L.p);
     gl.uniformMatrix4fv(u.uVP, false, opt.VP || this.VP);
     const lp = new Float32Array(24), lc = new Float32Array(32), n = Math.min(8, lights.length);
@@ -4385,8 +4613,17 @@ const View3D = {
       const talk = UI.dlg && (UI.dlg.who === n.id || (UI.dlg.who === 'keyahmed' && n.who === 'keyahmed'));
       this.drawPerson(n.who, n.x * U3, (n.y - 6) * U3, n.ry3, { swing: n.moving ? Math.sin(n.anim * 9) * 0.55 : 0, talk, dead: n.dead, armUp: n.gun ? -1.2 : 0 });
     }
+    // the medbay body scan: a hologram over the scanner, with something key-shaped inside
+    if (this.holo) {
+      const h = this.holo, hx = h.x * U3, hz = h.y * U3, spin = this.t * 0.8;
+      this.drawPerson('ahmed', hx, hz, spin, { tint: [0.15, 0.6, 1.0, 0.18], lift: 0.25 });
+      this.drawMesh(Models.key(), M4.chain(M4.T(hx, 1.45, hz), M4.RY(-spin), M4.RZ(Math.sin(this.t * 3) * 0.15), M4.S(0.75)), [1, 0.85, 0.3, 0.35 + 0.25 * Math.abs(Math.sin(this.t * 5))]);
+    }
+    if (typeof C2S !== 'undefined' && C2S.active) C2S.draw3(this);
     // combat
     this.beginBB();
+    if (typeof C2S !== 'undefined' && C2S.active) C2S.drawBB(this);
+    if (this.holo) { const h = this.holo; for (let i = 0; i < 10; i++) this.bb(h.x * U3 + Math.sin(this.t * 2 + i) * 0.35, 0.3 + ((this.t * 0.6 + i / 10) % 1) * 2.0, h.y * U3 + Math.cos(this.t * 2 + i) * 0.35, 0.05, [0.4, 0.85, 1, 0.8]); this.bb(h.x * U3, 1.45, h.y * U3, 0.35, [1, 0.8, 0.2, 0.45]); }
     if (Combat.active) {
       const K = Models.key();
       for (const e of Combat.en) {
@@ -4397,9 +4634,10 @@ const View3D = {
       const B = Combat.boss;
       if (B && B.hp > 0 && B.state !== 'blink') {
         const bx = B.x * U3, bz = (B.y - 8) * U3, face = Math.atan2(p.y - B.y, p.x - B.x);
-        this.drawPerson('keyahmed', bx, bz, face, { scale: 1.35, swing: Math.sin(this.t * 6) * 0.3, armUp: B.state === 'tele' || B.state === 'spiral' ? -1.6 : 0, tint: B.flash > 0 ? [1, 1, 1, 0.5] : null });
-        for (let i = 0; i < 6; i++) { const a = this.t * 1.5 + i / 6 * TAU; this.drawMesh(K, M4.chain(M4.T(bx + Math.cos(a) * 1.3, 1.6 + Math.sin(a * 2) * 0.3, bz + Math.sin(a) * 1.3), M4.RY(-a), M4.S(1.1))); }
-        this.bb(bx, 2.2, bz, 1.6, [1, 0.8, 0.2, 0.25]);
+        if (Combat.cfg.bossType === 'meshach3') { this.drawPerson('meshach', bx, bz, face, { scale: 1.1, swing: Math.sin(this.t * 6) * 0.3, armUp: -1.2 }); this.bb(bx, 1.2, bz, 0.9, [0.8, 0.4, 1, 0.18]); }
+        else this.drawPerson('keyahmed', bx, bz, face, { scale: 1.35, swing: Math.sin(this.t * 6) * 0.3, armUp: B.state === 'tele' || B.state === 'spiral' ? -1.6 : 0, tint: B.flash > 0 ? [1, 1, 1, 0.5] : null });
+        if (Combat.cfg.bossType !== 'meshach3') for (let i = 0; i < 6; i++) { const a = this.t * 1.5 + i / 6 * TAU; this.drawMesh(K, M4.chain(M4.T(bx + Math.cos(a) * 1.3, 1.6 + Math.sin(a * 2) * 0.3, bz + Math.sin(a) * 1.3), M4.RY(-a), M4.S(1.1))); }
+        if (Combat.cfg.bossType !== 'meshach3') this.bb(bx, 2.2, bz, 1.6, [1, 0.8, 0.2, 0.25]);
       }
       for (const q of Combat.pel) { const c = hexRGB(q.col || '#fff59d'); this.bb(q.x * U3, 1.3, q.y * U3, q.rocket ? 0.35 : q.big ? 0.22 : 0.12, [c[0], c[1], c[2], 1]); }
       for (const q of Combat.ep) this.bb(q.x * U3, 1.3, q.y * U3, 0.22, q.bolt ? [1, 0.3, 0.3, 1] : [1, 0.75, 0.2, 1]);
@@ -4774,7 +5012,7 @@ function resetWorld3(day, px = 20, py = 5, who = 'callum') {
   useMap('masa1x');
   Ship.pod1 = true; Ship.pod2 = true; Ship.damaged = false; Ship.dark = false; Ship.red = false; Ship.frost = false; Ship.blocked.clear(); Ship.dirty = true; Ship.flicker = 0;
   const core = FURN.find(f => f.id === 'core'); if (core) core.off = false;
-  Combat.stop(); Parts.list = []; World.reset(); View3D.fires = []; View3D.ghost = null; HOLD3.cur = null;
+  Combat.stop(); Parts.list = []; World.reset(); View3D.fires = []; View3D.ghost = null; View3D.holo = null; View3D.flashUser = null; HOLD3.cur = null;
   World.player = makeActor('player', who, px, py, 'down'); View3D.yaw = Math.PI / 2; View3D.pitch = 0;
   if (C1.wrench) World.player.wrench = true;
   S.status = { boyd: 'alive', chris: 'alive', anthony: 'alive', ahmed: day >= 8 ? 'unknown' : 'alive', callum: 'alive' };
@@ -4801,9 +5039,10 @@ function* hScratch(n) {
 }
 function* hScanAhmed() {
   yield* T('callum', "Crew health scans... Boyd: fine. Chris: fine. Anthony: tired. Me: fine.", 'Ahmed...');
-  UI.closeup = { label: 'Ahmed A. Alamin - body scan', draw: (g, x, y, w, h) => { R(g, x, y, w, h, '#06121a'); g.strokeStyle = '#4fc3f7'; g.lineWidth = 2; g.beginPath(); g.ellipse(x + w / 2, y + h * 0.22, w * 0.12, h * 0.13, 0, 0, TAU); g.stroke(); g.strokeRect(x + w * 0.33, y + h * 0.36, w * 0.34, h * 0.4); const k = SPR.key; g.globalAlpha = 0.85; g.drawImage(k, x + w * 0.4, y + h * 0.42, w * 0.2, w * 0.2); g.globalAlpha = 1; txt('FOREIGN OBJECT DETECTED', x + w / 2, y + h - 16, '#ff5252', 7, 'center'); } };
+  { const sc = FURN.find(f => f.id === 'scanner'); View3D.holo = sc ? { x: sc.x + sc.w / 2, y: sc.y + sc.h / 2, t: 0 } : null; }
+  sfx('select'); yield say('none', 'A blue hologram of Ahmed rises out of the scanner and turns slowly.');
   sfx('keys'); yield say('callum', "There's something INSIDE him. Shaped like a key.");
-  UI.closeup = null;
+  View3D.holo = null;
   yield* T('callum', "...That has to be a glitch. Chris said the scanner glitches.", "...Right?");
 }
 function* hValve(id) {
@@ -5450,7 +5689,7 @@ function* hBadEnding() {
 // ---------------- the intro (news report + launch) ----------------
 function* hIntro() {
   Story.checkpoint('intro'); Story.day = 1;
-  Scene.set('news', { talker: null }); Music.play('news'); yield fadeIn(1);
+  Scene.set('news', { talker: null, guest: 'callum' }); Music.play('news'); yield fadeIn(1);
   yield* N('anchor', "Good evening! I'm reporting LIVE from MASA headquarters.");
   yield* N('anchor', 'Tomorrow, five brave astronauts will begin a ten-day journey to SATURN.');
   yield* N('anchor', "And with me is the mission's newest astronaut... Callum B. Cheese!");
@@ -5495,6 +5734,1124 @@ TEST_PARTS[1] = [['Opening (news + launch)', { stage: 'intro' }]].concat(Array.f
 // the story starts and continues here
 function* gStart() { C1.reset(); C1.wrench = false; yield fadeOut(0.5); yield* hIntro(); }
 function* gContinue(cp) { yield* hContinue(cp); }
+
+// ================= 2019 IN 3D: the MASA Two =================
+// 47 x 28 tiles. Rooms above and below one long corridor, the bridge at the front (east) with the airlock above it.
+const MASA2X_ROOMS = {
+  engine: [2, 2, 10, 10, 'ENGINE ROOM', '#3a3b46'], quarters: [12, 2, 19, 10, 'CREW QUARTERS', '#2e4a7a'], mess: [21, 2, 28, 10, 'KITCHEN', '#7a4e32'],
+  armory: [30, 2, 35, 10, 'WEAPONS LOCKER', '#3d4a5c'], airlock: [37, 2, 42, 6, 'AIRLOCK', '#4a4f57'],
+  corridor: [2, 12, 37, 14, 'CORRIDOR', '#555b66'],
+  cargo: [2, 16, 10, 25, 'CARGO HOLD', '#5d4a36'], systems: [12, 16, 20, 24, 'SYSTEMS ROOM', '#3f5245'], washroom: [22, 16, 28, 22, 'WASHROOM', '#7fa3b3'],
+  bridge: [39, 8, 45, 20, 'BRIDGE', '#1e2a4a']
+};
+const MASA2X_DOORS = [
+  [6, 11], [7, 11], [15, 11], [16, 11], [24, 11], [25, 11], [32, 11], [33, 11],
+  [6, 15], [7, 15], [15, 15], [16, 15], [24, 15], [25, 15],
+  [38, 12], [38, 13], [40, 7], [41, 7]
+];
+defMap('masa2x', {
+  w: 47, h: 28,
+  rooms: MASA2X_ROOMS,
+  doors: MASA2X_DOORS.map(([x, y]) => [x, y, x === 38 || y === 7 ? 'bridge' : 'corridor']),
+  doors3: MASA2X_DOORS.map(([x, y]) => ({ x, y, h: 2.4 })),
+  windowRooms: [], sideWindow: null, pods: false,
+  h3: { engine: 4.0, quarters: 3.0, mess: 3.0, armory: 3.0, airlock: 3.2, corridor: 3.0, cargo: 4.2, systems: 3.4, washroom: 2.8, bridge: 3.6 },
+  style3: {
+    engine: { wall: 'wall2', floor: 'floor', light: '#ffb070', bright: 1.15, amb: '#3a2a20' },
+    quarters: { wall: 'wall', floor: 'rubber', light: '#ffe2b8', bright: 1.0, amb: '#2a2420' },
+    mess: { wall: 'wall', floor: 'wood', light: '#ffd49a', bright: 1.1, amb: '#30241a' },
+    armory: { wall: 'wall2', floor: 'floor', light: '#d6e2ff', bright: 1.0, amb: '#1e2230' },
+    airlock: { wall: 'wallRed', floor: 'grate', light: '#ffcf7a', bright: 0.9, amb: '#22201a' },
+    corridor: { wall: 'wall', floor: 'floor', light: '#ffd9b0', bright: 0.95, amb: '#22201e', lo: 1, tint: '#fff3e6' },
+    cargo: { wall: 'wall2', floor: 'hangar', light: '#ffd9a0', bright: 0.8, amb: '#221c16', radius: 10 },
+    systems: { wall: 'pipe', floor: 'grate', light: '#b8ffd0', bright: 0.9, amb: '#1a2a20' },
+    washroom: { wall: 'padded', floor: 'tiles', light: '#e6f6ff', bright: 1.2, amb: '#2a3438', tint: '#eaf4f8' },
+    bridge: { wall: 'wall2', floor: 'rubber', light: '#9cc6ff', bright: 1.0, amb: '#18203a' }
+  },
+  win3: [[13, 1], [14, 1], [17, 1], [18, 1], [22, 1], [26, 1], [46, 10], [46, 11], [46, 12], [46, 14], [46, 15], [46, 16], [46, 18], [43, 1], [3, 26], [5, 26], [8, 26]],
+  furn() {
+    // engine room
+    F('reactor1', 'reactor', 3, 3, 2, 3, { label: 'Reactor' }); F('fuel_line', 'pipes', 6, 3, 3, 1, { label: 'Fuel line' });
+    F('engine_wires', 'panel', 9, 2, 2, 1, { label: 'Wiring panel' }); F('heat_vent', 'vent', 3, 8, 2, 2, { solid: false, label: 'Heat vent', spotY: 9 * TS + 8 });
+    F('ecrate', 'crate', 9, 9, 1, 1);
+    // quarters
+    F('bunk', 'bed', 12, 2, 2, 1, { label: 'Your bunk', color: '#c62828' }); F('bed_thommas', 'bed', 15, 2, 2, 1, { label: "Thommas's bunk", color: '#ef6c00' });
+    F('bed_marcus', 'bed', 18, 2, 2, 1, { label: "Marcus's bunk", color: '#00897b' }); F('locker2', 'locker', 19, 7, 1, 2, { label: 'Locker' }); F('qtable', 'table', 14, 6, 2, 1);
+    // kitchen
+    F('kitchen', 'counter', 21, 2, 3, 1, { label: 'Kitchen' }); F('cupboard', 'locker', 25, 2, 1, 2, { label: 'Cupboard', spotY: 4 * TS + 6 });
+    F('fridge', 'fridge', 28, 2, 1, 2, { label: 'Fridge', spotY: 4 * TS + 6 }); F('table', 'table', 23, 6, 2, 1); F('table2', 'table', 26, 8, 2, 1);
+    // weapons locker
+    F('weapons', 'gunrack', 30, 2, 4, 1, { label: 'Weapons locker' }); F('ammo_crate', 'crate', 34, 8, 2, 2, { label: 'Ammo crate', spotY: 7 * TS + 12 });
+    // airlock
+    F('airlock_ctl', 'console', 37, 2, 2, 1, { label: 'Airlock controls' }); F('airwin', 'hatch', 41, 2, 2, 1, { label: 'Outer hatch', spotY: 3 * TS + 12 });
+    // cargo hold
+    F('crate_a', 'crate', 2, 17, 2, 2, { label: 'Crates' }); F('crate_b', 'crate', 8, 23, 2, 2); F('crate_c', 'crate', 2, 23, 2, 2);
+    F('cont1', 'container', 7, 17, 3, 2, { color: '#b23a2a' });
+    F('hull_cargo', 'breach', 4, 25, 2, 1, { solid: false, label: 'Hull breach', on: false, spotY: 24 * TS + 8 });
+    F('suitcase', 'suitcase', 5, 20, 1, 1, { label: 'Suitcase' });
+    // systems room
+    F('o2_scrub', 'scrubber', 12, 16, 2, 1, { label: 'Oxygen scrubbers' }); F('breakers', 'panel', 15, 16, 2, 1, { label: 'Breakers' });
+    F('fuel_pump', 'console', 18, 16, 2, 1, { label: 'Fuel pump' }); F('tankA', 'tank', 12, 21, 2, 3); F('tankB', 'tank', 15, 21, 2, 3);
+    // washroom
+    F('shower', 'shower', 22, 16, 2, 2, { label: 'Shower', solid: false, spotY: 17 * TS + 8 }); F('sink', 'sink', 26, 16, 2, 1, { label: 'Sink' });
+    // bridge
+    F('helm', 'console', 41, 8, 3, 1, { label: 'Flight controls' }); F('nav', 'console', 44, 11, 2, 1, { label: 'Navigation' });
+    F('comms', 'console', 44, 17, 2, 1, { label: 'Comms' }); F('chair', 'chair', 42, 14, 1, 1, { label: "Captain's chair" });
+    F('status', 'console', 39, 19, 2, 1, { label: 'Crew status screen' });
+  },
+  lights3() {
+    const L = [];
+    const r = FURN.find(q => q.id === 'reactor1'); if (r) L.push({ x: (r.x + r.w / 2) * U3, y: 1.4, z: (r.y + r.h / 2) * U3, c: [0.2, 1.1, 0.5], r: 6, keep: true });
+    for (const id of ['helm', 'nav', 'comms', 'status', 'fuel_pump', 'airlock_ctl']) { const f = FURN.find(q => q.id === id); if (f) L.push({ x: (f.x + f.w / 2) * U3, y: 1.4, z: (f.y + f.h) * U3 + 0.2, c: [0.15, 0.45, 0.8], r: 3.5, keep: true }); }
+    const s = FURN.find(q => q.id === 'suitcase'); if (s && s.on !== false) L.push({ x: (s.x + 0.5 * s.w) * U3, y: 0.6, z: (s.y + 0.5 * s.h) * U3, c: [0.35, 0.1, 0.45], r: 2.5, keep: true });
+    L.push({ x: 45 * TS * U3, y: 2.4, z: 14 * TS * U3, c: [0.25, 0.3, 0.55], r: 9, keep: true });
+    return L;
+  }
+});
+
+// ---- new furniture for the 3D level ----
+{
+  const _fm = furnMesh;
+  furnMesh = function (m, f) {
+    const x0 = f.x * U3, z0 = f.y * U3, x1 = (f.x + f.w) * U3, z1 = (f.y + f.h) * U3, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, W1 = [1, 1, 1];
+    switch (f.kind) {
+      case 'gunrack':
+        m.box(x0 + 0.05, 0, z0 + 0.05, x1 - 0.05, 2.2, z0 + 0.45, 'metal', [0.35, 0.42, 0.5]);
+        if (!f.empty) for (let i = 0; i < Math.floor(w / 0.6); i++) { const gx = x0 + 0.35 + i * 0.6; m.box(gx, 0.7, z0 + 0.46, gx + 0.08, 1.7, z0 + 0.56, 'metal', [0.6, 0.62, 0.66]); m.box(gx - 0.05, 1.5, z0 + 0.46, gx + 0.13, 1.65, z0 + 0.58, 'glowB', W1); }
+        return;
+      case 'scrubber':
+        m.box(x0 + 0.1, 0, z0 + 0.05, x1 - 0.1, 1.8, z1 - 0.1, 'metal', [0.45, 0.55, 0.6]);
+        for (let i = 0; i < 5; i++) m.box(x0 + 0.3 + i * (w - 0.6) / 5, 0.4, z1 - 0.12, x0 + 0.45 + i * (w - 0.6) / 5, 1.5, z1 - 0.08, 'grate', W1);
+        m.box(x1 - 0.45, 1.55, z1 - 0.12, x1 - 0.25, 1.7, z1 - 0.06, f.broken ? 'red' : 'glowG', W1); return;
+      case 'shower':
+        m.box(x0 + 0.05, 0, z0 + 0.05, x1 - 0.05, 0.1, z1 - 0.05, 'tiles', [0.8, 0.9, 1]);
+        m.box(x0 + 0.05, 0, z0 + 0.05, x0 + 0.12, 2.3, z1 - 0.05, 'glass', [0.8, 0.95, 1]); m.box(x0 + 0.05, 0, z0 + 0.05, x1 - 0.05, 2.3, z0 + 0.12, 'glass', [0.8, 0.95, 1]);
+        m.cyl(cx, 2.1, cz, 0.18, 0.12, 0.08, 10, 'metal', W1); return;
+      case 'sink':
+        m.box(x0 + 0.2, 0, z0 + 0.1, x1 - 0.2, 0.85, z1 - 0.15, 'metal', [0.9, 0.92, 0.95]); m.box(x0 + 0.3, 0.85, z0 + 0.15, x1 - 0.3, 0.92, z1 - 0.2, 'tiles', W1);
+        m.box(x0 + 0.3, 1.2, z0 + 0.02, x1 - 0.3, 2.0, z0 + 0.06, 'glass', [0.7, 0.85, 1]); return;
+      case 'suitcase': {
+        if (f.on === false) return;
+        m.box(x0 + 0.25, 0, z0 + 0.35, x1 - 0.25, 1.1, z1 - 0.35, 'fabric', [0.45, 0.12, 0.55]);
+        m.box(x0 + 0.27, 0.48, z0 + 0.33, x1 - 0.27, 0.56, z1 - 0.33, 'metal', [0.85, 0.7, 0.2]);
+        m.box(cx - 0.18, 1.1, cz - 0.04, cx + 0.18, 1.25, cz + 0.04, 'metal', [0.2, 0.2, 0.2]);
+        m.box(x0 + 0.3, 0.8, z1 - 0.36, x0 + 0.38, 0.88, z1 - 0.33, 'plain', [0.05, 0.05, 0.05]); return;
+      }
+      case 'hatch':
+        m.box(x0, 0, z0, x1, 3.0, z0 + 0.15, 'hazard', W1); m.box(x0 + 0.3, 0.3, z0 + 0.15, x1 - 0.3, 2.7, z0 + 0.22, 'metal', [0.5, 0.55, 0.6]);
+        m.cyl(cx, 1.5, z0 + 0.22, 0.35, 0.35, 0.08, 14, 'red', W1); return;
+      case 'recorder':
+        if (f.on === false) return;
+        m.box(x0 + 0.5, 0, z0 + 0.5, x1 - 0.5, 0.9, z1 - 0.5, 'metal', [0.3, 0.3, 0.32]);
+        m.box(x0 + 0.6, 0.9, z0 + 0.6, x1 - 0.6, 1.25, z1 - 0.6, 'red', [1, 0.45, 0.1]); return;
+      case 'hidelocker':
+        m.box(x0 + 0.1, 0, z0 + 0.1, x1 - 0.1, 2.2, z1 - 0.1, 'metal', [0.45, 0.52, 0.58]); m.box(x0 + 0.2, 1.7, z1 - 0.12, x1 - 0.2, 1.8, z1 - 0.08, 'grate', W1); return;
+    }
+    return _fm(m, f);
+  };
+}
+
+// ================= CHAPTER 2 IN 3D: the 2019 Saturn Retrieval Mission =================
+// Callum goes back with Thommas and Marcus on the MASA Two to pull the flight recorder out of the frozen 2017 ship.
+// There's something in Thommas's suitcase.
+Object.assign(SPK, { thommas: ['Thommas M.', 'thommas'], marcus: ['Marcus K.', 'marcus'], meshach: ['Meshach', 'meshach'], recorder: ['Flight recorder', null], olly: ['Olly Voss', 'olly'] });
+Object.assign(NAME_COL, { thommas: '#ffab76', marcus: '#80cbc4', meshach: '#ce93d8', recorder: '#ff7043', olly: '#ffb74d' });
+Object.assign(NAME2, { thommas: 'Thommas', marcus: 'Marcus', meshach: 'Meshach', callum: 'Callum' });
+
+const C2 = {
+  hull: 100, anger: { thommas: 0, marcus: 0 }, credits: 20, ammo: 30, snacks: 0, brassKey: false, flags: {}, apol: {},
+  reset() { Object.assign(this, { hull: 100, anger: { thommas: 0, marcus: 0 }, credits: 20, ammo: 30, snacks: 0, brassKey: false, flags: {}, apol: {}, guns: ['shotgun'], rockets: 0 }); },
+  snapshot() { const { hull, anger, credits, ammo, snacks, brassKey, flags, guns, rockets } = this; return JSON.parse(JSON.stringify({ hull, anger, credits, ammo, snacks, brassKey, flags, guns, rockets })); },
+  restore(s) { this.reset(); if (s) Object.assign(this, JSON.parse(JSON.stringify(s))); },
+  damage(n, why) { if (n <= 0) return; this.hull = Math.max(0, this.hull - n); UI.toast(`Hull -${n}%` + (why ? ` (${why})` : ''), '#ff8a80'); },
+  credit(n) { this.credits += n; UI.toast(`+${n} credits`, '#ffd54f'); }
+};
+const C2_ORDER = ['thommas', 'marcus', 'meshach', 'callum'];
+function c2Status(o) { Story.status = Object.assign({ thommas: 'alive', marcus: 'alive', meshach: C2.flags.meshachOut ? 'awake' : 'hidden', callum: 'alive' }, o || {}); }
+function addAnger2(id, n) { if (C2.anger[id] == null || !n) return; C2.anger[id] = clamp(C2.anger[id] + n, 0, 100); UI.toast(`${NAME2[id]} anger ${n > 0 ? '+' : ''}${n}  (${C2.anger[id]}/100)`, n > 0 ? '#ff8a80' : '#a5ff8a'); }
+function unlock2(id) { Save.d.endings2 = Save.d.endings2 || {}; Save.d.endings2[id] = true; Save.d.cp2 = null; Save.write(); }
+const secretReady = () => C2.flags.noDeo && C2.anger.thommas >= 100 && !C2.flags.pastSecret;
+function c2Gear(p) { p = p || World.player; if (!p) return; if (C2.flags.armed) { p.gun = true; Arms.rockets = C2.rockets || 0; Arms.set(C2.guns && C2.guns.length ? C2.guns : ['shotgun']); } }
+
+// ---- chapter plumbing: saves, interactions, the crew status board ----
+{
+  const _cp = Story.checkpoint;
+  Story.checkpoint = function (stage, extra = {}) { if (Story.ch !== 2) return _cp.call(this, stage, extra); Save.d.cp2 = Object.assign({ stage, state: C2.snapshot() }, extra); Save.d.lastCh = 2; Save.write(); };
+  const _in = Story.interact;
+  Story.interact = function (n) { if (Story.ch === 2) { Script.run(gC2Interact, n); return; } return _in.call(this, n); };
+  const _db = UI.drawBoard;
+  UI.drawBoard = function () {
+    if (Story.ch !== 2) return _db.call(this);
+    const keep = CREW_ORDER.slice(); CREW_ORDER.length = 0; CREW_ORDER.push(...C2_ORDER);
+    try { _db.call(this); } finally { CREW_ORDER.length = 0; CREW_ORDER.push(...keep); }
+    if (!this.board) return;
+    C2_ORDER.forEach((id, i) => { if (C2.anger[id] == null) return; const y = 4 + i * 33, a = C2.anger[id], col = a > 60 ? '#ff5252' : a > 30 ? '#ffd54f' : '#69f0ae'; txt('Anger', W - 96, y + 17, '#9fa8da', 6.5); R(ctx, W - 70, y + 18, 62, 5, '#333'); R(ctx, W - 70, y + 18, 62 * a / 100, 5, col); });
+    txt(`MASA Two hull: ${C2.hull}%`, 8, H - 12, C2.hull > 60 ? '#fff' : C2.hull > 30 ? '#ffa726' : '#ff5252', 7);
+  };
+  const _ct = Story.clockText;
+  Story.clockText = function () { const s = _ct.call(this); return Story.ch === 2 && Story.mode === 'day' ? s.replace(/HULL \d+%/, `HULL ${C2.hull}%`) : s; };
+}
+
+// ---------------- talking (and punching) ----------------
+const DLG2 = {
+  1: { thommas: ["MASA Two handles like a dream. A slightly broken dream.", "Don't touch my suitcase. It's... snacks.", "I named my plant on Earth 'Saturn'. It died."],
+       marcus: ["I've read the whole manual. Twice. Page 212 is about keys. It just says 'RUN'.", "Engine's purring. For now.", "Why is Thommas's suitcase warm?"] },
+  2: { thommas: ["The recorder's beeping faster. Probably fine.", "Want some deodorant? No pressure. Okay, some pressure."],
+       marcus: ["The beeping is speeding up. That's not normal.", "Don't take this the wrong way, Callum, but... shower."] },
+  3: { thommas: ["Those Keys came out of the VENTS. Who designs vents like that?", "My suitcase is fine. Stop asking about my suitcase."],
+       marcus: ["Half the ship's held together with tape now.", "Patch that breach before we lose more air."] },
+  4: { thommas: ["Saturn tomorrow. I'm not scared. You're scared.", "If anything happens on that wreck, I'm coming in."],
+       marcus: ["The fuel line had scratches on it. Key-shaped scratches.", "Tomorrow we get the recorder and go. No heroics."] }
+};
+const INSULTS2 = ["You fly like a shopping trolley.", "Your snack choices are a crime.", "You couldn't find Saturn with a map and a torch.", "You snore like a broken engine.", "I've seen better plans on a cereal box."];
+const REACT2 = {
+  thommas: { punch: ["OW! What was that for?!", "Do that again. I dare you.", "Right. That's it. I'm keeping score."], insult: ["Wow. Okay.", "Says the guy who STINKS.", "I'll remember that."],
+    sorry: ["...Fine. Apology accepted.", "Yeah, yeah. We're good."], snack: ["Ooh, crisps! We're good, Cheese."], angry: ["Leave me alone, Callum.", "Not now."] },
+  marcus: { punch: ["Really? REALLY?", "I'm writing this down.", "Page 40 of the manual says no punching."], insult: ["Rude.", "Noted. And ignored.", "I'm putting that in my report."],
+    sorry: ["Okay. Thanks.", "Apology logged."], snack: ["...Okay, these are good. Fine."], angry: ["I'm busy. Go away.", "Not talking to you."] }
+};
+function* gC2Talk(id) {
+  const n = World.npcs[id], p = World.player; if (!n) return;
+  const old = n.dir; faceTo(n, p);
+  const task = Story.tasks.find(t => !t.done && t.spot === 'npc:' + id && Story.avail(t));
+  if (task) { yield* task.run(); Story.taskDone(task); C2.credit(5); n.dir = old; return; }
+  if (!REACT2[id]) { yield say(id, '...'); return; }
+  const opts = ['Talk', 'Punch', 'Insult', 'Apologise']; if (C2.snacks > 0) opts.push(`Give snacks (${C2.snacks})`); opts.push('Leave');
+  const c = yield ask('callum', `${NAME2[id]}  (anger ${C2.anger[id]}/100)`, opts), o = opts[c] || 'Leave', R2 = REACT2[id];
+  if (o === 'Talk') {
+    if (C2.anger[id] > 60) yield say(id, pick(R2.angry));
+    else { const L = (DLG2[Story.day] || DLG2[4])[id], i = Story.talkIdx[id] || 0; Story.talkIdx[id] = i + 1; yield say(id, L[i % L.length]); }
+  } else if (o === 'Punch') {
+    sfx('hurt'); FX.doShake(4); View3D.swing = 1; Parts.add(n.x, n.y - 10, 8, ['#fff', '#ffd54f'], 50, 0.3);
+    const dx = n.x - p.x, dy = n.y - p.y, d = Math.hypot(dx, dy) || 1; for (let i = 0; i < 4; i++) moveActor(n, dx / d * 3, dy / d * 3);
+    yield wait(0.2); yield say(id, R2.punch[Math.min(2, Math.floor(C2.anger[id] / 35))]); addAnger2(id, 20);
+  } else if (o === 'Insult') { yield say('callum', pick(INSULTS2)); yield say(id, pick(R2.insult)); addAnger2(id, 10); }
+  else if (o === 'Apologise') {
+    if (C2.apol[id] === Story.day) yield say(id, "You already said sorry today. Don't push it.");
+    else { C2.apol[id] = Story.day; yield say('callum', 'Sorry, mate.'); yield say(id, pick(R2.sorry)); addAnger2(id, -10); }
+  } else if (o.startsWith('Give snacks')) { C2.snacks--; yield say(id, R2.snack[0]); addAnger2(id, -15); }
+  n.dir = old;
+}
+
+// ---------------- the MASA Two: spots and tasks ----------------
+const FLAVOR2 = {
+  reactor1: 'The reactor hums. MASA Two is newer than the old ship. Shinier. Same toast smell.', fuel_line: 'The fuel line. Do not lick.', engine_wires: 'All the wires look fine.',
+  heat_vent: 'Warm air blows out of the vent. Something clicks deep inside it. Probably nothing.', bed_thommas: "Thommas's bunk. There's a drawing of a suitcase with a smiley face on it.",
+  bed_marcus: "Marcus's bunk. Three copies of the MASA Two manual. All bookmarked.", kitchen: 'The kitchen. Someone has written CALLUM STINKS in ketchup.',
+  fridge: 'Cheese. Lots of cheese. Someone at MASA thinks they are funny.', weapons: 'The weapons locker.', airlock_ctl: 'Airlock controls. There is a big red button. Do NOT press the big red button.',
+  airwin: 'The outer hatch. Space is on the other side.', o2_scrub: 'The oxygen scrubbers are working.', breakers: 'All breakers are on.', fuel_pump: 'Fuel pump: standing by.',
+  sink: 'You wash your hands. Thommas would be proud.', nav: 'Course locked: SATURN.', helm: 'Flight controls. Thommas has stuck a sticker on it that says "MINE".', comms: 'Comms are working.',
+  chair: "The captain's chair. You sit in it. It squeaks.", locker2: 'Spare suits. One has CHEESE written on the back in marker.', crate_a: 'Crates of tinned cheese.'
+};
+const WRECK2 = {
+  bed_boyd: "Boyd's bunk. His headphones are still hanging on the hook.", bed_chris: "Christopher's bunk. A mug with CHRISTY on it is frozen to the shelf.",
+  bed_anthony: "Anthony's bunk. A half-finished crossword. Only one answer is filled in: SATURN.", bed_ahmed: "Ahmed's bunk. The wall is covered in tiny scratched keys.",
+  chess: "Boyd's chess game. Still set up. One piece has been moved into the shape of a key.", fridge: 'The fridge. Frozen solid. So is the cheese.',
+  kitchen: 'Frost on everything. The space-toaster is still switched on.', fuel_gauge: 'FUEL: 0%.', core: 'The reactor core. Dead. Cold.', podwin: "Through the window: the MASA Two, waiting. Thommas waves.",
+  nav: 'Course: SATURN. Course: SATURN. Course: KEYS.', systems: 'ALL SYSTEMS: K E Y S', comms: 'Static. And under the static... clicking.', scanner: 'The body scanner. Dark.', shuttle: 'The shuttle. Frosted over.',
+  bunk: 'Your old bunk. The 2017 crew photo is still taped above it: five grinning faces. Behind Ahmed\'s boot, on the hangar floor... something small and key-shaped.'
+};
+function* gC2Interact(n) {
+  if (n.kind === 'npc' || n.kind === 'body') { yield* gC2Talk(n.id); return; }
+  yield* gC2Spot(n.id);
+}
+function* gC2Spot(id) {
+  const S = Story, task = S.tasks.find(t => !t.done && t.spot === id && S.avail(t));
+  if (task) { yield* gC2DoTask(task); return; }
+  if (MAP.id === 'masa1x') {
+    if (id === 'lab_samples') { yield* gC2Override(); return; }
+    if (id === 'recorder') { yield* gC2TakeRecorder(); return; }
+    if (id.startsWith('hide')) { yield* gC2Hide(); return; }
+    if (id === 'bunk') { yield say('none', WRECK2.bunk); yield say('callum', 'We were meant to be home in a week.'); Ship.flicker = 0.6; return; }
+    yield* inspect(id, 'callum', WRECK2[id] || 'Everything is covered in frost.'); return;
+  }
+  if (id === 'suitcase') { yield* gC2Suitcase(); return; }
+  if (id === 'bunk') {
+    if (S.mode !== 'day') { yield say('callum', 'No time to sleep!'); return; }
+    const left = S.tasks.filter(t => !t.done).length;
+    if (left > 0) { const c = yield ask('callum', `I've still got ${left} task${left > 1 ? 's' : ''} to do. Sleep anyway?`, ['Keep working', 'Sleep anyway']); if (c !== 1) return; }
+    S.dayDone = true; return;
+  }
+  if (id === 'status') { yield board(null, null, 'CREW STATUS'); return; }
+  if (id === 'ammo_crate') { if (C2.flags.crateDay === S.day) { yield say('callum', 'Empty. MASA will restock it tomorrow.'); return; } C2.flags.crateDay = S.day; C2.snacks++; sfx('pickup'); UI.toast(`Found some snacks under the ammo: ${C2.snacks}`, '#ffd54f'); return; }
+  if (id === 'weapons' && !C2.flags.armed) { yield* gC2GetGun(); return; }
+  if (id === 'cupboard') {
+    if (S.day >= 2 && C2.flags.noDeo) {
+      const c = yield ask('callum', "The deodorant's in here. Thommas put it back. Very slowly.", ['Use it', 'Leave it']);
+      if (c === 0) { C2.flags.noDeo = false; sfx('pickup'); yield say('callum', '*psssssht*'); yield say('marcus', '(radio) Oh thank goodness.'); addAnger2('marcus', -10); }
+      return;
+    }
+    yield say('callum', S.day >= 2 ? 'Mugs, crisps, and a spare deodorant.' : 'Mugs and crisps. Thommas has labelled the crisps "DO NOT".'); return;
+  }
+  if (id === 'shower') {
+    if (C2.flags.shower === S.day) { yield say('callum', "You're already squeaky clean."); return; }
+    const c = yield ask('callum', 'Have a shower?', ['Yes', 'No']);
+    if (c === 0) { C2.flags.shower = S.day; sfx('flicker'); yield say('callum', 'Ahhh. Space showers are mostly just mist. Still nice.'); if (C2.flags.noDeo) addAnger2('marcus', -5); }
+    return;
+  }
+  const f = FLAVOR2[id]; if (f) yield* inspect(id, 'callum', f);
+}
+function* gC2DoTask(task) {
+  if (task.kind === 'story' || task.kind === 'talk') { yield* task.run(); Story.taskDone(task); C2.credit(5); return; }
+  if (task.kind === 'hold3') { const ok = yield* hFire(task.spot, task.label || 'Hold A'); if (ok) { Story.taskDone(task); C2.credit(5); if (task.post) yield* task.post(); } return; }
+  const res = yield mini(task.kind, Object.assign({ title: task.text, day: Story.day }, task.opt || {}));
+  if (res === 'win') { Story.taskDone(task); C2.credit(5); if (task.post) yield* task.post(); }
+}
+function* gC2GetGun() { const p = World.player; C2.flags.armed = true; C2.guns = ['shotgun']; c2Gear(p); sfx('pickup'); UI.toast('Got your MASA shotgun!', '#ffd54f'); yield say('callum', 'MASA shotgun. Rule one says: shoot anything that looks like a key.'); }
+function* gC2Cooked() { yield say('callum', 'Dinner is served! Space cheese toasties.'); addAnger2('thommas', -15); addAnger2('marcus', -15); }
+function* gC2StatusTut() { yield board(null, null, 'CREW STATUS'); yield say('ship', "This screen shows everyone's status, the hull, and how angry the crew are with you."); yield say('ship', 'Tip: punching the crew makes them angry. Angry crew stop helping. Choose wisely.'); }
+function* gC2Restock() { if (!C2.flags.armed) yield* gC2GetGun(); C2.snacks++; sfx('pickup'); UI.toast('Snacks +1', '#ffd54f'); yield say('callum', "Shotgun shells and a bag of crisps. Something tells me I'm going to need both."); }
+function* gC2SuitcaseTalk() {
+  yield* T('callum', 'Thommas. The suitcase. What is actually in it?');
+  yield* T('thommas', 'Snacks.');
+  yield* T('callum', 'It moved across the cargo hold on its own.');
+  yield* T('thommas', '...Heavy snacks.');
+  yield* T('marcus', "(radio) I heard it say 'nine days'. Snacks don't talk, Thommas.");
+  yield* T('thommas', 'These ones do. Next question.');
+}
+function* gC2Suitcase() {
+  if (C2.flags.secretActive) { C2.flags.secretOpen = true; return; }
+  const L = { 1: 'Heavy. Warm. Did it just move?', 2: "There's a tiny air hole cut in the side.", 3: 'You hear... chewing?', 4: "It whispers 'nine days'." };
+  yield say('callum', L[Story.day] || L[4]);
+  const c = yield ask('callum', 'Open it?', ['Open it', 'Leave it']);
+  if (c === 0) { yield say('thommas', "(radio) OI! Don't touch my suitcase!"); addAnger2('thommas', 10); }
+}
+
+// ---------------- the ship days ----------------
+const C2DAYS = {
+  1: { music: 'ship', sub: 'Next stop: Saturn', npcs: { thommas: [42, 12, 'right'], marcus: [5, 7, 'up'] }, suitcase: [5, 20],
+    tasks: [
+      { id: 'a', spot: 'weapons', text: 'Get your shotgun (Weapons Locker)', kind: 'story', run: gC2GetGun },
+      { id: 'b', spot: 'nav', text: 'Enter the launch course code (Bridge)', kind: 'keypad' },
+      { id: 'c', spot: 'kitchen', text: 'Cook dinner for the crew (Kitchen)', kind: 'catch', post: gC2Cooked },
+      { id: 'd', spot: 'status', text: 'Check the crew status screen (Bridge)', kind: 'story', run: gC2StatusTut }],
+    intro: function* () { yield say('ship', 'Good morning, Commander Cheese. Welcome aboard the MASA Two.'); yield say('ship', 'Walk up to Thommas or Marcus to talk to them. Or punch them. Your choice.'); },
+    events: [{ at: 0.5, fn: function* () { yield say('masa', '(radio) MASA Two, this is MASA Control. The recorder is still beeping. Every eleven minutes, like clockwork.'); yield say('callum', 'Copy that, MASA.'); } }] },
+  2: { music: 'ship', sub: 'The deodorant incident', npcs: { thommas: [16, 6, 'down'], marcus: [14, 8, 'left'] }, suitcase: [7, 21], start: [17, 5],
+    tasks: [
+      { id: 'a', spot: 'o2_scrub', text: 'Reroute the oxygen pipes (Systems Room)', kind: 'pipes' },
+      { id: 'b', spot: 'fuel_pump', text: 'Pump fuel into the tanks (Systems Room)', kind: 'pump', opt: { col: '#8bc34a' } },
+      { id: 'c', spot: 'comms', text: "Tune in MASA's signal (Bridge)", kind: 'align' },
+      { id: 'd', spot: 'ammo_crate', text: 'Restock the ammo crate (Weapons Locker)', kind: 'story', run: gC2Restock }],
+    intro: function* () { yield* gC2Deodorant(); },
+    events: [{ at: 0.45, fn: gC2BeepFaster }] },
+  3: { music: 'tense', sub: 'Clean-up day', npcs: { thommas: [24, 4, 'down'], marcus: [17, 20, 'up'] }, suitcase: [4, 21],
+    tasks: [
+      { id: 'p1', spot: 'hull_cargo', text: 'PROBLEM: Weld the hull breach (Cargo Hold)', kind: 'hold3', label: 'Welding the breach... hold A', problem: true, post: function* () { const f = FURN.find(q => q.id === 'hull_cargo'); if (f) { f.on = false; Ship.dirty = true; LV.sig = ''; } } },
+      { id: 'p2', spot: 'breakers', text: 'PROBLEM: Stamp out the sparking breakers (Systems Room)', kind: 'whack', opt: { what: 'spark' }, problem: true },
+      { id: 'a', spot: 'nav', text: 'Steady the navigation gyro (Bridge)', kind: 'balance' },
+      { id: 'b', spot: 'npc:thommas', text: 'Ask Thommas about his suitcase', kind: 'talk', run: gC2SuitcaseTalk }],
+    setup() { const f = FURN.find(q => q.id === 'hull_cargo'); if (f) { f.on = true; LV.sig = ''; } startFire('hull_cargo', 5, 24); },
+    intro: function* () { sfx('alarm'); yield say('ship', 'WARNING: HULL BREACH IN THE CARGO HOLD. BREAKERS TRIPPED.'); yield say('marcus', '(radio) The Keys tore the place up. Weld that breach before we lose more air!'); } },
+  4: { music: 'tense', sub: 'Something scratched the fuel line', npcs: { thommas: [41, 16, 'left'], marcus: [8, 7, 'up'] }, suitcase: [6, 22],
+    tasks: [
+      { id: 'p1', spot: 'fuel_line', text: 'PROBLEM: Put out the fuel-line fire (Engine Room)', kind: 'hold3', label: 'Spraying the extinguisher... hold A', problem: true },
+      { id: 'p2', spot: 'o2_scrub', text: 'Find the clogged filters (Systems Room)', kind: 'scan', problem: true },
+      { id: 'a', spot: 'comms', text: 'Send a report to MASA (Bridge)', kind: 'simon', opt: { len: 5 } }],
+    setup() { startFire('fuel_line', 7, 4); },
+    intro: function* () {
+      sfx('alarm'); yield say('ship', 'WARNING: FIRE IN THE ENGINE ROOM. FUEL LINE DAMAGED.');
+      yield say('marcus', C2.flags.io ? '(radio) Those Keys on Io scratched up our fuel line. Now it is ON FIRE. Callum!' : '(radio) Something scratched the fuel line overnight. Key-shaped scratches. And now it is ON FIRE!');
+    } }
+};
+const TRAVEL2 = { 1: '1.4 billion km to Saturn', 2: '1.2 billion km to go', 3: '900 million km to go', 4: '500 million km to go', 5: 'Saturn' };
+function setupC2Ship(day, px, py) {
+  const S = Story; S.day = day; S.clock = 480; S.dayDone = false; S.tasks = []; S.events = []; S.roomTrig = {}; S.talkIdx = {}; S.obj = null; S.target = null; S.flags = {}; S.clockLabel = null; S.mode = null; S.wander = false;
+  const D = C2DAYS[clamp(day, 1, 4)];
+  useMap('masa2x'); Ship.dark = false; Ship.red = false; Ship.frost = false; Ship.damaged = false; Ship.blocked.clear(); Ship.dirty = true; Ship.flicker = 0;
+  const br = FURN.find(q => q.id === 'hull_cargo'); if (br) br.on = false;
+  const sc = FURN.find(q => q.id === 'suitcase');
+  if (sc) { sc.on = !C2.flags.meshachOut; sc.x = D.suitcase[0] * TS; sc.y = D.suitcase[1] * TS; SPOTS.suitcase = { id: 'suitcase', x: sc.x + 8, y: sc.y + TS + 6, label: 'Suitcase', f: sc }; if (!sc.on) delete SPOTS.suitcase; }
+  LV.sig = '';
+  Combat.stop(); C2S.stop(); Parts.list = []; World.reset(); View3D.fires = []; View3D.ghost = null; View3D.holo = null; View3D.flashUser = null; HOLD3.cur = null;
+  const st = D.start || [14, 4];
+  World.player = makeActor('player', 'callum', px != null ? px : st[0], py != null ? py : st[1], 'down'); View3D.yaw = Math.PI / 2; View3D.pitch = 0;
+  c2Gear();
+  c2Status();
+  for (const id in D.npcs) World.npcs[id] = makeActor(id, id, ...D.npcs[id]);
+  World.snapCam();
+}
+function* gC2Travel(n, extra = {}) {
+  Scene.set('space2', Object.assign({ day: n, caption: `DAY ${n}`, sub: TRAVEL2[n] }, extra)); Music.play(n >= 3 ? 'tense' : 'ship');
+  yield fadeIn(0.8); yield wait(2.4); yield fadeOut(0.6);
+}
+function* gC2Day(n) {
+  if (n > 4) { yield* gC2Arrive(false); return; }
+  Story.ch = 2; Story.checkpoint('day', { day: n });
+  yield* gC2Travel(n);
+  const D = C2DAYS[n];
+  setupC2Ship(n); Scene.set('ship'); Story.hud = true; Story.mode = 'day'; Story.clockOn = true; Music.play(D.music);
+  for (const t of D.tasks) Story.tasks.push(Object.assign({ done: false }, t));
+  Story.events = (D.events || []).map(e => Object.assign({ fired: false }, e));
+  if (D.setup) D.setup();
+  yield fadeIn(0.6);
+  yield banner(`DAY ${n}`, D.sub, 2.2);
+  if (D.intro) yield* D.intro();
+  yield freeRoam(() => Story.dayDone || secretReady() || C2.hull <= 0);
+  if (secretReady()) { yield* gC2Secret(); return; }
+  Story.clockOn = false; Story.mode = null; Story.hud = false;
+  for (const t of Story.tasks) if (t.problem && !t.done) C2.damage(8, 'unfixed: ' + t.text.replace(/^PROBLEM: /, '').replace(/ \(.*\)/, ''));
+  if (C2.hull <= 0) { yield* gC2HullFail(); return; }
+  yield fadeOut(1);
+  if (n === 2) { if (!(yield* gC2KeyFight(1))) return; }
+  if (n === 4) { if (!(yield* gC2KeyFight(2))) return; }
+  if (C2.hull <= 0) { yield* gC2HullFail(); return; }
+  FX.fadeTo(0, 0.01); Scene.set('black'); Story.status.callum = 'sleeping';
+  Music.play(n >= 3 ? 'tense' : 'ship');
+  yield board(null, null, `DAY ${n} COMPLETE`); Story.status.callum = 'alive';
+  FX.fadeTo(1, 0.01);
+  if (n === 2) yield* gC2Stop('mars');
+  if (n === 3) { yield* gC2Flight('belt', 'Fly through the asteroid belt', 30); yield* gC2Stop('rock19'); yield* gC2Stop('io'); }
+  if (C2.hull <= 0) { yield* gC2HullFail(); return; }
+  yield* gC2Day(n + 1);
+}
+function* gC2HullFail() {
+  Combat.stop(); C2S.stop(); Story.hud = false; Story.clockOn = false; Music.play('bad');
+  yield fadeOut(0.8); Scene.set('black'); FX.fadeTo(0, 0.4);
+  sfx('explode'); yield say('none', 'The MASA Two groans... creaks... and breaks apart.');
+  yield say('none', 'Too much damage. Keep the hull patched!');
+  const c = yield ask('none', 'Try again?', ['Retry from the last checkpoint', 'Back to title']);
+  if (c === 0) Game.cont2(); else Game.toTitle();
+}
+
+// ---------------- events ----------------
+function* gC2Deodorant() {
+  const p = World.player, t = World.npcs.thommas, m = World.npcs.marcus;
+  faceTo(t, p); faceTo(m, p);
+  yield say('none', 'Thommas walks in holding a can of deodorant.');
+  yield* T('thommas', 'Found this in the cupboard. Want it?');
+  yield* T('marcus', 'Take it, Callum. You stink.');
+  yield* T('callum', 'I do not stink.');
+  yield* T('marcus', "The air filter's been whining since we launched.");
+  const c = yield ask('callum', 'Take the deodorant?', ['Take it', 'No']);
+  if (c === 0) { C2.flags.noDeo = false; sfx('pickup'); yield say('callum', '*psssssht*'); yield* T('marcus', 'Thank you.'); addAnger2('marcus', -10); addAnger2('thommas', -5); }
+  else { C2.flags.noDeo = true; yield* T('thommas', '...Your loss.'); yield say('none', 'Thommas puts the can back in the cupboard. Very. Slowly.'); yield* T('marcus', 'Unbelievable.'); addAnger2('marcus', 10); }
+}
+function* gC2BeepFaster() {
+  Music.play('tense');
+  yield say('marcus', '(radio) Callum. You need to hear this.');
+  for (let i = 0; i < 4; i++) { Snd.tone(1000, 0.1, 'sine', 0.15); yield wait(0.35); }
+  yield say('marcus', "(radio) It's the recorder. It was beeping every eleven minutes. Now it's every eleven SECONDS.");
+  yield say('callum', 'Since when?');
+  yield say('marcus', '(radio) Since we launched.');
+  sfx('scratch'); Ship.flicker = 0.5;
+  yield say('none', 'Somewhere inside the walls, something clicks back.');
+  yield say('thommas', "(radio) It's probably f-");
+  yield say('callum', 'THOMMAS.');
+  Music.play('ship');
+}
+
+// ---------------- Key attacks on the MASA Two ----------------
+const C2VENTS = [[5, 13], [20, 13], [34, 13], [8, 6], [5, 24], [18, 22], [27, 5], [13, 9], [33, 5]];
+function* gC2KeyFight(num) {
+  const cfg = num === 1 ? { dur: 45, max: 7, rate: t => Math.max(0.9, 2.2 - t * 0.03), enemyHp: 3, dmg: 6 }
+    : num === 2 ? { dur: 55, max: 10, rate: t => Math.max(0.6, 1.8 - t * 0.025), enemyHp: 4, dmg: 10 }
+    : { dur: 45, max: 11, rate: t => Math.max(0.55, 1.5 - t * 0.02), enemyHp: 4, dmg: 8 };
+  for (;;) {
+    setupC2Ship(Story.day, 20, 13);
+    World.npcs.thommas = makeActor('thommas', 'thommas', 36, 12, 'left'); World.npcs.marcus = makeActor('marcus', 'marcus', 36, 14, 'left');
+    for (const id of ['thommas', 'marcus']) { World.npcs[id].gun = true; World.npcs[id].noTalk = true; }
+    if (!C2.flags.armed) { C2.flags.armed = true; C2.guns = ['shotgun']; c2Gear(); }
+    View3D.yaw = Math.PI; Scene.set('ship'); Ship.red = true; Story.hud = true; Story.clockLabel = num === 3 ? 'THE TRIP HOME' : `DAY ${Story.day}  NIGHT`; Story.obj = 'Fight off the Keys!'; Story.target = null;
+    Music.play('danger'); FX.fadeTo(0, 0.5); yield wait(0.5);
+    yield banner(`KEY ATTACK ${num === 3 ? 5 : num}`, num === 1 ? 'They came out of the vents' : num === 2 ? 'They followed the signal' : 'They followed you home', 2);
+    sfx('alarm'); yield say('ship', 'INTRUDERS. INTRUDERS. KEYS IN THE VENTS.');
+    yield say('callum', num === 1 ? "Rule one: don't touch anything that looks like a key. Rule two: SHOOT anything that looks like a key!" : 'Not again!');
+    Combat.start({ armed: true, hp: 6, dur: cfg.dur, durLabel: 'FIGHT OFF THE KEYS', spawns: C2VENTS, max: cfg.max, rate: cfg.rate, enemyHp: cfg.enemyHp, heartChance: 0.14, speedMul: C2.brassKey ? 1.15 : 1 });
+    yield freeRoam(() => Combat.over);
+    const res = Combat.result, left = Combat.en.length; Combat.stop(); Ship.red = false; Story.hud = false; Story.obj = null;
+    if (res === 'time') { sfx('win'); yield say('ship', 'Intruders gone. Damage report incoming.'); C2.damage(cfg.dmg + left * 2, 'Key attack'); yield fadeOut(0.8); return true; }
+    yield fadeOut(0.8); Scene.set('black'); FX.fadeTo(0, 0.3); Music.play('bad');
+    yield say('none', 'The Keys overwhelmed Callum...');
+    const c = yield ask('none', 'Try again?', ['Retry the fight', 'Back to title']);
+    if (c !== 0) { Game.toTitle(); return false; }
+    FX.fadeTo(1, 0.01);
+  }
+}
+
+// ---------------- flying ----------------
+function* gC2Flight(theme, title, dur) {
+  Scene.set(theme === 'rings' || theme === 'swarm' ? 'rings' : 'space2', { day: Story.day, swarm: theme === 'swarm' }); Music.play(theme === 'swarm' || theme === 'rings' ? 'danger' : 'ship'); yield fadeIn(0.5);
+  let self = true;
+  if (theme !== 'swarm') {
+    const c = yield ask('thommas', theme === 'rings' ? "The rings are full of ice. And Keys. Want me to fly?" : 'Tricky bit coming up. Want me to fly?', ["I'll fly it", 'You fly, Thommas']);
+    self = c === 0;
+    if (self && C2.flags.thommasFlew) addAnger2('thommas', 5);
+  }
+  if (!self) {
+    C2.flags.thommasFlew = true;
+    yield say('thommas', 'Hold on to something. Not a key, though.');
+    yield wait(1.2); const dmg = ri(0, theme === 'rings' ? 8 : 5);
+    if (dmg > 2) { sfx('hurt'); FX.doShake(4); yield say('thommas', 'Bit of a scrape. Totally meant to do that.'); C2.damage(dmg, 'scrape'); }
+    else yield say('thommas', 'Smooth as butter. You are welcome.');
+    yield fadeOut(0.5); return;
+  }
+  for (let tries = 0; ; tries++) {
+    if (tries === 2) yield say('marcus', "I've put all the spare power into the shields. You can take a few more hits now!");
+    const r = yield mini('fly', Object.assign({ theme, title, dur }, tries >= 2 ? { maxHits: 9 } : {}));
+    const hits = (Mini.lastO && Mini.lastO.hits) || 0;
+    if (hits) C2.damage(hits * 3, 'collisions');
+    if (r === 'win' || C2.hull <= 0) break;
+    if (r === 'quit' && theme !== 'swarm') { yield say('thommas', "I'll take it from here."); C2.flags.thommasFlew = true; break; }
+    yield say('marcus', r === 'lose' ? 'Too many hits! Go round again!' : "We can't stop now! Fly!");
+  }
+  yield fadeOut(0.5);
+}
+
+// ---------------- planet stops ----------------
+function* gC2Stop(where) {
+  const Q = { mars: ['marcus', 'Mars is right on our way. Stop for fuel and a look around?', 'Stop at Mars'],
+    rock19: ['thommas', "There's an asteroid called Rock 19 up ahead. It's got a VENDING MACHINE on it. Stop?", 'Stop at Rock 19'],
+    io: ['marcus', "MASA's relay station on Io went quiet a month ago. We could check on it.", 'Stop at Io'] }[where];
+  Scene.set('space2', { day: Story.day, planet: where === 'mars' ? 'mars' : where === 'io' ? 'jupiter' : null }); Music.play('ship'); yield fadeIn(0.5);
+  const c = yield ask(Q[0], Q[1], [Q[2], 'Keep flying']);
+  yield fadeOut(0.5);
+  if (c !== 0) return;
+  if (where === 'mars') yield* gC2Mars(); else if (where === 'rock19') yield* gC2Rock19(); else yield* gC2Io();
+}
+function* gC2Mars() {
+  Scene.set('mars', {}); Music.play('ship'); yield fadeIn(0.8);
+  yield banner('MARS', 'The circling rover', 2);
+  yield* T('marcus', "(radio) That rover's been dead since 2012.");
+  yield* T('callum', "Doesn't look dead. It's driving in circles. And the tracks look like... a giant key.");
+  let r; do { r = yield mini('timing', { title: 'Catch the rover and download its camera', speed: 1.05, need: 3 }); } while (r !== 'win' && r !== 'quit');
+  if (r === 'win') { yield say('none', "The rover's last photo: the 2017 ship flying overhead on its way to Saturn..."); yield say('none', '...with something small and gold clinging to its hull.'); C2.credit(10); }
+  Scene.p.storm = true; Music.play('tense'); sfx('rumble');
+  yield say('none', 'A dust storm rolls in. Something tall walks through it.');
+  yield* T('callum', 'Marcus... is that on your scanner?');
+  yield* T('marcus', '(radio) Nothing on the scanner.');
+  yield* T('callum', 'Then what is THAT?');
+  yield wait(1); Scene.p.storm = false;
+  yield* T('marcus', "(radio) Gone. Grab the fuel cells and get back here. Now.");
+  C2.hull = Math.min(100, C2.hull + 6); UI.toast('Fuel cells: +6 hull repairs', '#69f0ae'); C2.flags.mars = true;
+  yield fadeOut(0.8);
+}
+function* gC2Rock19() {
+  Scene.set('rock19', {}); Music.play('ship'); yield fadeIn(0.8);
+  yield banner('ROCK 19', 'The vending machine', 2);
+  yield* T('callum', 'Who puts a vending machine on an asteroid?');
+  yield* T('thommas', "Don't care. I'm getting crisps.");
+  yield mini('shop', {});
+  if (C2.brassKey && !C2.flags.keyLine) { C2.flags.keyLine = true; yield* T('callum', "A brass key. It's warm. Rule one says don't touch keys...", '...but it might open something on the 2017 ship. Keeping it.'); }
+  C2.guns = Arms.owned.slice(); C2.rockets = Arms.rockets; C2.flags.rock = true; yield fadeOut(0.8);
+}
+function* gC2Io() {
+  Scene.set('io', { dark: true }); Music.play('tense'); yield fadeIn(0.8);
+  yield banner('IO', 'Relay Station Io-7', 2);
+  yield say('none', "The station is dark. The control room is empty. The chief's chair is still spinning slowly.");
+  yield say('none', 'Her log: "Day 31. The signal from Saturn is getting faster. So are the clicks."');
+  yield say('none', 'A locker rattles. Inside: technician Olly Voss, shaking.');
+  yield say('olly', "You're real? You're actually real?");
+  yield* T('callum', "MASA. We're getting you out.");
+  yield say('olly', 'They came out of the vents. Dana got everyone else into the escape pods. I missed mine.');
+  sfx('keys'); yield say('keys', '*click... click... click...*');
+  yield* T('callum', 'Marcus, hold the doors! Olly, to the last pod!');
+  let r; do { r = yield mini('whack', { title: 'Smack the Keys off the doors while Olly runs!', what: 'key', need: 10 }); } while (r !== 'win' && r !== 'quit');
+  Scene.p.pod = true; Scene.p.podk = 0; sfx('rumble');
+  yield tween(Scene.p, { podk: 1 }, 2.4);
+  yield say('none', 'The pod launches with Olly inside, waving, on its way to Earth.');
+  C2.credit(10); C2.flags.io = true;
+  yield say('olly', '(radio) Wait! I left you something by the door. Dana built it for the Keys. It freezes them solid.'); Arms.give('freeze'); C2.guns = Arms.owned.slice();
+  yield say('none', "Back at the docking port, the lights die. When they come back on, there are key-shaped scratches all over the MASA Two's fuel line.");
+  yield fadeOut(0.8);
+}
+
+// ---------------- the 2017 ship: sneaking past the Keys (first person) ----------------
+// Keys walk set routes. If one sees you, the red bar fills. Running near a sleeping Key wakes it.
+const C2S = {
+  active: false, keys: [], alert: 0, caught: false,
+  start(list) { this.active = true; this.alert = 0; this.caught = false; this.keys = list.map(k => Object.assign({ i: 0, anim: Math.random() * 6, dir: 0, wake: 0 }, k, { x: k.path[0].x, y: k.path[0].y })); },
+  stop() { this.active = false; this.keys = []; this.alert = 0; },
+  sees(k, p) {
+    const d = dist(k.x, k.y, p.x, p.y); if (d > 62) return false;
+    const ax = p.x - k.x, ay = p.y - k.y, cos = (ax * Math.cos(k.dir) + ay * Math.sin(k.dir)) / (d || 1);
+    if (d > 20 && cos < 0.45) return false;
+    for (let s = 1; s < 10; s++) { const x = k.x + ax * s / 10, y = k.y - 6 + ay * s / 10; if (!isFloor(Math.floor(x / TS), Math.floor(y / TS))) return false; }
+    return true;
+  },
+  update(dt) {
+    if (!this.active) return; const p = World.player; if (!p) return;
+    let seen = false;
+    for (const k of this.keys) {
+      k.anim += dt;
+      if (k.sleep) { if (!p.hidden && View3D.sprinting && dist(k.x, k.y, p.x, p.y) < 40) { k.wake += dt * 2.5; if (k.wake > 1) { k.sleep = false; k.spd = 26; k.path = [{ x: k.x, y: k.y }]; sfx('keys'); UI.toast('You woke one up!', '#ff8a80'); } } continue; }
+      if (k.chase) { const a = Math.atan2(p.y - k.y, p.x - k.x); k.dir = a; moveActor(k, Math.cos(a) * k.spd * dt, Math.sin(a) * k.spd * dt); }
+      else if (k.path.length > 1) {
+        const tgt = k.path[k.i], dx = tgt.x - k.x, dy = tgt.y - k.y, d = Math.hypot(dx, dy);
+        if (d < 2) k.i = (k.i + 1) % k.path.length; else { k.dir = Math.atan2(dy, dx); k.x += dx / d * Math.min(d, k.spd * dt); k.y += dy / d * Math.min(d, k.spd * dt); }
+      } else k.dir += dt * 0.6;
+      if (!p.hidden && this.sees(k, p)) seen = true;
+    }
+    const noise = View3D.sprinting ? 1.8 : 1;
+    this.alert = clamp(this.alert + (seen ? dt * 0.9 * noise : -dt * 0.35), 0, 1);
+    if (this.alert >= 1 && !this.caught) { this.caught = true; sfx('keys'); FX.doFlash('#ff0000', 0.6); }
+  },
+  draw3(V) {
+    if (!this.active) return; const K = Models.key();
+    for (const k of this.keys) {
+      const x = k.x * U3, z = (k.y - 7) * U3;
+      if (k.sleep) V.drawMesh(K, M4.chain(M4.T(x, 0.25, z), M4.RY(k.anim * 0.1), M4.RZ(Math.PI / 2), M4.S(1.3)), [0.55, 0.55, 0.6, 0]);
+      else V.drawMesh(K, M4.chain(M4.T(x, 1.1 + Math.sin(k.anim * 4) * 0.08, z), M4.RY(-k.dir + Math.PI / 2), M4.RZ(Math.sin(k.anim * 3) * 0.2), M4.S(1.5)));
+    }
+  },
+  drawBB(V) {
+    if (!this.active) return;
+    for (const k of this.keys) { const x = k.x * U3, z = (k.y - 7) * U3; if (k.sleep) { if (Math.floor(k.anim) % 3 === 0) V.bb(x, 0.8 + (k.anim % 1) * 0.6, z, 0.08, [0.8, 0.85, 1, 0.6]); continue; } V.bb(x + Math.cos(k.dir) * 0.25, 1.5, z + Math.sin(k.dir) * 0.25, 0.18, [1, 0.15, 0.1, 0.9]); for (let i = 1; i <= 4; i++) V.bb(x + Math.cos(k.dir) * i * 0.6, 0.05, z + Math.sin(k.dir) * i * 0.6, 0.18 + i * 0.12, [1, 0.2, 0.1, 0.18 - i * 0.03]); }
+  },
+  drawHUD() {
+    if (!this.active) return; const a = this.alert;
+    R(ctx, W / 2 - 50, 22, 100, 6, 'rgba(0,0,0,0.6)'); R(ctx, W / 2 - 49, 23, 98 * a, 4, a > 0.6 ? '#ff5252' : '#ffd54f');
+    txt(World.player && World.player.hidden ? 'HIDING  (E to come out)' : a > 0.05 ? 'THEY CAN SEE YOU!' : 'SNEAKING', W / 2, 30, a > 0.05 ? '#ff8a80' : '#9fa8da', 6, 'center');
+  }
+};
+{
+  const _wu = World.update;
+  World.update = function (dt, free) { _wu.call(this, dt, free); if (free && Story.ch === 2) C2S.update(dt); };
+  const _hud = View3D.drawHUD;
+  View3D.drawHUD = function () { _hud.call(this); if (Story.ch === 2) C2S.drawHUD(); };
+}
+function* gC2Hide() {
+  const p = World.player; p.hidden = true; sfx('door'); FX.fadeTo(0.75, 0.2);
+  yield wait(0.3);
+  yield until(() => Input.pressed('a') || Input.eatTap() || C2S.caught);
+  p.hidden = false; sfx('door'); FX.fadeTo(0, 0.2);
+}
+function setupWreck() {
+  const S = Story; S.day = 5; S.tasks = []; S.events = []; S.roomTrig = {}; S.obj = null; S.target = null; S.flags = {}; S.clockLabel = 'THE 2017 SHIP'; S.mode = null; S.clockOn = false; S.wander = false;
+  useMap('masa1x'); Ship.pod1 = false; Ship.pod2 = true; Ship.damaged = true; Ship.dark = true; Ship.frost = true; Ship.red = false; Ship.blocked.clear(); Ship.flicker = 0;
+  const core = FURN.find(f => f.id === 'core'); if (core) core.off = true;
+  if (!C2.flags.bridgeOpen) { Ship.blocked.add('54,16'); Ship.blocked.add('54,17'); }
+  if (!FURN.find(f => f.id === 'recorder')) F('recorder', 'recorder', 58, 13, 1, 1, { label: 'Flight recorder' });
+  [[31, 15], [41, 15], [51, 15], [20, 15], [35, 12], [47, 12]].forEach(([x, y], i) => { if (!FURN.find(f => f.id === 'hide' + i)) F('hide' + i, 'hidelocker', x, y, 1, 1, { label: 'Hide in locker' }); });
+  Ship.dirty = true; LV.sig = '';
+  Combat.stop(); Parts.list = []; World.reset(); View3D.fires = []; View3D.ghost = null; View3D.holo = null; HOLD3.cur = null;
+  World.player = makeActor('player', 'callum', 50, 21, 'up'); View3D.yaw = -Math.PI / 2; View3D.pitch = 0; View3D.flashUser = true;
+  c2Gear(); World.player.gun = false;
+  c2Status({ callum: 'sneaking' }); C2.flags.gotRecorder = false;
+  const P = (tx, ty) => ({ x: tx * TS + 8, y: ty * TS + 12 }), sp = C2.brassKey ? 20 : 16;
+  C2S.start([
+    { path: [P(29, 16), P(52, 16)], spd: sp + 2 },
+    { path: [P(34, 5), P(41, 5), P(41, 10), P(34, 10)], spd: sp - 2 },
+    { path: [P(45, 10), P(52, 10), P(52, 8), P(45, 8)], spd: sp },
+    { path: [P(4, 16), P(26, 16)], spd: sp + 1 },
+    { path: [P(56, 12)], sleep: true }, { path: [P(59, 18)], sleep: true }, { path: [P(56, 20)], sleep: true }
+  ]);
+  World.snapCam();
+}
+function* gC2Arrive(fromSave) {
+  Story.ch = 2; C2.flags.pastSecret = true; Story.day = 5; Story.checkpoint('arrive');
+  yield* gC2Travel(5, { caption: 'DAY 5', sub: 'Saturn' });
+  Scene.set('rings', {}); Music.play('tense'); yield fadeIn(0.8);
+  yield* T('marcus', '(radio) There it is. The 2017 ship.');
+  yield* T('callum', 'MASA-1...');
+  yield fadeOut(0.5);
+  yield* gC2Flight('rings', 'Key attack 3: through the rings', 32);
+  if (C2.hull <= 0) { yield* gC2HullFail(); return; }
+  Scene.set('rings', { mx: 2 }); Music.play('tense'); yield fadeIn(0.6);
+  yield* T('thommas', "I'll keep her steady out here. If anything goes wrong, I'm coming in.");
+  yield* T('callum', 'If anything goes wrong, you fly home.');
+  yield* T('thommas', "Yeah, I heard you. I'm coming in.");
+  yield* T('marcus', "I'll open what I can from here. The rest is on you.");
+  yield fadeOut(0.6);
+  yield* gC2Wreck(false);
+}
+function* gC2Wreck(fromSave) {
+  Story.ch = 2; Story.checkpoint('wreck');
+  setupWreck(); Scene.set('ship'); Music.play('tense'); yield fadeIn(0.8);
+  yield banner('THE 2017 SHIP', 'Sneak to the recorder', 2.2);
+  yield* T('callum', "It's exactly how I left it. Just... colder.");
+  yield say('marcus', "(radio) The recorder's signal is coming from the bridge. Stay out of the Keys' sight. Don't run near the sleeping ones.");
+  UI.toast("Don't let the red bar fill. Hide in lockers!", '#ffd54f');
+  Story.hud = true; Story.obj = C2.flags.bridgeOpen ? 'Get the recorder (Bridge)' : 'Get to the bridge'; Story.target = C2.flags.bridgeOpen ? 'recorder' : { x: 53 * TS + 8, y: 16 * TS + 12 };
+  C2.flags.atDoor = false; Story.roomTrig = {};
+  yield freeRoam(() => C2.flags.gotRecorder || C2S.caught || (!C2.flags.bridgeOpen && !C2.flags.atDoor && World.player.x > 51 * TS && roomAt(World.player.x, World.player.y) === 'corridor2'));
+  if (C2S.caught) { yield* gC2Caught(); return; }
+  if (!C2.flags.gotRecorder) {
+    C2.flags.atDoor = true;
+    if (C2.brassKey) { yield say('callum', 'The bridge door is jammed... but there is a tiny keyhole.'); yield say('callum', 'The brass key from Rock 19 fits PERFECTLY. That is not creepy at all.'); gC2OpenBridge(); }
+    else { yield say('callum', 'The bridge door is jammed shut.'); yield say('marcus', "(radio) There's a backup door override in the lab. The sample scanner. Hurry."); Story.obj = 'Find the door override (Lab)'; Story.target = 'lab_samples'; }
+    yield freeRoam(() => C2.flags.gotRecorder || C2S.caught);
+    if (C2S.caught) { yield* gC2Caught(); return; }
+  }
+  yield* gC2Run();
+}
+function gC2OpenBridge() { C2.flags.bridgeOpen = true; Ship.blocked.delete('54,16'); Ship.blocked.delete('54,17'); sfx('door'); FX.doShake(2); Story.obj = 'Get the recorder (Bridge)'; Story.target = 'recorder'; }
+function* gC2Override() {
+  if (C2.flags.bridgeOpen) { yield say('callum', 'The override already worked.'); return; }
+  const r = yield mini('dial', { title: 'Crack the bridge door override' }); if (r !== 'win') return;
+  yield say('ship', 'Bridge doors: unlocked.'); gC2OpenBridge();
+}
+function* gC2TakeRecorder() {
+  if (C2.flags.gotRecorder) return;
+  yield say('callum', 'The recorder. Wrapped in sleeping Keys. Gently... gently...');
+  let r; do { r = yield mini('wires', { title: 'Rewire the recorder free (quietly!)' }); if (C2S.caught) return; } while (r !== 'win');
+  const f = FURN.find(q => q.id === 'recorder'); if (f) f.on = false; delete SPOTS.recorder; LV.sig = '';
+  C2.flags.gotRecorder = true;
+}
+function* gC2Run() {
+  Music.stop(); Story.hud = false; Story.status.callum = 'alive';
+  yield say('none', 'The recorder comes loose. It beeps once and plays a final log.');
+  yield say('recorder', "(Ahmed, 2017) If you're hearing this, you took it. It's not a recorder any more. It's the LOCK.");
+  yield say('recorder', '(Ahmed, 2017) Take it out of the rings... and they ALL wake up.');
+  sfx('keys'); FX.doShake(4); Ship.red = true; Ship.dark = false;
+  yield say('none', 'The beeping stops. Every Key on the ship opens its eyes.');
+  const startPos = C2S.keys.map(k => [k.x, k.y]); C2S.stop();
+  C2.flags.armed = true; c2Gear(); Music.play('danger');
+  Story.hud = true; Story.obj = 'RUN! Back to the hangar!'; Story.target = { x: 49 * TS + 8, y: 21 * TS + 12 };
+  UI.toast('Shoot your way out!', '#ffd54f');
+  Combat.start({ armed: true, hp: 6, spawns: [[56, 14], [52, 16], [40, 16], [45, 10], [36, 8]], initial: startPos, max: 9, rate: 1.1, enemyHp: 3, heartChance: 0.2, speedMul: C2.brassKey ? 1.15 : 1 });
+  yield freeRoam(() => Combat.over || roomAt(World.player.x, World.player.y) === 'hangar');
+  if (Combat.over && Combat.result === 'dead') { Combat.stop(); yield* gC2Caught(); return; }
+  // the tether snags... and Thommas comes in
+  Story.hud = false;
+  yield say('callum', "My tether's stuck! There's too many of them!");
+  yield wait(0.6);
+  yield say('callum', 'Thommas, fly HOME!');
+  sfx('explode'); FX.doFlash('#fff', 1); FX.doShake(10); Combat.stop();
+  yield wait(1.0);
+  yield fadeOut(0.3);
+  Scene.set('rings', { mx: -2 }); FX.fadeTo(0, 0.4); yield wait(0.4);
+  yield say('none', "CRASH. The hangar doors cave in. The nose of the MASA Two is poking through the hole.");
+  yield* T('thommas', "(radio) You said don't touch anything that looks like a key. You never said don't RAM anything that looks like a key.");
+  yield* T('marcus', '(radio) I take back everything I ever said about your flying. GET IN!');
+  yield fadeOut(0.6);
+  yield* gC2Swarm(false);
+}
+function* gC2Caught() {
+  C2S.stop(); Combat.stop(); Story.hud = false; Music.play('bad');
+  sfx('keys'); FX.doFlash('#ff0000', 0.8); FX.doShake(6);
+  yield say('keys', 'KEYS KEYS KEYS!');
+  yield fadeOut(0.8); Scene.set('black'); FX.fadeTo(0, 0.3);
+  yield say('none', 'The Keys got Callum.');
+  const c = yield ask('none', 'Try again?', ['Retry the 2017 ship', 'Back to title']);
+  if (c === 0) Game.restart2(gC2Wreck, true); else Game.toTitle();
+}
+function* gC2Swarm(fromSave) {
+  Story.ch = 2; Story.checkpoint('swarm');
+  Scene.set('rings', { swarm: true }); Music.play('danger'); FX.fadeTo(0, 0.4); yield wait(0.4);
+  yield banner('KEY ATTACK 4', 'Get clear of the rings!', 2);
+  yield say('thommas', "I'm on the turret! You fly, Callum! GO GO GO!");
+  yield fadeOut(0.3);
+  yield* gC2Flight('swarm', 'Key attack 4: get clear of the rings!', 22);
+  if (C2.hull <= 0) { yield* gC2HullFail(); return; }
+  Scene.set('space2', { day: 5 }); Music.play('tense'); yield fadeIn(0.6);
+  yield say('none', 'Clear of the rings. Everyone is breathing hard.');
+  yield say('none', 'Then, from the cargo hold, comes the sound of a zip.');
+  yield fadeOut(0.6);
+  yield* gC2Meshach(false);
+}
+
+// ---------------- Meshach ----------------
+function* gC2Meshach(fromSave) {
+  Story.ch = 2; Story.checkpoint('meshach');
+  setupC2Ship(4, 6, 22); Story.day = 5; Story.clockLabel = 'CARGO HOLD';
+  const sc = FURN.find(q => q.id === 'suitcase'); if (sc) { sc.on = true; sc.x = 4 * TS; sc.y = 18 * TS; LV.sig = ''; }
+  World.npcs.thommas = makeActor('thommas', 'thommas', 8, 20, 'left'); World.npcs.marcus = makeActor('marcus', 'marcus', 8, 23, 'left');
+  View3D.yaw = -Math.PI / 2 - 0.4; World.snapCam(); Scene.set('ship'); Music.play('tense'); yield fadeIn(0.6);
+  sfx('scratch'); yield wait(0.8);
+  yield* T('marcus', 'What was that?');
+  if (sc) { sc.on = false; LV.sig = ''; delete SPOTS.suitcase; }
+  const m = makeActor('meshach', 'meshach', 4, 19, 'right'); World.npcs.meshach = m; Parts.add(m.x, m.y - 8, 16, ['#ce93d8', '#fff'], 50, 0.5); sfx('door');
+  C2.flags.meshachOut = true; Story.status.meshach = 'awake';
+  yield say('none', 'A man unfolds out of the suitcase, very slowly, and cracks his neck.');
+  yield say('meshach', 'Nine days, Thommas.');
+  yield* T('thommas', 'Meshach! I was gonna let you out!');
+  yield say('meshach', 'Nine. Days.');
+  yield* T('marcus', 'WHO is that?');
+  yield* T('thommas', "He's... backup.");
+  yield say('meshach', 'Backup gets fed. Backup gets a seat.');
+  yield moveTo(m, at(5, 21).x, at(5, 21).y, 80); sfx('pickup'); World.player.gun = false; m.gun = true;
+  for (const id of ['thommas', 'marcus', 'callum']) Story.status[id] = 'unarmed';
+  yield board('takes all the guns', 'meshach');
+  yield* T('callum', 'Meshach, put the guns down-');
+  yield say('meshach', 'Somebody owes me nine days of snacks.');
+  if (C2.flags.noDeo) yield say('meshach', 'And mate. You STINK.');
+  for (;;) {
+    const bx = m.x, by = m.y; delete World.npcs.meshach; World.npcs.thommas.noTalk = true; World.npcs.marcus.noTalk = true;
+    Music.play('danger'); Story.hud = false;
+    UI.toast('Dodge his shots while Marcus hacks the gravity!', '#ffd54f');
+    Combat.start({ armed: false, hp: 7, boss: true, bossType: 'meshach3', bossName: 'MESHACH', bx, by, bossHp: 100, dur: C2.flags.noDeo ? 22 : 16, durLabel: 'MARCUS IS HACKING THE GRAVITY', spawns: [], max: 0, heartChance: 0 });
+    yield freeRoam(() => Combat.over);
+    const res = Combat.result, mx = Combat.boss ? Combat.boss.x : bx, my = Combat.boss ? Combat.boss.y : by; Combat.stop();
+    if (res === 'time') { m.x = clamp(mx, at(3, 17).x, at(9, 24).x); m.y = clamp(my, at(3, 17).y, at(9, 24).y); m.gun = false; World.npcs.meshach = m; break; }
+    Music.play('bad'); yield say('none', 'Meshach wins this round.');
+    const c = yield ask('none', 'Try again?', ['Retry the fight', 'Back to title']);
+    if (c !== 0) { Game.toTitle(); return; }
+    Object.assign(World.player, at(6, 22)); Object.assign(m, at(5, 21)); World.npcs.meshach = m;
+  }
+  // gravity off: everyone floats, then the team attack
+  sfx('alarm'); yield say('ship', 'GRAVITY: OFF.'); yield say('none', 'Meshach floats up off the floor, kicking. His guns drift away.');
+  yield* T('callum', 'Everyone together!');
+  const angry = ['thommas', 'marcus'].filter(id => C2.anger[id] > 60);
+  if (angry.length) yield say(angry[0], angry.length > 1 ? "We're not helping you, Callum. Not after everything." : "Do it yourself, Callum. I'm still angry.");
+  const zw = angry.length === 0 ? 0.2 : angry.length === 1 ? 0.13 : 0.09;
+  let r; do { r = yield mini('timing', { title: angry.length ? 'TEAM ATTACK (not much of a team...)' : 'TEAM ATTACK!', speed: 1.0, need: 3, zw }); } while (r !== 'win');
+  sfx('explode'); FX.doFlash('#fff', 1); FX.doShake(8); Parts.add(m.x, m.y - 10, 40, ['#ce93d8', '#fff', '#ffd54f'], 110, 1);
+  m.dead = true; Story.status.meshach = 'knocked out'; for (const id of ['thommas', 'marcus', 'callum']) Story.status[id] = 'alive';
+  yield say('ship', 'GRAVITY: ON.'); yield wait(1); Music.play('sad');
+  yield board(null, 'meshach');
+  m.dead = false; m.dir = 'right';
+  yield say('meshach', 'Can I at least have a seat?');
+  const c = yield ask('callum', 'What do we do with Meshach?', ['Give him a seat', 'Open the airlock']);
+  if (c === 0) { yield* T('thommas', 'You can have mine.'); yield say('meshach', '...Thanks, Thommas. Still mad about the nine days.'); C2.flags.meshachSeat = true; }
+  else {
+    yield* T('thommas', 'Mate. You shot the ship.'); yield* T('callum', 'Open the airlock.'); yield say('meshach', 'Wait. Wait. WAIT-');
+    yield fadeOut(0.5); Scene.set('outside', { who: 'meshach', fling: true }); Music.play('victory'); yield fadeIn(0.4);
+    yield say('none', 'Meshach goes sailing out of the airlock, still yelling about snacks.');
+    Story.status.meshach = 'in space'; yield wait(1.5);
+    yield fadeOut(0.5); Scene.set('ship'); delete World.npcs.meshach; yield fadeIn(0.4);
+    yield* T('thommas', '...Should we go back for him?'); yield* T('callum', 'No.'); yield* T('marcus', 'No.');
+  }
+  Music.play('tense');
+  yield say('none', "The recorder sits in Callum's hands. It has started beeping again.");
+  const e = yield ask('callum', 'What do we do with the recorder?', ['Throw it back into the nest', 'Copy it, then throw it back', 'Keep it']);
+  if (e === 0) yield* gC2Good(); else if (e === 1) yield* gC2Alt(); else yield* gC2Bad();
+}
+// Meshach's fight: he has every gun on the ship. You can't hurt him - survive until the gravity goes off.
+{
+  const _ub = Combat.updBoss;
+  Combat.updBoss = function (dt) {
+    if (this.cfg.bossType !== 'meshach3') return _ub.call(this, dt);
+    const B = this.boss, p = World.player; B.anim = (B.anim || 0) + dt; B.st = (B.st == null ? 1 : B.st) - dt; B.hp = B.max;
+    const dx = p.x - B.x, dy = p.y - B.y, d = Math.hypot(dx, dy) || 1;
+    B.strafe = (B.strafe || 1); if (Math.random() < dt * 0.4) B.strafe *= -1;
+    const want = d > 70 ? 1 : d < 40 ? -1 : 0, sx = (dx / d * want - dy / d * B.strafe * 0.7) * 26 * dt, sy = (dy / d * want + dx / d * B.strafe * 0.7) * 26 * dt;
+    if (boxFree(B.x + sx, B.y, 6, 4)) B.x += sx; if (boxFree(B.x, B.y + sy, 6, 4)) B.y += sy;
+    if (B.st > 0) return;
+    const a0 = Math.atan2(p.y - 7 - (B.y - 10), p.x - B.x), r = Math.random(), shot = (a, s) => this.ep.push({ x: B.x, y: B.y - 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 0, life: 3, bolt: true });
+    if (r < 0.45) { for (let i = 0; i < 3; i++) setTimeout(() => { if (this.boss === B) shot(Math.atan2(World.player.y - 7 - (B.y - 10), World.player.x - B.x) + rnd(-0.08, 0.08), 120); }, i * 140); sfx('shoot'); B.st = 1.1; }
+    else if (r < 0.8) { for (let i = -3; i <= 3; i++) shot(a0 + i * 0.18, 95); sfx('shoot'); B.st = 1.3; this.floaters.push({ x: B.x, y: B.y - 30, t: 0.9, text: pick(['SNACKS!', 'NINE DAYS!', 'SIT DOWN!']) }); }
+    else { for (let i = 0; i < 12; i++) shot(i / 12 * TAU + B.anim, 80); sfx('explode'); B.st = 1.5; }
+  };
+  const _dh = Combat.drawHUD;
+  Combat.drawHUD = function () {
+    _dh.call(this);
+    if (!this.active || this.cfg.bossType !== 'meshach3') return;
+    const k = clamp(this.t / (this.cfg.dur || 1), 0, 1); box(W / 2 - 82, 40, 164, 13); R(ctx, W / 2 - 79, 47, 158 * k, 3, '#80deea'); txt('MARCUS: HACKING THE GRAVITY...', W / 2, 41.5, '#80deea', 5.5, 'center');
+  };
+}
+
+// ---------------- endings ----------------
+function* gC2PostCredits() {
+  Scene.set('black'); Music.play('bad'); FX.fadeTo(0, 0.4);
+  yield say('none', "Meanwhile, in Saturn's rings, a figure floats in the dark. A key-shaped visor flickers back on.");
+  yield say('keyahmed', 'See you next time, Cheese.');
+  yield fadeOut(0.8);
+}
+function* gC2Good() {
+  yield fadeOut(0.8); Scene.set('rings', { mx: 3 }); Music.play('tense'); yield fadeIn(0.6);
+  yield say('none', 'The MASA Two swings back past the wreck. Callum throws the recorder through the hole, straight into the nest.');
+  yield say('none', "The Keys go still. The wreck's last light goes dark.");
+  yield* T('marcus', 'So we flew all the way to Saturn to put something back exactly where we found it.');
+  yield* T('callum', "Best mission MASA's ever had.");
+  yield fadeOut(0.8);
+  Scene.set('hq', { crew: C2.flags.meshachSeat ? ['callum', 'thommas', 'marcus', 'meshach'] : ['callum', 'thommas', 'marcus'] }); Music.play('victory'); yield fadeIn(0.8);
+  yield say('masa', 'Welcome home. Did you retrieve the recorder?');
+  yield* T('callum', "We retrieved ourselves. That'll do.");
+  yield* T('thommas', 'Can I name the next ship?');
+  yield* T('callum', 'No.'); yield* T('marcus', 'No.');
+  if (C2.flags.meshachSeat) { yield say('meshach', 'Can I have a seat on the next ship?'); yield say('none', 'EVERYONE: Yes.'); }
+  yield fadeOut(1);
+  unlock2('good');
+  yield endCard('GOOD ENDING', '2019 ending 1 of 4: Put it back', '#69f0ae');
+  yield* gC2PostCredits(); Game.openCredits(true, 2);
+}
+function* gC2Alt() {
+  yield fadeOut(0.8); Scene.set('space2', { day: 4 }); Music.play('tense'); yield fadeIn(0.6);
+  yield say('none', 'Before Callum throws the recorder back, Marcus plugs in his tablet and copies everything on it. Then it goes back into the nest, and the lock holds.');
+  yield say('none', 'On the trip home, Marcus finds a file nobody has opened before.');
+  yield say('none', "A list of coordinates. And three crew codes from 2017: Boyd's. Christy's. Tony's. All still active.");
+  yield* T('marcus', "Callum. If these are right, they're not at Saturn.");
+  yield* T('callum', 'Then where are they?');
+  yield fadeOut(1);
+  unlock2('alt'); Music.play('bad');
+  yield endCard('ALTERNATE ENDING', '2019 ending 2 of 4: Still out there', '#80deea');
+  yield* gC2PostCredits(); Game.openCredits(true, 2);
+}
+function* gC2Bad() {
+  yield fadeOut(0.8); Scene.set('space2', { day: 4 }); Music.play('tense'); yield fadeIn(0.6);
+  yield say('none', 'Callum keeps the recorder. The MASA Two turns for Earth.');
+  yield say('none', 'Day 3 of the trip home. Every locker on the ship clicks open on its own, one after another.');
+  yield* T('thommas', 'Did someone touch a key?');
+  yield fadeOut(0.6);
+  if (!(yield* gC2KeyFight(3))) return;
+  Scene.set('hq', { crew: [], boss: false, box: true }); Music.play('bad'); FX.fadeTo(0, 0.8); yield wait(0.8);
+  yield say('none', 'MASA HQ, a week later. The recorder sits on a desk in a dark room, under a sign that says MISSION SUCCESS.');
+  sfx('keys'); yield say('none', 'Something small and key-shaped crawls out of it... and slips under the door.');
+  yield fadeOut(1);
+  unlock2('bad');
+  yield endCard('BAD ENDING', '2019 ending 3 of 4: Mission success?', '#ff5252');
+  yield say('none', 'TO BE CONTINUED...');
+  Game.openCredits(true, 2);
+}
+function* gC2Secret() {
+  Story.clockOn = false; Story.hud = false; Story.mode = null; Combat.stop(); C2.flags.secretActive = true;
+  const T0 = World.npcs.thommas, p0 = World.player;
+  Music.play('tense'); yield wait(0.5);
+  yield say('none', 'Thommas goes quiet. He puts down whatever he was holding and walks off towards the cargo hold.');
+  FX.doFlash('#fff', 0.8);
+  const cal = makeActor('callum', 'callum', 0, 0, p0.dir); cal.x = p0.x; cal.y = p0.y; World.npcs.callum = cal; cal.noTalk = true;
+  const th = makeActor('player', 'thommas', 0, 0, 'down'); th.x = T0 ? T0.x : p0.x + 16; th.y = T0 ? T0.y : p0.y; delete World.npcs.thommas; World.player = th; World.snapCam();
+  yield banner('NOW PLAYING AS', 'THOMMAS M.', 2.4);
+  Story.hud = true; Story.clockLabel = 'SECRET'; Story.obj = 'Go to the suitcase (Cargo Hold)'; Story.target = 'suitcase';
+  yield freeRoam(() => C2.flags.secretOpen);
+  Story.hud = false;
+  const sc = FURN.find(q => q.id === 'suitcase');
+  yield say('thommas', "Meshach. It's time.");
+  if (sc) { sc.on = false; LV.sig = ''; }
+  const m = makeActor('meshach', 'meshach', 0, 0, 'right'); m.x = (sc ? sc.x : th.x) + 14; m.y = (sc ? sc.y : th.y) + 12; World.npcs.meshach = m; sfx('door');
+  Story.status.meshach = 'awake';
+  yield say('none', 'A man unfolds out of the suitcase, very slowly, and cracks his neck.');
+  yield say('meshach', 'Is it the one who stinks?');
+  yield say('thommas', "It's the one who stinks.");
+  let r; do { r = yield mini('fill', { title: 'Hold the cargo hold door shut! (Callum is hammering on it)', col: '#ff7043', z0: 0.6, z1: 0.84, rate: 0.45 }); } while (r !== 'win');
+  yield fadeOut(0.4); Scene.set('black'); FX.fadeTo(0, 0.2); Music.play('danger');
+  for (let i = 0; i < 6; i++) { sfx('hurt'); FX.doShake(5); yield wait(0.28); }
+  yield say('none', 'Meshach batters Callum in a big cartoon dust cloud. Stars. Boots. One flying can of deodorant.');
+  Story.status.callum = 'in space';
+  yield fadeOut(0.3); Scene.set('outside', { who: 'callum', tether: true }); Music.play('victory'); yield fadeIn(0.6);
+  yield say('none', 'Callum floats past the window, still tethered to the hull. Very battered. Marcus walks in.');
+  yield* T('marcus', "Where's Callum?");
+  yield* T('thommas', 'Outside.');
+  yield say('meshach', '*psssssht* Smells better in here already.');
+  yield say('masa', '(radio) MASA Two, where is your commander?');
+  yield* T('thommas', 'Getting some air.');
+  yield fadeOut(1);
+  unlock2('secret'); Music.play('victory');
+  yield endCard('SECRET ENDING', '2019 ending 4 of 4: Fresh air', '#ce93d8');
+  Game.openCredits(true, 2);
+}
+
+// ---------------- the start: MASA HQ briefing + launch ----------------
+function* gC2Briefing() {
+  Story.ch = 2; Story.day = 1; Story.checkpoint('briefing'); c2Status();
+  Scene.set('hq', { crew: ['callum', 'thommas', 'marcus'] }); Music.play('tense'); yield fadeIn(1);
+  yield banner('MASA HQ', 'March 2019. Two years after the incident.', 2.6);
+  yield* N('masa', 'Three weeks ago, the flight recorder from the 2017 ship switched itself back on.');
+  yield* N('marcus', 'Switched itself on. After two years. With no power.');
+  yield* N('masa', "It's sending one beep every eleven minutes. Nobody has been near that ship since 2017.");
+  yield* N('thommas', 'So something out there turned it on. Brilliant. When do we leave?');
+  yield* N('callum', "Three rules. We don't touch anything that looks like a key. We don't go through any door that's already open.");
+  yield* N('callum', 'And nobody says "it\'s probably fine."');
+  yield* N('thommas', "It's probably-");
+  yield* N('callum', 'Thommas.');
+  yield* N('masa', "Get to the wreck, pull the recorder, come home. That's the whole mission.");
+  yield* N('callum', 'That was the whole mission last time too.');
+  Scene.p.suitcase = true; Scene.p.sx = 330; yield tween(Scene.p, { sx: 236 }, 1.4);
+  yield* N('marcus', "What's in the suitcase?");
+  yield* N('thommas', 'Snacks.');
+  yield* N('marcus', "It's the size of a fridge.");
+  yield* N('thommas', 'Lot of snacks.');
+  yield fadeOut(1);
+  Music.stop(); Scene.set('launch', { h: 0, ry: 0, label: 'MASA TWO' }); yield fadeIn(0.8);
+  yield say('masa', 'MASA Two, you are GO for launch.');
+  for (const n of ['3', '2', '1']) { Scene.p.big = n; Snd.tone(440, 0.2, 'square', 0.15); yield wait(0.7); }
+  Scene.p.big = 'LIFTOFF!'; Scene.p.fire = true; Scene.p.shake = true; sfx('rumble'); FX.doShake(4); Snd.tone(880, 0.4, 'square', 0.15);
+  yield wait(1); Scene.p.big = null; Music.play('title');
+  yield tween(Scene.p, { h: 520, ry: -40 }, 3.5);
+  yield fadeOut(0.8);
+  Story.day = 1;
+  yield* gC2Flight('junk', 'Fly through the old satellite junk', 28);
+  yield* gC2Day(1);
+}
+function* gC2Start() { C2.reset(); Story.ch = 2; yield fadeOut(0.5); yield* gC2Briefing(); }
+function* gC2Continue(cp) {
+  Story.ch = 2; C2.restore(cp && cp.state); yield fadeOut(0.5);
+  const st = cp ? cp.stage : 'briefing';
+  if (st === 'day') yield* gC2Day(cp.day || 1);
+  else if (st === 'arrive') yield* gC2Arrive(true);
+  else if (st === 'wreck') yield* gC2Wreck(true);
+  else if (st === 'swarm') yield* gC2Swarm(true);
+  else if (st === 'meshach') yield* gC2Meshach(true);
+  else yield* gC2Briefing();
+}
+TEST_PARTS[2] = [['MASA HQ briefing + launch', { stage: 'briefing' }], ['Day 1: Next stop Saturn', { stage: 'day', day: 1 }], ['Day 2: The deodorant incident', { stage: 'day', day: 2 }],
+  ['Day 3: Clean-up day', { stage: 'day', day: 3 }], ['Day 4: The fuel line', { stage: 'day', day: 4 }], ['Day 5: Saturn and the rings', { stage: 'arrive' }],
+  ['The 2017 ship (sneaking)', { stage: 'wreck' }], ['Key attack 4: the swarm', { stage: 'swarm' }], ['Meshach', { stage: 'meshach' }]];
+function testState2(cp) {
+  const st = cp.stage, d = cp.day || 0, s = { hull: 100, anger: { thommas: 0, marcus: 0 }, credits: 20, ammo: 30, snacks: 1, brassKey: false, flags: {}, guns: ['shotgun'], rockets: 0 };
+  if (d >= 2 || ['arrive', 'wreck', 'swarm', 'meshach'].includes(st)) s.flags.armed = true;
+  if (['wreck', 'swarm', 'meshach'].includes(st)) { s.guns = ['shotgun', 'freeze']; s.flags.io = true; s.flags.pastSecret = true; }
+  if (['swarm', 'meshach'].includes(st)) s.flags.gotRecorder = true;
+  return s;
+}
+
+// ================= MORE 3D SCENES: the news studio, the funeral, and everything in the 2019 chapter =================
+// (the 2D picture scenes are gone: every story scene is now rendered in 3D)
+const SC3M = {
+  once(key, build) { if (!this[key]) { const m = new Mesh(); build(m); this[key] = m.upload(); } return this[key]; },
+  // a little holographic planet that sits in a scene (Saturn on the studio screen, Jupiter over Io...)
+  holoPlanet(V, x, y, z, r, tex, rings, t, tint) {
+    V.useFlat(); const gl = GL3.gl; gl.disable(gl.CULL_FACE);
+    const M = M4.chain(M4.T(x, y, z), M4.RY(t * 0.3), M4.RZ(0.35), M4.S(r));
+    V.drawF(V.planet, M, tex, tint || [1, 1, 1, 1]);
+    if (rings) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); V.drawF(V.ring, M4.chain(M, M4.RX(0.08)), V.ringTex, [1, 1, 1, 0.9]); gl.depthMask(true); gl.disable(gl.BLEND); }
+    gl.enable(gl.CULL_FACE);
+    if (V.lastLit) V.useLit(V.lastLit[0], V.lastLit[1]);
+  },
+  scr: []
+};
+// project world points to the screen for 2D labels drawn over a 3D scene
+function scrOf(x, y, z) { const v = View3D.project(x, y, z); return v.z > 0 ? v : null; }
+
+Object.assign(SC3, {
+  // MASA NEWS 24: the anchor at the desk, a guest beside them, Saturn turning on the big screen
+  news(t, p) {
+    const V = View3D;
+    V.camera([0, 1.55, 3.4], -Math.PI / 2, -0.05, 1.05);
+    V.drawSky(null, []);
+    const studio = SC3M.once('studio', m => {
+      m.box(-8, -0.1, -6, 8, 0, 8, 'rubber', [0.16, 0.2, 0.42]);
+      m.box(-8, 0, -4.2, 8, 5, -4, 'wall', [0.2, 0.28, 0.62]);
+      for (let i = -7; i <= 7; i += 2) m.box(i - 0.04, 0, -4.0, i + 0.04, 5, -3.9, 'metal', [0.35, 0.45, 0.8]);
+      m.box(-3.0, 0, -1.0, -0.6, 0.85, -0.55, 'metal', [0.25, 0.35, 0.7]); m.box(-3.05, 0.85, -1.05, -0.55, 0.92, -0.5, 'metal', [0.9, 0.92, 0.95]);
+      m.box(-2.4, 0.2, -0.56, -1.2, 0.7, -0.54, 'glowB', [1, 1, 1]);
+      m.box(0.7, 0, -0.9, 2.2, 0.85, -0.55, 'metal', [0.25, 0.35, 0.7]); m.box(0.65, 0.85, -0.95, 2.25, 0.92, -0.5, 'metal', [0.9, 0.92, 0.95]);
+      m.box(0.4, 1.0, -3.95, 3.9, 3.6, -3.85, 'metal', [0.12, 0.12, 0.14]); m.box(0.55, 1.15, -3.86, 3.75, 3.45, -3.8, 'screen', [0.15, 0.18, 0.35]);
+      m.box(-8, 4.6, -4, 8, 5, 8, 'ceil', [0.4, 0.4, 0.45]);
+    });
+    V.useLit([{ x: -1.6, y: 3.6, z: 1.5, c: [1.5, 1.45, 1.35], r: 14 }, { x: 2.2, y: 2.3, z: -2.6, c: p.glitch ? [1.6, 0.2, 0.15] : [0.5, 0.6, 1.4], r: 7 }, { x: 0, y: 4, z: 4, c: [0.6, 0.6, 0.7], r: 14 }], { amb: [0.22, 0.22, 0.28], fogD: 0 });
+    V.drawMesh(studio, M4.ident());
+    const talk = id => p.talker === id || (UI.dlg && UI.dlg.who === id);
+    V.drawPerson('anchor', -1.8, -1.35, Math.PI / 2 + 0.3, { talk: talk('anchor'), lift: 0 });
+    if (p.guest) V.drawPerson(p.guest, 1.45, -1.3, Math.PI / 2 - 0.35, { talk: talk(p.guest) });
+    const sat = p.glitch ? V.goldTex : V.satTex;
+    SC3M.holoPlanet(V, 2.15, 2.5, -3.6, 0.55, sat, true, t, p.glitch ? [1.3, 0.6 + 0.4 * Math.sin(t * 20), 0.4, 1] : null);
+    if (p.glitch) { const K = Models.key(); V.useLit([{ x: 2, y: 3, z: -2, c: [2, 0.6, 0.3], r: 6 }], { amb: [0.3, 0.2, 0.2], fogD: 0 }); for (let i = 0; i < 4; i++) { const a = t * 2 + i * 1.57; V.drawMesh(K, M4.chain(M4.T(2.15 + Math.cos(a) * 0.9, 2.3 + Math.sin(a * 1.3) * 0.4, -3.5), M4.RY(a), M4.S(0.8))); } }
+  },
+  // a small cemetery on Earth: four headstones in the grass, a grey sky
+  funeral(t, p) {
+    const V = View3D;
+    V.camera([0, 1.5, 6.2], -Math.PI / 2, -0.08, 0.95);
+    V.drawSky(V.dayTex, []);
+    const yard = SC3M.once('yard', m => {
+      m.box(-60, -0.1, -60, 60, 0, 60, 'plant', [0.32, 0.5, 0.26]);
+      for (let i = 0; i < 4; i++) { const x = -3 + i * 2; m.box(x - 0.45, 0, -0.15, x + 0.45, 1.0, 0.15, 'plain', [0.86, 0.87, 0.89]); m.cyl(x, 1.0, 0, 0.45, 0.45, 0.3, 12, 'plain', [0.86, 0.87, 0.89]); m.box(x - 0.6, 0, 0.15, x + 0.6, 0.06, 1.6, 'rock', [0.35, 0.28, 0.2]); }
+      for (let i = 0; i < 14; i++) m.cyl(-14 + i * 2.2, 0, -14 - (i % 3), 0.18, 0.18, 5 + (i % 4), 6, 'wood', [0.3, 0.22, 0.15]);
+      for (let i = 0; i < 14; i++) m.sphere(-14 + i * 2.2, 5.5 + (i % 4), -14 - (i % 3), 1.4, 1.2, 1.4, 8, 5, 'plant', [0.22, 0.38, 0.2]);
+    });
+    V.useLit([{ x: 4, y: 12, z: 14, c: [1.3, 1.28, 1.22], r: 120 }], { amb: [0.45, 0.46, 0.5], fog: [0.62, 0.68, 0.74], fogD: 0.025 });
+    V.drawMesh(yard, M4.ident());
+    V.beginBB(); for (let i = 0; i < 4; i++) { const x = -3 + i * 2; for (let k = 0; k < 4; k++) V.bb(x - 0.3 + k * 0.2, 0.12, 0.6, 0.06, [[1, 0.4, 0.5, 1], [1, 0.9, 0.3, 1], [0.7, 0.5, 1, 1], [1, 1, 1, 1]][k]); } V.flushBB();
+    SC3M.scr = (p.graves || []).map((_, i) => scrOf(-3 + i * 2, 0.65, 0.16));
+  },
+  // MASA HQ: the briefing room, the crew around the table, the boss at the screen
+  hq(t, p) {
+    const V = View3D;
+    V.camera([0, 2.6, 6.4], -Math.PI / 2, -0.25, 1.0);
+    V.drawSky(null, []);
+    const room = SC3M.once('hqroom', m => {
+      m.box(-8, -0.1, -5, 8, 0, 9, 'floor', [0.55, 0.58, 0.65]); m.box(-8, 0, -4.2, 8, 4, -4, 'wall', [0.7, 0.75, 0.85]);
+      m.box(-2.6, 0.75, -1.4, 2.6, 0.85, 1.2, 'wood', [0.6, 0.45, 0.3]); for (const [x, z] of [[-2.3, -1.1], [2.3, -1.1], [-2.3, 0.9], [2.3, 0.9]]) m.box(x - 0.06, 0, z - 0.06, x + 0.06, 0.75, z + 0.06, 'metal', [0.6, 0.6, 0.6]);
+      m.box(-2.2, 1.0, -3.95, 2.2, 3.4, -3.85, 'metal', [0.12, 0.12, 0.14]); m.box(-2.05, 1.15, -3.86, 2.05, 3.25, -3.8, 'screen', [0.15, 0.2, 0.4]);
+      m.box(-7, 0, -3.9, -5.5, 1.0, -3.2, 'crate', [0.9, 0.9, 0.9]); m.box(-8, 3.9, -4, 8, 4.1, 9, 'ceil', [0.6, 0.6, 0.65]);
+    });
+    V.useLit([{ x: 0, y: 3.6, z: 0, c: [1.5, 1.45, 1.35], r: 12 }, { x: 0, y: 2.2, z: -3, c: [0.4, 0.6, 1.3], r: 6 }, { x: 0, y: 3, z: 5, c: [0.7, 0.7, 0.75], r: 12 }], { amb: [0.25, 0.25, 0.3], fogD: 0 });
+    V.drawMesh(room, M4.ident());
+    SC3M.holoPlanet(V, 0, 2.2, -3.6, 0.6, V.satTex, true, t);
+    const talk = id => p.talker === id || (UI.dlg && UI.dlg.who === id);
+    if (p.boss !== false) V.drawPerson('masa', -2.9, -2.6, Math.PI / 2, { talk: talk('masa') });
+    const crew = p.crew || ['callum', 'thommas', 'marcus'], spots = [[-1.6, 1.8], [0, 1.9], [1.6, 1.8], [2.9, 0.2], [-2.9, 0.2]];
+    crew.forEach((id, i) => { const [x, z] = spots[i] || [0, 2]; V.drawPerson(id, x, z, -Math.PI / 2 + (x * 0.12), { talk: talk(id) }); });
+    if (p.suitcase) V.drawMesh(SC3M.once('case', m => { m.box(-0.3, 0, -0.18, 0.3, 1.0, 0.18, 'fabric', [0.45, 0.12, 0.55]); m.box(-0.32, 0.45, -0.2, 0.32, 0.52, 0.2, 'metal', [0.85, 0.7, 0.2]); m.box(-0.15, 1.0, -0.03, 0.15, 1.12, 0.03, 'metal', [0.2, 0.2, 0.2]); }), M4.T(p.sx != null ? (p.sx - 236) / 30 + 3.4 : 3.4, 0, 1.5));
+    if (p.box) V.drawMesh(SC3M.once('rbox', m => { m.box(-0.4, 0.85, -0.3, 0.4, 1.4, 0.3, 'metal', [0.3, 0.3, 0.32]); m.box(-0.3, 1.4, -0.2, 0.3, 1.6, 0.2, 'red', [1, 0.45, 0.1]); }), M4.ident());
+  },
+  // flying in space: the ship you're on, with whatever is out the window
+  space2(t, p) {
+    const V = View3D, d = p.day || 1, a = t * 0.12 + 0.6;
+    V.camera([Math.cos(a) * 22, 4 + Math.sin(t * 0.2) * 2, Math.sin(a) * 22], Math.atan2(-Math.sin(a) * 22, -Math.cos(a) * 22), -0.15, 1.0);
+    const fx = -Math.cos(a), fz = -Math.sin(a), at = (fw, side, up, r, o) => Object.assign({ x: fx * fw - fz * side, y: up, z: fz * fw + fx * side, r }, o);
+    const planets = [];
+    if (p.planet === 'mars') planets.push(at(220, -60, -10, 45, { tex: V.marsTex, spin: t * 0.02 }));
+    else if (p.planet === 'jupiter') planets.push(at(240, -40, 0, 70, { tex: SC3M.jupTex || (SC3M.jupTex = canvasTex(256, 128, (g, w, h) => { const cols = ['#d7a86e', '#c4884e', '#e8c99a', '#b0703c', '#f0dcb0']; for (let y = 0; y < h; y++) { g.fillStyle = cols[Math.floor((y / h * 14 + Math.sin(y * 0.4) * 0.6 + 14)) % cols.length]; g.fillRect(0, y, w, 1); } g.fillStyle = '#b5482a'; g.beginPath(); g.ellipse(w * 0.6, h * 0.62, 14, 7, 0, 0, TAU); g.fill(); })), spin: t * 0.03 }), at(140, 60, 20, 6, { tex: V.marsTex }));
+    else if (d <= 1) planets.push(at(-200, 120, -40, 30, { tex: V.earthTex }));
+    planets.push(at(300, 70, 25, Math.min(70, 4 + d * d * 2.2), { tex: V.satTex, rings: true, tilt: 0.35, spin: t * 0.02 }));
+    V.drawSky(null, planets);
+    V.useLit([{ x: 40, y: 30, z: 60, c: [1.4, 1.35, 1.25], r: 400 }, { x: -30, y: -10, z: -30, c: [0.15, 0.18, 0.35], r: 400 }], { amb: [0.12, 0.12, 0.16], fogD: 0 });
+    const M = M4.chain(M4.T(0, Math.sin(t * 0.8) * 0.3, 0), M4.RX(Math.sin(t * 0.5) * 0.05), M4.RZ(0.05));
+    V.drawMesh(Models.ship(), M, [1.05, 0.88, 0.72, 0.02]);
+    V.beginBB(); for (const [y, z] of [[0.6, 0.6], [0.6, -0.6], [-0.6, 0.6], [-0.6, -0.6]]) for (let i = 0; i < 4; i++) V.bb(-5.2 - i * 0.6, y + Math.sin(t * 30 + i) * 0.05, z, 0.5 - i * 0.08, [1, 0.6, 0.2, 0.7 - i * 0.15]);
+    for (let i = 0; i < 40; i++) { const x = ((hash(i, 1) * 200 - t * 30) % 200 + 200) % 200 - 100; V.bb(x, (hash(i, 2) - 0.5) * 60, (hash(i, 3) - 0.5) * 60, 0.15, [0.8, 0.85, 1, 0.5]); }
+    V.flushBB();
+  },
+  // Saturn's rings: the frozen 2017 ship, and the MASA Two beside it
+  rings(t, p) {
+    const V = View3D, a = 0.4 + Math.sin(t * 0.08) * 0.15;
+    V.camera([Math.cos(a) * 26, 6, Math.sin(a) * 26], Math.atan2(-Math.sin(a) * 26, -Math.cos(a) * 26) + 0.12, -0.12, 1.0);
+    V.drawSky(null, [{ x: -60, y: -70, z: -160, r: 120, tex: V.satTex, rings: true, tilt: 0.15, spin: t * 0.005 }]);
+    V.useLit([{ x: 60, y: 40, z: 40, c: [1.3, 1.25, 1.15], r: 400 }, { x: -20, y: -30, z: -40, c: [0.4, 0.35, 0.25], r: 400 }], { amb: [0.12, 0.12, 0.15], fogD: 0 });
+    V.drawMesh(Models.ship(), M4.chain(M4.T(-3, -1 + Math.sin(t * 0.3) * 0.2, -4), M4.RY(0.9), M4.RZ(0.4), M4.RX(t * 0.02)), [0.75, 0.9, 1.15, 0.12]);
+    if (p.ship !== false) V.drawMesh(Models.ship(), M4.chain(M4.T(p.mx != null ? p.mx : 7, 1.5 + Math.sin(t * 0.7) * 0.2, 4), M4.RY(-0.3), M4.S(0.8)), [1.05, 0.88, 0.72, 0.02]);
+    const K = Models.key(); V.useLit([{ x: 0, y: 5, z: 0, c: [1.3, 1.1, 0.5], r: 40 }], { amb: [0.2, 0.18, 0.1], fogD: 0 });
+    for (let i = 0; i < (p.swarm ? 26 : 8); i++) { const k = (t * (p.swarm ? 0.12 : 0.03) + hash(i, 2)) % 1, x = -16 + k * 32, y = (hash(i, 3) - 0.5) * 10, z = (hash(i, 4) - 0.5) * 18 - 4; V.drawMesh(K, M4.chain(M4.T(x, y, z), M4.RY(t * (0.5 + hash(i, 5))), M4.RZ(t + i), M4.S(1.6))); }
+    V.beginBB(); for (let i = 0; i < 140; i++) { const x = ((hash(i, 6) * 80 + t * 1.5) % 80) - 40; V.bb(x, -4 + (hash(i, 7) - 0.5) * 2, (hash(i, 8) - 0.5) * 60, 0.08 + hash(i, 9) * 0.15, [0.9, 0.88, 0.8, 0.7]); } V.flushBB();
+  },
+  // Mars: red dust, a rover driving in a circle, and something tall in the storm
+  mars(t, p) {
+    const V = View3D;
+    V.camera([0, 1.7, 9], -Math.PI / 2, -0.1, 1.0);
+    if (!SC3M.marsSky) SC3M.marsSky = canvasTex(64, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3a1a10'); gr.addColorStop(0.45, '#c47a4a'); gr.addColorStop(0.5, '#e0a070'); gr.addColorStop(0.55, '#8a4020'); gr.addColorStop(1, '#5a2010'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    V.drawSky(SC3M.marsSky, []);
+    const ground = SC3M.once('marsg', m => { m.box(-90, -0.1, -90, 90, 0, 90, 'rock', [0.75, 0.38, 0.22]); for (let i = 0; i < 30; i++) m.sphere((hash(i, 1) - 0.5) * 60, 0, -5 - hash(i, 2) * 50, 0.5 + hash(i, 3) * 2, 0.4 + hash(i, 4) * 1.2, 0.5 + hash(i, 3) * 2, 8, 4, 'rock', [0.6, 0.3, 0.18], 0, 0.5); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; m.box(Math.cos(a) * 4 - 0.1, 0.005, -6 + Math.sin(a) * 2.5 - 0.1, Math.cos(a) * 4 + 0.1, 0.02, -6 + Math.sin(a) * 2.5 + 0.1, 'rock', [0.45, 0.2, 0.12]); } });
+    const storm = p.storm ? 1 : 0;
+    V.useLit([{ x: 30, y: 40, z: 30, c: [1.4, 1.1, 0.9], r: 300 }], { amb: [0.3, 0.2, 0.16], fog: [0.6, 0.32, 0.18], fogD: storm ? 0.12 : 0.02 });
+    V.drawMesh(ground, M4.ident());
+    const ra = t * 0.6, rx = Math.cos(ra) * 4, rz = -6 + Math.sin(ra) * 2.5;
+    V.drawMesh(SC3M.once('rover', m => { m.box(-0.6, 0.35, -0.4, 0.6, 0.75, 0.4, 'metal', [0.85, 0.85, 0.8]); m.box(-0.1, 0.75, -0.05, 0.1, 1.5, 0.05, 'metal', W3); m.box(-0.25, 1.5, -0.15, 0.25, 1.7, 0.15, 'metal', [0.7, 0.7, 0.7]); for (const [x, z] of [[-0.5, -0.45], [0, -0.45], [0.5, -0.45], [-0.5, 0.45], [0, 0.45], [0.5, 0.45]]) m.cyl(x, 0.2, z, 0.2, 0.2, 0.12, 10, 'rubber', [0.2, 0.2, 0.2]); }), M4.chain(M4.T(rx, 0, rz), M4.RY(-ra - Math.PI / 2)));
+    if (p.storm) { V.drawPerson('keyahmed', 2.5, -12, Math.PI / 2, { tint: [0, 0, 0, 0], scale: 1.6 }); }
+    V.beginBB(); for (let i = 0; i < (storm ? 160 : 30); i++) { const x = ((hash(i, 1) * 40 - t * (storm ? 9 : 2)) % 40 + 40) % 40 - 20; V.bb(x, hash(i, 2) * 4, (hash(i, 3) - 0.5) * 20 - 2, storm ? 0.4 : 0.1, [0.9, 0.55, 0.35, storm ? 0.35 : 0.5]); } V.flushBB();
+  },
+  // Rock 19: a lonely asteroid with a vending machine on it
+  rock19(t, p) {
+    const V = View3D;
+    V.camera([0, 1.7, 7], -Math.PI / 2, -0.05, 1.0);
+    V.drawSky(null, [{ x: 200, y: 30, z: -200, r: 25, tex: V.satTex, rings: true, tilt: 0.35 }]);
+    const rock = SC3M.once('rock19', m => { m.sphere(0, -14, -3, 16, 14, 16, 18, 10, 'rock', [0.45, 0.42, 0.4]); for (let i = 0; i < 12; i++) m.sphere((hash(i, 5) - 0.5) * 14, 0, -3 - hash(i, 6) * 8, 0.4 + hash(i, 7), 0.3 + hash(i, 8) * 0.6, 0.4 + hash(i, 7), 8, 4, 'rock', [0.35, 0.33, 0.32], 0, 0.5); m.box(-0.8, 0, -2.6, 0.8, 2.4, -1.8, 'metal', [0.75, 0.15, 0.15]); m.box(-0.6, 0.9, -1.8, 0.3, 2.1, -1.76, 'glass', [0.7, 0.9, 1]); m.box(0.4, 1.3, -1.8, 0.65, 2.0, -1.76, 'screen', [0.6, 1, 0.6]); m.box(-0.6, 0.2, -1.8, 0.6, 0.55, -1.76, 'metal', [0.15, 0.15, 0.15]); });
+    V.useLit([{ x: 20, y: 20, z: 30, c: [1.3, 1.25, 1.2], r: 200 }, { x: 0, y: 1.6, z: -1.2, c: [0.6, 1.2, 0.6], r: 4 }], { amb: [0.12, 0.12, 0.15], fogD: 0 });
+    V.drawMesh(rock, M4.ident());
+    V.drawPerson('callum', -2.2, 0.2, -Math.PI / 2 + 0.6, {}); V.drawPerson('thommas', 1.9, 0.4, -Math.PI / 2 - 0.6, { talk: UI.dlg && UI.dlg.who === 'thommas' });
+  },
+  // Io: the dark relay station under Jupiter, and a pod blasting off for Earth
+  io(t, p) {
+    const V = View3D;
+    V.camera([0, 2.2, 10], -Math.PI / 2, 0.05, 1.0);
+    V.drawSky(null, [{ x: 40, y: 80, z: -200, r: 90, tex: SC3M.jupTex || V.satTex, spin: t * 0.01 }]);
+    const st = SC3M.once('io', m => { m.box(-90, -0.1, -90, 90, 0, 90, 'rock', [0.85, 0.75, 0.35]); m.box(-4, 0, -6, 4, 3, -2, 'hull', [0.75, 0.78, 0.82]); m.cyl(5.5, 0, -4, 1.4, 1.4, 4, 12, 'metal', [0.6, 0.62, 0.65]); m.box(-1, 0, -2.05, 1, 2.3, -1.95, 'door', [1, 1, 1]); m.box(-0.2, 3, -4.2, 0.2, 7, -3.8, 'metal', [0.7, 0.7, 0.7]); m.cyl(0, 7, -4, 1.2, 0.2, 0.3, 12, 'metal', [0.8, 0.8, 0.8]); });
+    V.useLit([{ x: 30, y: 40, z: 30, c: p.dark ? [0.5, 0.45, 0.3] : [1.2, 1.1, 0.8], r: 200 }, { x: 0, y: 2, z: -1.5, c: Math.floor(t * 2) % 2 ? [1.4, 0.2, 0.1] : [0.2, 0, 0], r: 5 }], { amb: [0.08, 0.07, 0.05], fogD: 0 });
+    V.drawMesh(st, M4.ident());
+    if (p.pod) { const k = p.podk || 0; V.drawMesh(Models.pod(), M4.chain(M4.T(5.5 + k * 4, 4 + k * 30, -4 - k * 10), M4.RX(-0.4), M4.S(0.8))); V.beginBB(); for (let i = 0; i < 8; i++) V.bb(5.5 + k * 4, 3.4 + k * 30 - i * 0.4, -4 - k * 10, 0.5 - i * 0.05, [1, 0.6, 0.2, 0.7 - i * 0.08]); V.flushBB(); }
+  },
+  // out of the window: someone floating past the hull
+  outside(t, p) {
+    const V = View3D;
+    V.camera([-2, 1.5, 9], -Math.PI / 2 + 0.15, 0, 1.0);
+    V.drawSky(null, [{ x: 180, y: 20, z: -200, r: 70, tex: V.satTex, rings: true, tilt: 0.35, spin: t * 0.01 }]);
+    V.useLit([{ x: 40, y: 30, z: 60, c: [1.4, 1.35, 1.25], r: 400 }], { amb: [0.14, 0.14, 0.18], fogD: 0 });
+    V.drawMesh(Models.ship(), M4.chain(M4.T(0, -2.2, -3), M4.RY(0.1), M4.S(1.4)), [1.05, 0.88, 0.72, 0.02]);
+    const who = p.who || 'callum', k = p.fling ? t * 0.6 : 0;
+    V.drawPerson(who, -1 + Math.sin(t * 0.5) * 0.8 + k * 6, -2 - k * 8, t * (p.fling ? 3 : 0.6), { lift: 0.6 + Math.sin(t * 0.7) * 0.4 + k * 2, swing: Math.sin(t * 3) * 0.5 });
+    if (p.tether) { V.beginBB(); for (let i = 0; i < 16; i++) V.bb(-1 + i * 0.12, 1.2 - i * 0.18, -2.5, 0.04, [0.9, 0.9, 0.9, 0.9]); V.flushBB(); }
+  }
+});
+const W3 = [1, 1, 1];
+// labels over the 3D scenes (headstone names follow the stones)
+{
+  const _st = Game.drawSceneText;
+  Game.drawSceneText = function () {
+    const p = Scene.p, bg = Scene.bg;
+    if (bg === 'funeral' && View3D.on && p.graves) {
+      const g = p.graves; Scene.p = Object.assign({}, p, { graves: null }); _st.call(this); Scene.p = p;
+      g.forEach((nm, i) => { const v = SC3M.scr[i]; if (v) txt(nm, v.x, v.y - 3, '#263238', fitSize(nm, 26, 4.5, 2.6), 'center', null); });
+      return;
+    }
+    if (bg === 'news' && View3D.on) {
+      const lab = p.label; Scene.p = Object.assign({}, p, { label: ' ' }); _st.call(this); Scene.p = p;
+      const v = scrOf(2.15, 3.75, -3.6); if (v) txt(lab || (p.glitch ? 'K E Y S' : 'TO SATURN!'), v.x, v.y, p.glitch ? '#ff5252' : '#ffd54f', 8, 'center');
+      return;
+    }
+    return _st.call(this);
+  };
+}
 
 </script>
 </body>
